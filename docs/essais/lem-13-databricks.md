@@ -67,7 +67,7 @@ est attribué au logement. C'est un choix de l'essai, à revoir dans LEM-19.
 | `s` (1er passage, CLI) | 20 fichiers, 24,8 Mo gzip |   1 000 559 |                5,1 s |       4 s |      63 s |       ~ 74 s |            4 537 | non mesuré                                 |
 | `s`                    | 20 fichiers, 24,8 Mo gzip |   1 000 559 |                4,4 s |       3 s |      38 s |         42 s |            4 537 | 0 ligne manquante, 0 écart, médiane ±1e-12 |
 | `m`                    | 1 fichier, 98,3 Mo gzip   |   3 714 829 |               16,4 s |       2 s |      45 s |         48 s |           37 512 | 0 ligne manquante, 0 écart, médiane ±1e-12 |
-| `l`                    | 485 fichiers, 514 Mo gzip |           — |                    — |         — |         — |            — |                — | non mesuré (voir plus bas)                 |
+| `l`                    | 485 fichiers, 538 Mo gzip |  20 382 915 |               22,3 s |       3 s |      95 s |         99 s |          190 101 | 0 ligne manquante, 0 écart, médiane ±4e-12 |
 
 Détail par requête Spark (historique des requêtes, voir « Preuves ») :
 
@@ -77,6 +77,8 @@ Détail par requête Spark (historique des requêtes, voir « Preuves ») :
 | `s`      | Transformation et écriture |  3,1 s |                  10,6 s |     3,4 |     44 |
 | `m`      | Lecture et comptage        |  3,6 s |                   3,6 s |     1,0 |      3 |
 | `m`      | Transformation et écriture | 10,1 s |                  20,2 s |     2,0 |     34 |
+| `l`      | Lecture et comptage        |  5,7 s |                  36,0 s |     6,3 |     17 |
+| `l`      | Transformation et écriture | 24,8 s |                 148,8 s |     6,0 |     48 |
 | `s`, `m` | Sonde (32 tâches de 2 s)   | 13,0 s |                 ~ 101 s |     7,8 |     32 |
 
 Lectures :
@@ -162,54 +164,58 @@ Chemin recommandé pour LEM-21, du plus simple au plus intégré :
   calcul ; Spark Connect masque `sparkContext` et le nombre de partitions.
 - 8 workers Python en parallèle au plus pendant la sonde, 1 Gio de mémoire
   visible chacun : un traitement pandas lourd par partition sera serré.
-- Quota quotidien non publié ; aucun arrêt rencontré sur 4 runs terminés de
-  moins d'une minute et demie chacun.
+- Quota quotidien non publié ; aucun arrêt rencontré sur 5 runs terminés de
+  moins de deux minutes chacun.
 - Usage non commercial seulement : compatible avec un projet d'école.
-- `system.billing.usage` n'avait pas encore les runs du jour lors de la
-  mesure (seulement stockage et Genie jusqu'au 20 octobre) ; la consommation
-  en DBU des runs reste à relever.
+- `system.billing.usage` publie la consommation avec plusieurs heures de
+  retard : les runs du 27 novembre y figurent le 30, pas encore le run `l`.
 - Le 30 novembre, le résolveur DNS local du poste (Tailscale) ne résolvait
   plus `*.cloud.databricks.com` alors que `1.1.1.1` le résout : CLI et SDK
   inutilisables depuis ce poste, renouvellement du jeton OAuth compris.
 
 ## Coût et quota
 
+Consommation relevée le 30 novembre dans `system.billing.usage`, prix
+catalogue dans `system.billing.list_prices` (`PREMIUM_JOBS_SERVERLESS_COMPUTE`,
+0,35 USD par DBU) :
+
+| Run       |    DBU | Équivalent prix catalogue                 |
+| --------- | -----: | ----------------------------------------- |
+| `s` (1er) | 0,4533 | 0,16 USD                                  |
+| `s`       | 0,3757 | 0,13 USD                                  |
+| `m`       | 0,4201 | 0,15 USD                                  |
+| `m`       | 0,4051 | 0,14 USD                                  |
+| `l`       |  n. d. | pas encore publié (retard de facturation) |
+
+S'y ajoutent 0,74 DBU de SQL warehouse (lecture des tables système, 0,70 USD
+par DBU au catalogue) et environ 0,39 DBU de stockage par jour.
+
 - Coût facturé : 0 USD. La Free Edition ne facture pas ; rien de payant n'a
   été activé.
-- Consommation mesurée : environ 3 minutes d'exécution serverless sur 4 runs
-  terminés (`s` deux fois, `m` deux fois), état du run `l` inconnu, plus quelques requêtes sur le SQL warehouse 2X-Small pour lire les
-  tables système. DBU exacts non disponibles (voir ci-dessus).
-- Enveloppe de 50 USD/mois : non entamée. Un passage payant ne se justifie
-  que pour une preuve multi-nœuds managée, et l'option Docker la rend
-  inutile.
-
-## Palier `l` : non mesuré
-
-Les 485 fichiers ont été téléchargés en local. Le run a été interrompu par
-l'opérateur pendant l'envoi ou l'exécution, et l'espace était ensuite
-injoignable (DNS local). Il n'a pas été relancé : on ne sait pas si un run
-`lem-13-l` s'est terminé. Avant de relancer, vérifier avec
-`databricks jobs list-runs --profile homepedia`, puis
-`uv run scripts/essais/lem_13.py l`.
+- En offre payante, un run coûterait environ 0,15 USD au prix catalogue, hors
+  remises. Même un passage national quotidien resterait loin de l'enveloppe
+  de 50 USD/mois.
+- Un passage payant ne se justifie que pour une preuve multi-nœuds managée,
+  et l'option Docker la rend inutile.
 
 ## Pour LEM-21
 
-- Réutiliser `price_per_m2` et la comparaison DuckDB telles quelles ; ajouter
-  le palier `l` comme premier passage national.
+- Réutiliser `price_per_m2` et la comparaison DuckDB telles quelles ; le
+  palier `l` (France entière, 2021-2025, 99 s) sert de premier passage national.
 - Lire les fichiers départementaux, pas `full.csv.gz`, ou convertir une fois
   en Parquet.
 - Garder la comparaison avec un calcul indépendant comme test de non-régression.
-- Les mesures de `s` et `m` sont la référence de temps ; ne pas supposer de
-  gain de vitesse avant d'avoir mesuré `l` et une exécution locale.
+- Les mesures de `s`, `m` et `l` sont la référence de temps ; ne pas supposer
+  de gain de vitesse sans comparaison avec une exécution sur une seule machine.
 
 ## Critères de LEM-13
 
 | Critère                                                                     | État    | Preuve                                                                                                          |
 | --------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
 | Versionner script, paramètres et références du jeu d'entrée                 | Fait    | `scripts/essais/lem_13*.py`, section « Reproduire »                                                             |
-| Lecture, transformation, écriture Parquet ; comparaison au résultat attendu | Fait    | Paliers `s` et `m` : 4 537 et 37 512 lignes identiques à DuckDB, médianes à 1e-12 près                          |
+| Lecture, transformation, écriture Parquet ; comparaison au résultat attendu | Fait    | Paliers `s`, `m` et `l` : 4 537, 37 512 et 190 101 lignes identiques à DuckDB                                   |
 | Mode de calcul et éléments observables ; plusieurs nœuds vérifiables ?      | Fait    | Serverless jobs ; tâches et 8 bacs à sable parallèles prouvés ; plusieurs nœuds non vérifiables en Free Edition |
 | Évaluer la Free Edition ; documenter le choix et le coût d'un autre mode    | Fait    | Section « Options pour prouver plusieurs nœuds » ; rien de payant lancé                                         |
 | Import/export et compatibilité avec R2                                      | Partiel | Volume ↔ poste et client S3 vérifiés ; R2 authentifié à vérifier avec LEM-34                                    |
-| Volumes, temps, consommation, limites dans l'enveloppe de 50 USD/mois       | Partiel | Volumes et temps de `s` et `m` ; DBU exacts et palier `l` non relevés                                           |
+| Volumes, temps, consommation, limites dans l'enveloppe de 50 USD/mois       | Fait    | Sections « Mesures » et « Coût et quota » : ~0,4 DBU par run, ~0,15 USD au catalogue, 0 USD facturé             |
 | Réutilisation dans LEM-21                                                   | Préparé | Section « Pour LEM-21 »                                                                                         |
