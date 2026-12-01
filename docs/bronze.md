@@ -56,12 +56,21 @@ les téléchargements.
 
 ## Périmètre au 1er décembre 2026
 
-33 sources : référentiels (COG 2025, contours Etalab, BAN), immobilier (DVF,
-RNIC, Sitadel, RPLS, LOVAC, loyers, DPE), énergie (ORE), revenus et
-population (Filosofi, recensement et SIDE via Melodi), équipements (BPE,
-FINESS, APL, éducation), cadre de vie (délinquance, Arcep, eau potable),
-risques (Gaspar, radon, trait de côte, Géorisques), occupation du sol
-(Corine) et urbanisme (PLU, zonage).
+33 sources, téléchargées chez leur producteur ou chez son hébergeur. Les
+adresses exactes sont dans `scripts/bronze/sources.json` et `paged.py`.
+
+| Origine                        | Nombre | Sources                                                                                       | Accès                |
+| ------------------------------ | ------ | --------------------------------------------------------------------------------------------- | -------------------- |
+| data.gouv.fr (hébergeur)       | 10     | DVF, RNIC, LOVAC, loyers, délinquance, FINESS, Arcep fibre, eau potable, radon, trait de côte | Fichiers             |
+| INSEE                          | 8      | Recensement (logement, population, emploi), Filosofi, SIDE (stocks, créations), BPE, COG      | API Melodi, fichiers |
+| Ministère de l'Écologie (SDES) | 3      | Sitadel, RPLS, Corine Land Cover                                                              | API DiDo, fichiers   |
+| Éducation nationale            | 3      | IPS écoles, IPS collèges, indicateurs des lycées                                              | Exports Opendatasoft |
+| Géoportail de l'urbanisme      | 2      | Règlements PLU, zonage                                                                        | API paginée, WFS     |
+| Géorisques                     | 2      | Gaspar, rapport de risques par commune                                                        | Fichier, API paginée |
+| Etalab (hors data.gouv.fr)     | 2      | BAN, contours administratifs                                                                  | Fichiers             |
+| ADEME                          | 1      | DPE des logements existants                                                                   | API paginée          |
+| DREES                          | 1      | APL aux médecins généralistes                                                                 | Fichier              |
+| Agence ORE                     | 1      | Consommation d'électricité et de gaz par commune                                              | Fichier              |
 
 Choix assumés :
 
