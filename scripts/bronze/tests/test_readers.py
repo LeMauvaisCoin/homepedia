@@ -39,7 +39,7 @@ def resumes_after_failed_reconnections() -> None:
     data = os.urandom(100)
     opened: list[int] = []
 
-    def open_url(_url: str, offset: int = 0) -> io.BytesIO:
+    def open_url(_url: str, offset: int = 0, timeout: int = 0) -> io.BytesIO:
         opened.append(offset)
         if len(opened) == 2:
             raise TimeoutError

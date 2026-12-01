@@ -77,7 +77,8 @@ Choix assumés :
 ## Limites connues
 
 - Melodi (INSEE) bloque ses gros fichiers vers 20 Mo ; la reprise par `Range`
-  les termine, lentement (environ 250 Ko/s). Deux téléchargements Melodi
+  les termine, lentement (environ 250 Ko/s) : 30 secondes sans octet reçu
+  déclenchent la reprise. Deux téléchargements Melodi
   simultanés se bloquent l'un l'autre : `collect.py` les fait un par un.
 - Géorisques refuse plus de 4 appels simultanés : le balayage des communes
   prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
