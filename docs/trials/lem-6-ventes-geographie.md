@@ -38,8 +38,8 @@ du 27 novembre 2026.
 
 | Script                        | Contenu                                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `scripts/essais/lem_6_geo.py` | COG INSEE 2025, mouvements de communes, contours Etalab et couches WFS IGN (communes, ARM, IRIS) |
-| `scripts/essais/lem_6.py`     | Inventaire DVF (fenêtre 5 ans), analyse nationale 2024–S1 2026, cascade d'exclusions et seuils   |
+| `scripts/trials/lem_6_geo.py` | COG INSEE 2025, mouvements de communes, contours Etalab et couches WFS IGN (communes, ARM, IRIS) |
+| `scripts/trials/lem_6.py`     | Inventaire DVF (fenêtre 5 ans), analyse nationale 2024–S1 2026, cascade d'exclusions et seuils   |
 
 ## Sources et périodes
 

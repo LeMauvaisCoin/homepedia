@@ -4,7 +4,7 @@
 # ///
 """LEM-5, written rules: classify passages and extract structured fields with rules only.
 
-Run with `uv run scripts/essais/lem_5_reglement.py` after `lem_5.py` (same cache). Splits
+Run with `uv run scripts/trials/lem_5_reglement.py` after `lem_5.py` (same cache). Splits
 each règlement into passages (zone, theme) with regular expressions, then extracts maximum
 height, maximum ground coverage and car parking per dwelling. Scores both against the
 annotated sample in `lem_5_annotations.csv` and prints Markdown tables to stdout.

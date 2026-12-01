@@ -35,10 +35,10 @@ lancement : environ 10 minutes, surtout l'OCR. Mesures du 27 novembre 2026.
 
 | Fichier                                | Sorties testées                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------- |
-| `scripts/essais/lem_5.py`              | Couverture GPU, corpus, texte (PyMuPDF, pypdf, OCR), scans tournés      |
-| `scripts/essais/lem_5_reglement.py`    | Passages classés, champs structurés, précision et rappel par jeu        |
-| `scripts/essais/lem_5_gpu.py`          | Zonage et prescriptions (WFS), RNU, carte communale, en-têtes de quotas |
-| `scripts/essais/lem_5_annotations.csv` | Échantillon annoté : 191 lignes, colonne `split` (`dev` ou `test`)      |
+| `scripts/trials/lem_5.py`              | Couverture GPU, corpus, texte (PyMuPDF, pypdf, OCR), scans tournés      |
+| `scripts/trials/lem_5_reglement.py`    | Passages classés, champs structurés, précision et rappel par jeu        |
+| `scripts/trials/lem_5_gpu.py`          | Zonage et prescriptions (WFS), RNU, carte communale, en-têtes de quotas |
+| `scripts/trials/lem_5_annotations.csv` | Échantillon annoté : 191 lignes, colonne `split` (`dev` ou `test`)      |
 
 L'OCR utilise le moteur Tesseract intégré à PyMuPDF et le modèle
 `fra.traineddata` de `tessdata_best`, à 300 dpi. Aucun appel à un modèle de
@@ -106,7 +106,7 @@ les couches du GPU. Les OAP et les PSMV ne sont pas testés.
 
 ## Échantillon annoté
 
-`scripts/essais/lem_5_annotations.csv`, une ligne par annotation avec jeu,
+`scripts/trials/lem_5_annotations.csv`, une ligne par annotation avec jeu,
 fichier, identifiant et version GPU, page du PDF (numérotée à partir de 1, pas
 le numéro imprimé), zone, étiquette, valeur attendue et passage.
 

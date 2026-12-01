@@ -25,10 +25,10 @@ dans `.cache/lem-7/` (1,2 Go, ignoré par Git). Mesures du 13 novembre 2026.
 
 | Script                                  | Thèmes                                                          |
 | --------------------------------------- | --------------------------------------------------------------- |
-| `scripts/essais/lem_7.py`               | Énergie, revenus, équipements, risques Géorisques               |
-| `scripts/essais/lem_7_population.py`    | Recensement, entreprises, logement                              |
-| `scripts/essais/lem_7_services.py`      | Éducation, santé, délinquance, fibre, recharge, transports, eau |
-| `scripts/essais/lem_7_environnement.py` | Argiles, inondation, trait de côte, sols, air, climat           |
+| `scripts/trials/lem_7.py`               | Énergie, revenus, équipements, risques Géorisques               |
+| `scripts/trials/lem_7_population.py`    | Recensement, entreprises, logement                              |
+| `scripts/trials/lem_7_services.py`      | Éducation, santé, délinquance, fibre, recharge, transports, eau |
+| `scripts/trials/lem_7_environnement.py` | Argiles, inondation, trait de côte, sols, air, climat           |
 
 ## Échantillon
 

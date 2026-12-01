@@ -3,7 +3,7 @@
 # ///
 """LEM-7: measure candidate enrichment sources on one territorial sample.
 
-Run with `uv run scripts/essais/lem_7.py`. Queries public APIs only and prints
+Run with `uv run scripts/trials/lem_7.py`. Queries public APIs only and prints
 Markdown tables to stdout. No API key needed.
 """
 

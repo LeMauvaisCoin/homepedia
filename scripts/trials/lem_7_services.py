@@ -4,7 +4,7 @@
 # ///
 """LEM-7, services and infrastructure: measure group B sources on the shared sample.
 
-Run with `uv run scripts/essais/lem_7_services.py`. Large files are cached in
+Run with `uv run scripts/trials/lem_7_services.py`. Large files are cached in
 `.cache/lem-7/`. Prints Markdown tables to stdout.
 """
 

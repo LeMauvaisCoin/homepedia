@@ -3,7 +3,7 @@
 # ///
 """LEM-6, geography: inspect INSEE COG 2025, commune movements, and boundary sources.
 
-Run with `uv run scripts/essais/lem_6_geo.py`. Downloads INSEE COG 2025 tables, Etalab
+Run with `uv run scripts/trials/lem_6_geo.py`. Downloads INSEE COG 2025 tables, Etalab
 administrative GeoJSON contours, and sample features from the IGN Géoplateforme WFS
 and API Géo. Files are cached in `.cache/lem-6/geo/` (ignored by Git). Prints Markdown
 tables to stdout.

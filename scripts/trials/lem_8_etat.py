@@ -4,7 +4,7 @@
 # ///
 """LEM-8: polite sample of the French State property sales site.
 
-Run with `uv run scripts/essais/lem_8_etat.py`. cessions.immobilier-etat.gouv.fr
+Run with `uv run scripts/trials/lem_8_etat.py`. cessions.immobilier-etat.gouv.fr
 publishes its content under Licence Ouverte 2.0 and its robots.txt allows
 `/biens/`. The script reads a few list pages and at most `MAX_DETAILS` listing
 pages, one request every `DELAY_SECONDS`, with a project user agent. Only

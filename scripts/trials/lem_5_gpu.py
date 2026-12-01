@@ -4,7 +4,7 @@
 # ///
 """LEM-5, GPU geographic layers: zoning and prescriptions as structured output.
 
-Run with `uv run scripts/essais/lem_5_gpu.py` after `lem_5.py` (same cache). Reads the
+Run with `uv run scripts/trials/lem_5_gpu.py` after `lem_5.py` (same cache). Reads the
 Géoplateforme WFS (`wfs_du:*` layers), compares zone labels with the règlement text and the
 annotated zones, looks for height, coverage or parking values in prescriptions and map
 labels, and shows what the pipeline returns for an RNU commune and a carte communale.

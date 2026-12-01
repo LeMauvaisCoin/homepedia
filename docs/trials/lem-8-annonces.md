@@ -60,8 +60,8 @@ Markdown sur la sortie standard et gardent leurs téléchargements dans
 
 | Script                         | Contenu                                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `scripts/essais/lem_8.py`      | `robots.txt` et page de CGU de 14 portails, jeux BailleurVérif et Yanport sur data.gouv.fr |
-| `scripts/essais/lem_8_etat.py` | Échantillon poli des cessions de l'État : 3 pages de liste et 22 fiches                    |
+| `scripts/trials/lem_8.py`      | `robots.txt` et page de CGU de 14 portails, jeux BailleurVérif et Yanport sur data.gouv.fr |
+| `scripts/trials/lem_8_etat.py` | Échantillon poli des cessions de l'État : 3 pages de liste et 22 fiches                    |
 
 Règles suivies par les scripts : agent `homepedia-lem-8`, une requête toutes
 les 2 à 3 secondes, une seule tentative par page, aucun contournement de page

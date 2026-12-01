@@ -4,7 +4,7 @@
 # ///
 """LEM-8: check access rules of listing portals and measure open listing datasets.
 
-Run with `uv run scripts/essais/lem_8.py`. Prints Markdown tables to stdout.
+Run with `uv run scripts/trials/lem_8.py`. Prints Markdown tables to stdout.
 For each portal it fetches robots.txt and the terms-of-use page once (no retry,
 no browser, no bypass of anti-bot pages) and evaluates representative URLs
 against robots.txt. It then measures two open datasets from data.gouv.fr.
