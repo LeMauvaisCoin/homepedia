@@ -46,6 +46,8 @@ ATTEMPTS = 3
 RESUMES = 50
 # Seconds without a byte before a download counts as stalled and is resumed.
 STALL = 30
+# Bytes asked from a source at a time: what a stall can lose and a resume fetches again.
+PIECE = 1 << 20
 TRANSFER = TransferConfig(multipart_chunksize=64 * 1024 * 1024, max_concurrency=4)
 # INSEE stalls every Melodi download as soon as two run at once: one at a time.
 MELODI = "https://api.insee.fr/melodi/"
@@ -159,6 +161,17 @@ class ResumingReader:
         self.response: http.client.HTTPResponse | None = open_url(url, timeout=STALL)
 
     def read(self, amount: int = -1) -> bytes:
+        """Read `amount` bytes, fewer only at the end: the S3 transfer relies on full reads."""
+        # Small pieces: a stall in one large read would lose its bytes and resume from its start.
+        buffer = bytearray()
+        while amount < 0 or len(buffer) < amount:
+            piece = self.piece(PIECE if amount < 0 else min(PIECE, amount - len(buffer)))
+            if not piece:
+                break
+            buffer += piece
+        return bytes(buffer)
+
+    def piece(self, amount: int) -> bytes:
         while True:
             try:
                 # Reopening inside the try: a failed reconnection is one more resume, not the end.

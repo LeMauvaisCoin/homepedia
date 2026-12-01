@@ -16,10 +16,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import collect
-from collect import GzipReader, HashingReader, IterReader, ResumingReader
+from collect import PIECE, GzipReader, HashingReader, IterReader, ResumingReader
 
 
-def drain(reader: GzipReader | IterReader | ResumingReader, amount: int) -> bytes:
+def drain(reader: GzipReader | IterReader, amount: int) -> bytes:
     parts = []
     while chunk := reader.read(amount):
         parts.append(chunk)
@@ -27,16 +27,16 @@ def drain(reader: GzipReader | IterReader | ResumingReader, amount: int) -> byte
 
 
 class Flaky(io.BytesIO):
-    """Body that fails once after its first read, like a stalled download."""
+    """Body that stalls after `PIECE` bytes; the bytes of the stalled read are lost."""
 
     def read(self, amount: int | None = -1) -> bytes:
-        if self.tell():
+        if amount is None or amount < 0 or self.tell() + amount > PIECE:
             raise TimeoutError
         return super().read(amount)
 
 
 def resumes_after_failed_reconnections() -> None:
-    data = os.urandom(100)
+    data = os.urandom(3 * PIECE + 5)
     opened: list[int] = []
 
     def open_url(_url: str, offset: int = 0, timeout: int = 0) -> io.BytesIO:
@@ -47,8 +47,9 @@ def resumes_after_failed_reconnections() -> None:
 
     with mock.patch.object(collect, "open_url", open_url), mock.patch.object(collect.time, "sleep"):
         reader = ResumingReader("https://example.test/file")
-        assert drain(reader, 40) == data
-    assert opened == [0, 40, 40], opened
+        # One read larger than the stall point: the bytes read before it must not be lost.
+        assert reader.read(len(data) + 1) == data
+    assert opened == [0, PIECE, PIECE], opened
 
 
 def main() -> None:
