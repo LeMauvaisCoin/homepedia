@@ -1,5 +1,7 @@
 import asyncio
 import json
+import sys
+from contextlib import suppress
 from datetime import datetime
 
 import pytest
@@ -219,5 +221,136 @@ def test_stalled_collection_can_only_be_replaced_after_it_releases_its_lock() ->
                         "delete from procrastinate_jobs where id = any(%s)", (job_ids,)
                     )
                 await queue.job_manager.unregister_worker(worker_id)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.integration
+def test_replacement_worker_recovers_a_killed_worker_and_processes_the_next_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        database_url = str(get_settings().database_url.get_secret_value())
+        queue, connector = make_queue(database_url)
+        manifest = "20261201T120000.123456Z"
+
+        async def collect_next(
+            connection: AsyncConnection, job_id: int, source: str, day: str
+        ) -> int:
+            assert source == "dpe"
+            await record_progress(connection, job_id, 2, 2, manifest)
+            return 0
+
+        recovery_checked = asyncio.Event()
+        recover = collection_worker.recover_stalled_collections
+
+        async def signal_recovery(connector: PsycopgConnector) -> list[int]:
+            result = await recover(connector)
+            recovery_checked.set()
+            return result
+
+        monkeypatch.setattr(collection_worker, "collect_in_process", collect_next)
+        monkeypatch.setattr(collection_worker, "RECOVERY_INTERVAL", 0.05)
+        monkeypatch.setattr(collection_worker, "recover_stalled_collections", signal_recovery)
+
+        async with queue.open_async():
+            first = await enqueue_collection(queue, connector, "dvf", "user_admin_1", None)
+            next_job = await enqueue_collection(queue, connector, "dpe", "user_admin_1", None)
+            job_ids = [first, next_job]
+            worker_id = None
+            predecessor = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-c",
+                """
+import asyncio
+from homepedia_api import collection_worker
+from homepedia_api.settings import get_settings
+
+async def hold_lock(connection, job_id, source, day):
+    await collection_worker.record_progress(connection, job_id, 1, 2, None)
+    print("collecting", flush=True)
+    await asyncio.Event().wait()
+
+collection_worker.collect_in_process = hold_lock
+asyncio.run(collection_worker.run_worker(str(get_settings().database_url.get_secret_value())))
+                """,
+                stdout=asyncio.subprocess.PIPE,
+            )
+
+            try:
+                assert predecessor.stdout is not None
+                async with asyncio.timeout(10):
+                    assert await predecessor.stdout.readline() == b"collecting\n"
+                assert (await find_run(connector, first)).status == "doing"
+                assert (await find_run(connector, next_job)).status == "todo"
+
+                async with connector.pool.connection() as connection:
+                    cursor = await connection.execute(
+                        "select worker_id from procrastinate_jobs where id = %s", (first,)
+                    )
+                    worker = await cursor.fetchone()
+                    assert worker is not None
+                    worker_id = worker[0]
+
+                replacement = asyncio.create_task(collection_worker.run_worker(database_url))
+                try:
+                    async with asyncio.timeout(10):
+                        await recovery_checked.wait()
+                    assert (await find_run(connector, first)).status == "doing"
+
+                    async with connector.pool.connection() as connection:
+                        await connection.execute(
+                            """
+                            update procrastinate_workers
+                               set last_heartbeat = now() - interval '5 minutes'
+                             where id = %s
+                            """,
+                            (worker_id,),
+                        )
+                    recovery_checked.clear()
+                    async with asyncio.timeout(10):
+                        await recovery_checked.wait()
+                    assert (await find_run(connector, first)).status == "stalled"
+                    assert (await find_run(connector, next_job)).status == "todo"
+
+                    predecessor.kill()
+                    await predecessor.wait()
+                    async with asyncio.timeout(10):
+                        while True:
+                            status = (await find_run(connector, next_job)).status
+                            if status == "succeeded":
+                                break
+                            assert status in {"todo", "doing"}
+                            await asyncio.sleep(0.05)
+                finally:
+                    replacement.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await replacement
+
+                failed = await find_run(connector, first)
+                assert failed.status == "failed"
+                assert failed.completed_files == 1
+                assert failed.finished_at is not None
+                assert failed.failure == "Worker lost before collection finished"
+
+                retried = await enqueue_collection(queue, connector, "dvf", "user_admin_2", first)
+                job_ids.append(retried)
+                retry = await find_run(connector, retried)
+                assert retry.retry_of == first
+                assert retry.requested_by == "user_admin_2"
+                assert retry.snapshot_day == failed.snapshot_day
+            finally:
+                if predecessor.returncode is None:
+                    predecessor.kill()
+                    await predecessor.wait()
+                async with connector.pool.connection() as connection:
+                    await connection.execute(
+                        "delete from collection_runs where job_id = any(%s)", (job_ids,)
+                    )
+                    await connection.execute(
+                        "delete from procrastinate_jobs where id = any(%s)", (job_ids,)
+                    )
+                if worker_id is not None:
+                    await queue.job_manager.unregister_worker(worker_id)
 
     asyncio.run(scenario())

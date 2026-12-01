@@ -24,3 +24,7 @@ export const explorerSearchSchema = z.object({
 });
 
 export type ExplorerSearch = z.infer<typeof explorerSearchSchema>;
+
+export function normalizeCommuneQuery(query: string | undefined) {
+  return query?.trim() || undefined;
+}

@@ -68,11 +68,16 @@ tentative précédente et le résultat. Une source ne peut avoir qu’une
 tentative active et une tentative échouée ne peut être relancée qu’une fois
 directement. Une nouvelle tentative échouée peut à son tour être relancée.
 
-Si le worker s’arrête brutalement, la tentative apparaît comme interrompue.
-La relance est disponible quand la session PostgreSQL du collecteur a rendu
-son verrou. En cas de chevauchement avec un arrêt en cours, l’API refuse la
-relance. Réessayer après l’arrêt du service. Les collectes, leurs échecs et
-leurs relances ne modifient pas la publication active.
+Si le worker s’arrête brutalement, la tentative apparaît comme interrompue
+après expiration de son signal. Le worker de remplacement vérifie la file
+au démarrage puis toutes les dix secondes. Quand le signal a expiré et
+que la session PostgreSQL du collecteur a rendu son verrou, la tentative
+est marquée en échec et la file reprend avec la demande suivante. Les
+fichiers déjà comptés restent visibles dans l’historique. Une nouvelle
+tentative pour la même source reste une action manuelle. Tant que le
+collecteur tient son verrou, sa tentative conserve la place dans la file
+et une relance est refusée. Les états de la file ne modifient pas la
+publication active.
 
 ## Vérifier localement
 

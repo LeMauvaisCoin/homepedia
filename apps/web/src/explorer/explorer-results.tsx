@@ -3,7 +3,7 @@ import { lazy, Suspense, useDeferredValue } from "react";
 import { Button } from "@/components/ui/button";
 import { indicatorOptions, PAGE_SIZE, territoriesOptions } from "./api";
 import type { SalesObservation } from "@homepedia/api-client";
-import type { ExplorerSearch } from "./search";
+import { normalizeCommuneQuery, type ExplorerSearch } from "./search";
 import { ResultsPagination, TerritoryResults } from "./territory-results";
 
 const TerritoryMap = lazy(() => import("./territory-map"));
@@ -23,7 +23,8 @@ export function ExplorerResults({
   cataloguePending,
   catalogueFailed,
 }: ExplorerResultsProps) {
-  const keyword = useDeferredValue(search.q?.trim() || undefined);
+  const currentKeyword = normalizeCommuneQuery(search.q);
+  const keyword = useDeferredValue(currentKeyword);
 
   const territoriesQuery = useQuery({
     ...territoriesOptions(search, keyword),
@@ -46,8 +47,7 @@ export function ExplorerResults({
     ]),
   );
 
-  const isPending =
-    territoriesQuery.isPending || keyword !== (search.q?.trim() || undefined);
+  const isPending = territoriesQuery.isPending || keyword !== currentKeyword;
 
   const indicatorsPending =
     cataloguePending || (indicators.isPending && indicators.isFetching);

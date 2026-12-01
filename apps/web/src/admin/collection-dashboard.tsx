@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { collectionHistoryPage } from "./collection-history";
 import { type SessionToken, useCollectionLive } from "./collection-live";
 import { CollectionMetadata, CurrentPublications } from "./collection-metadata";
 import { dateTime, PageButtons } from "./collection-tables";
@@ -172,8 +173,14 @@ function CollectionPanel({ getToken }: { getToken: SessionToken }) {
     refetchInterval: 10_000,
   });
 
+  const historyPage = collectionHistoryPage(
+    offset,
+    live ? lastUpdate : undefined,
+    history,
+  );
+
   const status =
-    (live && offset === 0 ? lastUpdate : history.data) ?? lastUpdate;
+    historyPage.state === "ready" ? historyPage.snapshot : undefined;
 
   const sources = useQuery({
     queryKey: ["sources"],
@@ -215,7 +222,7 @@ function CollectionPanel({ getToken }: { getToken: SessionToken }) {
         if (id) {
           setOffset(0);
 
-          if (!live) void history.refetch();
+          if (!live && offset === 0) void history.refetch();
         }
       },
     });
@@ -307,9 +314,22 @@ function CollectionPanel({ getToken }: { getToken: SessionToken }) {
 
       <section data-collection-section="" aria-labelledby="collection-history">
         <h3 id="collection-history">Historique des collectes</h3>
-        {!status && <p role="status">Chargement de l’historique…</p>}
-        {history.isError && !live && (
-          <p role="alert">Le suivi des collectes est indisponible.</p>
+        {historyPage.state === "pending" && (
+          <p role="status">Chargement de l’historique…</p>
+        )}
+        {historyPage.state === "error" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">Cette page de l’historique est indisponible.</p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void history.refetch();
+              }}
+            >
+              Réessayer
+            </Button>
+          </div>
         )}
         {!!status?.runs.length && (
           <Table aria-label="Historique des collectes">
@@ -327,7 +347,10 @@ function CollectionPanel({ getToken }: { getToken: SessionToken }) {
                 <RunRow
                   key={run.id}
                   run={run}
-                  canRequest={canRequest}
+                  canRequest={
+                    canRequest &&
+                    ((offset === 0 && live) || !history.isFetching)
+                  }
                   onRetry={(previous) =>
                     sendRequest({
                       source: previous.source,
@@ -348,10 +371,10 @@ function CollectionPanel({ getToken }: { getToken: SessionToken }) {
         {status?.runs.length === 0 && (
           <p>Aucune collecte demandée depuis cette page.</p>
         )}
-        {status && (offset > 0 || status.runs.length > 20) && (
+        {(offset > 0 || (status?.runs.length ?? 0) > 20) && (
           <PageButtons
             offset={offset}
-            hasMore={status.runs.length > 20}
+            hasMore={(status?.runs.length ?? 0) > 20}
             goTo={setOffset}
           />
         )}

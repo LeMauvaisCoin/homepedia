@@ -7,23 +7,26 @@ import signal
 import sys
 from contextlib import suppress
 
-from procrastinate import JobContext
+from procrastinate import JobContext, PsycopgConnector
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
 from homepedia_api.collection_catalogue import BRONZE_DIR, collection_sources
 from homepedia_api.repositories.collection_queue import (
+    HEARTBEAT_LIMIT,
     QUEUE,
     TASK,
     collection_execution,
     make_queue,
     record_failure,
     record_progress,
+    recover_stalled_collections,
 )
 from homepedia_api.settings import get_settings
 
 logger = logging.getLogger(__name__)
 COLLECTION_TIMEOUT = 6 * 60 * 60
+RECOVERY_INTERVAL = 10
 REQUIRED_COLLECTOR_ENV = ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "MONGODB_URI")
 CHILD_ENV = (*REQUIRED_COLLECTOR_ENV, "SSL_CERT_FILE")
 
@@ -75,6 +78,17 @@ async def collect_in_process(
             await process.wait()
 
 
+async def recover_collections(connector: PsycopgConnector) -> None:
+    for job_id in await recover_stalled_collections(connector):
+        logger.warning("Retired collection job %s after its worker stopped", job_id)
+
+
+async def poll_collection_recovery(connector: PsycopgConnector) -> None:
+    while True:
+        await asyncio.sleep(RECOVERY_INTERVAL)
+        await recover_collections(connector)
+
+
 async def run_worker(database_url: str, *, wait: bool = True) -> None:
     queue, connector = make_queue(database_url)
 
@@ -108,9 +122,18 @@ async def run_worker(database_url: str, *, wait: bool = True) -> None:
                 raise RuntimeError(failure)
 
     async with queue.open_async():
-        await queue.run_worker_async(
-            queues=[QUEUE], concurrency=1, wait=wait, stalled_worker_timeout=90
-        )
+        await recover_collections(connector)
+        async with asyncio.TaskGroup() as group:
+            recovery = group.create_task(poll_collection_recovery(connector))
+            try:
+                await queue.run_worker_async(
+                    queues=[QUEUE],
+                    concurrency=1,
+                    wait=wait,
+                    stalled_worker_timeout=HEARTBEAT_LIMIT.total_seconds(),
+                )
+            finally:
+                recovery.cancel()
 
 
 def main() -> None:

@@ -2,6 +2,7 @@ import { exportComparison, exportTerritories } from "@homepedia/api-client";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "@/auth";
+import { normalizeCommuneQuery } from "@/explorer/search";
 import { ExplorerTour } from "./explorer-tour";
 import { SavedSelections } from "./saved-selections";
 import { Button } from "./ui/button";
@@ -61,7 +62,7 @@ function ExportButton({ period }: { period?: number | null }) {
             ...options,
             query: {
               ...filters,
-              q: search.q,
+              q: normalizeCommuneQuery(search.q),
               department_code: search.department,
               sort: search.sort,
               order: search.order,
@@ -128,9 +129,15 @@ export function ExplorerActions({ period }: { period?: number | null }) {
   return (
     <div className="flex flex-wrap items-start gap-2">
       <SavedSelections
-        selection={{ ...search, period: period ?? search.period }}
+        selection={{
+          ...search,
+          q: normalizeCommuneQuery(search.q),
+          period: period ?? search.period,
+        }}
         onRestore={(selection) => {
-          void navigate({ search: selection });
+          void navigate({
+            search: { ...selection, q: normalizeCommuneQuery(selection.q) },
+          });
         }}
       />
       <ExportButton key={account.sessionId ?? "visitor"} period={period} />

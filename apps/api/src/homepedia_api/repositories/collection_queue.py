@@ -99,37 +99,74 @@ async def prepare_retry(connection: AsyncConnection, previous_id: int, source: s
         raise CollectionConflictError("This run belongs to a different source")
     if previous.retried or previous.status not in {"failed", "stalled", "aborted"}:
         raise CollectionConflictError("This run cannot be retried")
-    if previous.status == "stalled":
-        # A stale heartbeat can be due to a paused worker. Its execution lock
-        # must also be gone before the API can retire the old job.
-        cursor = await connection.execute(
-            "select pg_try_advisory_xact_lock(%s)", (EXECUTION_LOCK_BASE - previous_id,)
-        )
-        locked = await cursor.fetchone()
-        if locked is None or not locked[0]:
-            raise CollectionConflictError("The previous collection still holds its execution lock")
-        cursor = await connection.execute(
-            """
-            select 1 from procrastinate_jobs j
-             where j.id = %s and j.status = 'doing'
-               and not exists (
-                 select 1 from procrastinate_workers w
-                  where w.id = j.worker_id and w.last_heartbeat >= %s
-               )
-             for update
-            """,
-            (previous_id, datetime.now(UTC) - HEARTBEAT_LIMIT),
-        )
-        if await cursor.fetchone() is None:
-            raise CollectionConflictError("The previous collection is no longer stalled")
-        await connection.execute(
-            "select procrastinate_finish_job_v1(%s, 'failed', false)", (previous_id,)
-        )
-        await connection.execute(
-            "update collection_runs set failure = %s where job_id = %s",
-            ("Worker lost before collection finished", previous_id),
+    if previous.status == "stalled" and not await retire_stalled_collection(
+        connection, previous_id, datetime.now(UTC) - HEARTBEAT_LIMIT
+    ):
+        raise CollectionConflictError(
+            "The previous collection still holds its execution lock or is active"
         )
     return previous.snapshot_day
+
+
+async def retire_stalled_collection(
+    connection: AsyncConnection, job_id: int, cutoff: datetime
+) -> bool:
+    # The caller locks the collection run row first, serializing recovery and manual retries.
+    cursor = await connection.execute(
+        "select pg_try_advisory_xact_lock(%s)", (EXECUTION_LOCK_BASE - job_id,)
+    )
+    locked = await cursor.fetchone()
+    if locked is None or not locked[0]:
+        return False
+
+    # Lock the heartbeat before the job, matching Procrastinate's worker-pruning order.
+    # This excludes a returning worker that updates its heartbeat during recovery.
+    cursor = await connection.execute(
+        """
+        select w.last_heartbeat
+          from procrastinate_workers w
+          join procrastinate_jobs j on j.worker_id = w.id
+         where j.id = %s
+         for update of w
+        """,
+        (job_id,),
+    )
+    heartbeat = await cursor.fetchone()
+    if heartbeat is not None and heartbeat[0] >= cutoff:
+        return False
+
+    cursor = await connection.execute(
+        "select 1 from procrastinate_jobs where id = %s and status = 'doing' for update",
+        (job_id,),
+    )
+    if await cursor.fetchone() is None:
+        return False
+
+    await connection.execute("select procrastinate_finish_job_v1(%s, 'failed', false)", (job_id,))
+    await record_failure(connection, job_id, "Worker lost before collection finished")
+    return True
+
+
+async def recover_stalled_collections(connector: PsycopgConnector) -> list[int]:
+    cutoff = datetime.now(UTC) - HEARTBEAT_LIMIT
+    async with connector.pool.connection() as connection, connection.transaction():
+        cursor = await connection.execute(
+            """
+            select r.job_id
+              from collection_runs r
+              join procrastinate_jobs j on j.id = r.job_id
+              left join procrastinate_workers w on w.id = j.worker_id
+             where j.status = 'doing' and j.queue_name = %s and j.task_name = %s
+               and (w.last_heartbeat is null or w.last_heartbeat < %s)
+             for update of r skip locked
+            """,
+            (QUEUE, TASK, cutoff),
+        )
+        return [
+            job_id
+            for (job_id,) in await cursor.fetchall()
+            if await retire_stalled_collection(connection, job_id, cutoff)
+        ]
 
 
 async def enqueue_collection(
