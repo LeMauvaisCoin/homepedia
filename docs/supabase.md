@@ -47,11 +47,14 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `datasets`               | Versions collectées d'une source (préfixe bronze)                           |
 | `publications`           | Versions publiées des indicateurs, une `published` par périmètre            |
 | `publication_datasets`   | Jeux utilisés par une publication                                           |
+| `indicators`             | Définition, unité et source de chaque indicateur publié                     |
+| `sales_indicators`       | Indicateurs de ventes par territoire, année, type de logement et de vente   |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
 traitements qui remplissent ces tables :
-[ADR-0004](architecture/0004-traitements-en-jobs-databricks.md).
+[ADR-0004](architecture/0004-traitements-en-jobs-databricks.md) et
+[pipeline.md](pipeline.md).
 
 ## Déployer depuis son poste
 

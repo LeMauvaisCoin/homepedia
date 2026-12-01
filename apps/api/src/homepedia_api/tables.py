@@ -6,7 +6,7 @@ by hand. Change the schema in `supabase/migrations`, then run
 """
 
 from geoalchemy2.types import Geometry
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, MetaData, PrimaryKeyConstraint, Table, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, MetaData, Numeric, PrimaryKeyConstraint, Table, Text, UniqueConstraint, text
 
 metadata = MetaData()
 
@@ -43,6 +43,19 @@ t_datasets = Table(
     ForeignKeyConstraint(['source_code'], ['public.sources.code'], name='datasets_source_code_fkey'),
     PrimaryKeyConstraint('id', name='datasets_pkey'),
     UniqueConstraint('source_code', 'version', name='datasets_source_code_version_key'),
+    schema='public'
+)
+
+t_indicators = Table(
+    'indicators', metadata,
+    Column('theme', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('label', Text, nullable=False),
+    Column('unit', Text, nullable=False),
+    Column('definition', Text, nullable=False),
+    Column('source_code', Text, nullable=False),
+    ForeignKeyConstraint(['source_code'], ['public.sources.code'], name='indicators_source_code_fkey'),
+    PrimaryKeyConstraint('theme', 'code', name='indicators_pkey'),
     schema='public'
 )
 
@@ -92,6 +105,32 @@ t_publication_datasets = Table(
     ForeignKeyConstraint(['dataset_id'], ['public.datasets.id'], name='publication_datasets_dataset_id_fkey'),
     ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='publication_datasets_publication_id_fkey'),
     PrimaryKeyConstraint('publication_id', 'dataset_id', name='publication_datasets_pkey'),
+    schema='public'
+)
+
+t_sales_indicators = Table(
+    'sales_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('dwelling_type', Text, primary_key=True),
+    Column('sale_type', Text, primary_key=True),
+    Column('sales_count', Integer, nullable=False),
+    Column('median_price_m2', Numeric(8, 2)),
+    Column('q25_price_m2', Numeric(8, 2)),
+    Column('q75_price_m2', Numeric(8, 2)),
+    Column('median_price', Numeric(12, 2)),
+    Column('median_surface', Numeric(6, 2)),
+    CheckConstraint('(median_price_m2 IS NULL) = (sales_count < 5)', name='sales_indicators_check'),
+    CheckConstraint('(q25_price_m2 IS NULL) = (sales_count < 15)', name='sales_indicators_check1'),
+    CheckConstraint("dwelling_type = ANY (ARRAY['Maison'::text, 'Appartement'::text])", name='sales_indicators_dwelling_type_check'),
+    CheckConstraint("sale_type = ANY (ARRAY['Vente'::text, 'VEFA'::text])", name='sales_indicators_sale_type_check'),
+    CheckConstraint('sales_count > 0', name='sales_indicators_sales_count_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='sales_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='sales_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', 'dwelling_type', 'sale_type', name='sales_indicators_pkey'),
     schema='public'
 )
 

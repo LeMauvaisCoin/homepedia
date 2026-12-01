@@ -19,7 +19,8 @@ Before changing:
   [ADR-0002](docs/architecture/0002-requetes-sqlalchemy-core.md): SQLAlchemy
   Core in `repositories/`, no SQL in routes. `tables.py` is generated from the
   local database by `bun run generate`: never hand-edit it;
-- the silver, gold or publication jobs, read
+- the silver, gold or publication jobs (`scripts/pipeline`), read
+  [docs/pipeline.md](docs/pipeline.md),
   [ADR-0004](docs/architecture/0004-traitements-en-jobs-databricks.md) and
   [ADR-0005](docs/architecture/0005-modele-geographique-millesime.md);
 - lint rules, hooks or CI, read [docs/quality.md](docs/quality.md).
