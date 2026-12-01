@@ -32,6 +32,10 @@ l'API n'y accèdent pas : seuls les scripts et les jobs Databricks y écrivent.
 | `rejects`    | les jobs de traitement ([LEM-19](https://linear.app/lemauvaiscoin/issue/LEM-19)) | une ligne écartée : jeu, version, ligne d'origine, motif, run              |
 | `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | un règlement : document GPU, territoire, texte extrait, résultats          |
 
+`rejects` : au-delà de quelques milliers de lignes écartées, le job y écrit un
+document par run, jeu, période et motif, avec l'effectif ; les lignes
+elles-mêmes restent dans le silver, avec leur motif ([pipeline.md](../pipeline.md)).
+
 `manifests` : `_id` = `<run>/<clé R2>`, champs `run` et `run_at` ajoutés à
 l'entrée du manifeste ; index `(key, run_at desc)` et `(source, status)`. Les
 structures de `rejects` et `plu_corpus` seront fixées par leurs tickets.
