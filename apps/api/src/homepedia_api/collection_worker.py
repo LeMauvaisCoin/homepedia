@@ -8,7 +8,7 @@ import sys
 from contextlib import suppress
 
 from procrastinate import JobContext, PsycopgConnector
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, OperationalError
 from pydantic import BaseModel
 
 from homepedia_api.collection_catalogue import BRONZE_DIR, collection_sources
@@ -86,7 +86,10 @@ async def recover_collections(connector: PsycopgConnector) -> None:
 async def poll_collection_recovery(connector: PsycopgConnector) -> None:
     while True:
         await asyncio.sleep(RECOVERY_INTERVAL)
-        await recover_collections(connector)
+        try:
+            await recover_collections(connector)
+        except OperationalError as error:
+            logger.warning("Collection recovery will retry after %s", type(error).__name__)
 
 
 async def run_worker(database_url: str, *, wait: bool = True) -> None:

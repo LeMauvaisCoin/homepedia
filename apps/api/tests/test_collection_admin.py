@@ -3,12 +3,14 @@ import json
 import sys
 from contextlib import suppress
 from datetime import datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from procrastinate import PsycopgConnector
 from psycopg import AsyncConnection
+from psycopg_pool import PoolTimeout
 
 from homepedia_api import collection_worker
 from homepedia_api.auth import Principal, get_current_user
@@ -27,6 +29,20 @@ from homepedia_api.routes import admin_collection
 from homepedia_api.settings import get_settings
 
 PREFIX = "/v1/admin/collection"
+
+
+def test_recovery_retries_a_pool_timeout_without_stopping_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, connector = make_queue("postgresql://localhost/homepedia")
+    recover = AsyncMock(side_effect=[PoolTimeout(), asyncio.CancelledError()])
+    monkeypatch.setattr(collection_worker, "recover_collections", recover)
+    monkeypatch.setattr(collection_worker, "RECOVERY_INTERVAL", 0)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(collection_worker.poll_collection_recovery(connector))
+
+    assert recover.await_count == 2
 
 
 @pytest.mark.parametrize(
