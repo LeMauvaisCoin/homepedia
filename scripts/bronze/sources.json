@@ -1,5 +1,13 @@
 [
   {
+    "source": "dvf",
+    "dataset": "demandes-de-valeurs-foncieres-geolocalisees",
+    "version": "d7933994-2c66-4131-a4da-cf7cd18040a4",
+    "title": "DVF géolocalisée janvier 2021 - décembre 2025, fichier unique",
+    "url": "https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres-geolocalisees/20261021-085741/dvf.csv.gz",
+    "filename": "dvf.csv.gz"
+  },
+  {
     "source": "cog",
     "dataset": "insee-cog-2025",
     "title": "COG 2025 communes",

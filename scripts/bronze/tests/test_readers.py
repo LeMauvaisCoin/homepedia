@@ -12,19 +12,47 @@ import io
 import os
 import sys
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from collect import GzipReader, HashingReader, IterReader
+import collect
+from collect import GzipReader, HashingReader, IterReader, ResumingReader
 
 
-def drain(reader: GzipReader | IterReader, amount: int) -> bytes:
+def drain(reader: GzipReader | IterReader | ResumingReader, amount: int) -> bytes:
     parts = []
     while chunk := reader.read(amount):
         parts.append(chunk)
     return b"".join(parts)
 
 
+class Flaky(io.BytesIO):
+    """Body that fails once after its first read, like a stalled download."""
+
+    def read(self, amount: int | None = -1) -> bytes:
+        if self.tell():
+            raise TimeoutError
+        return super().read(amount)
+
+
+def resumes_after_failed_reconnections() -> None:
+    data = os.urandom(100)
+    opened: list[int] = []
+
+    def open_url(_url: str, offset: int = 0) -> io.BytesIO:
+        opened.append(offset)
+        if len(opened) == 2:
+            raise TimeoutError
+        return Flaky(data[offset:]) if len(opened) == 1 else io.BytesIO(data[offset:])
+
+    with mock.patch.object(collect, "open_url", open_url), mock.patch.object(collect.time, "sleep"):
+        reader = ResumingReader("https://example.test/file")
+        assert drain(reader, 40) == data
+    assert opened == [0, 40, 40], opened
+
+
 def main() -> None:
+    resumes_after_failed_reconnections()
     chunks = [b"", b"a", os.urandom(3 << 18), b"", b"tail\n"]
     data = b"".join(chunks)
     for amount in (-1, 7, 1 << 16):

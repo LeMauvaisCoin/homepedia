@@ -29,6 +29,7 @@ Variables dans le `.env` à la racine du dépôt (ignoré par Git, voir
 ```sh
 uv run --env-file .env scripts/bronze/collect.py [source ...]   # fichiers de sources.json
 uv run --env-file .env scripts/bronze/paged.py dpe georisques plu zonage
+uv run --env-file .env scripts/bronze/paged.py --day 20261201 dpe:reg-11   # reprise d'une partition
 uv run --env-file .env scripts/bronze/manifests.py              # rattrapage MongoDB
 uv run scripts/bronze/tests/test_readers.py                     # auto-test des lecteurs
 ```
@@ -41,6 +42,9 @@ uv run scripts/bronze/tests/test_readers.py                     # auto-test des 
 - `paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
   de 25 colonnes, un fichier par région), rapport de risques Géorisques par
   commune, règlements PLU et zonage du Géoportail de l'urbanisme.
+  `dpe:<partition>` et `zonage:<partition>` ne collectent qu'une partition.
+  `--day` fixe le jour des clés datées : pour reprendre un autre jour un run
+  interrompu, lui donner le jour du premier run.
 - Chaque run écrit son manifeste dans R2 puis le copie dans MongoDB
   (`homepedia.manifests`, voir
   [ADR-0003](architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md)).
@@ -66,13 +70,21 @@ Choix assumés :
   [LEM-21](https://linear.app/lemauvaiscoin/issue/LEM-21).
 - Cadastre reporté : environ 11,5 Go, au-delà de l'offre gratuite de R2.
 - RNIC : seul l'extrait quotidien est conservé, les fichiers trimestriels
-  sont redondants.
+  sont redondants. L'extrait du 27 novembre 2026 a été collecté une fois et
+  n'est pas dans `sources.json` : son adresse change chaque jour et chaque
+  relance en ajouterait 413 Mo.
 
 ## Limites connues
 
 - Melodi (INSEE) bloque ses gros fichiers vers 20 Mo ; la reprise par `Range`
-  les termine, lentement (environ 250 Ko/s).
+  les termine, lentement (environ 250 Ko/s). Deux téléchargements Melodi
+  simultanés se bloquent l'un l'autre : `collect.py` les fait un par un.
 - Géorisques refuse plus de 4 appels simultanés : le balayage des communes
   prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
 - Les clés datées du jour (DPE, Géorisques, zonage) changent à chaque jour de
-  run : une collecte à cheval sur deux jours laisse des doublons à supprimer.
+  run : reprendre un run interrompu avec `--day`, sinon il recommence sous une
+  nouvelle version. Les exports sans date de publication (IPS, lycées) créent
+  aussi une version par jour de run.
+- Le manifeste est écrit à la fin du run : un run tué avant sa fin laisse des
+  fichiers sans manifeste. Le relancer les inscrit comme `skipped`, sans
+  SHA-256.
