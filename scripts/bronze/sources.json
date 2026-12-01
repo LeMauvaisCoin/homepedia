@@ -1,0 +1,328 @@
+[
+  {
+    "source": "cog",
+    "dataset": "insee-cog-2025",
+    "title": "COG 2025 communes",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8377162/v_commune_2025.csv",
+    "filename": "v_commune_2025.csv",
+    "version": "2025"
+  },
+  {
+    "source": "insee-rp-logement",
+    "dataset": "insee-melodi-ds-rp-logement-princ",
+    "version": "2023",
+    "title": "Recensement 2023 - logements, principaux indicateurs",
+    "url": "https://api.insee.fr/melodi/file/DS_RP_LOGEMENT_PRINC/DS_RP_LOGEMENT_PRINC_2023_CSV_FR",
+    "filename": "DS_RP_LOGEMENT_PRINC_2023_CSV_FR.zip"
+  },
+  {
+    "source": "insee-rp-population",
+    "dataset": "insee-melodi-ds-rp-population-princ",
+    "version": "2023",
+    "title": "Recensement 2023 - population, principaux indicateurs",
+    "url": "https://api.insee.fr/melodi/file/DS_RP_POPULATION_PRINC/DS_RP_POPULATION_PRINC_2023_CSV_FR",
+    "filename": "DS_RP_POPULATION_PRINC_2023_CSV_FR.zip"
+  },
+  {
+    "source": "insee-rp-emploi",
+    "dataset": "insee-melodi-ds-rp-emploi-lr-princ",
+    "version": "2023",
+    "title": "Recensement 2023 - population active et chômage",
+    "url": "https://api.insee.fr/melodi/file/DS_RP_EMPLOI_LR_PRINC/DS_RP_EMPLOI_LR_PRINC_2023_CSV_FR",
+    "filename": "DS_RP_EMPLOI_LR_PRINC_2023_CSV_FR.zip"
+  },
+  {
+    "source": "insee-filosofi",
+    "dataset": "insee-melodi-ds-filosofi-cc",
+    "version": "2023",
+    "title": "Filosofi 2023 - niveau de vie et pauvreté par commune",
+    "url": "https://api.insee.fr/melodi/file/DS_FILOSOFI_CC/DS_FILOSOFI_CC_2023_CSV_FR",
+    "filename": "DS_FILOSOFI_CC_2023_CSV_FR.zip"
+  },
+  {
+    "source": "insee-side-stocks",
+    "dataset": "insee-melodi-ds-side-stocks-com",
+    "version": "2024",
+    "title": "Stocks d'unités légales et d'établissements par commune 2024",
+    "url": "https://api.insee.fr/melodi/file/DS_SIDE_STOCKS_COM/DS_SIDE_STOCKS_COM_2024_CSV_FR",
+    "filename": "DS_SIDE_STOCKS_COM_2024_CSV_FR.zip"
+  },
+  {
+    "source": "insee-side-crea",
+    "dataset": "insee-melodi-ds-side-crea-com",
+    "version": "2025",
+    "title": "Créations d'entreprises et d'établissements par commune 2025",
+    "url": "https://api.insee.fr/melodi/file/DS_SIDE_CREA_COM/DS_SIDE_CREA_COM_2025_CSV_FR",
+    "filename": "DS_SIDE_CREA_COM_2025_CSV_FR.zip"
+  },
+  {
+    "source": "insee-bpe",
+    "dataset": "insee-melodi-ds-bpe",
+    "version": "2025",
+    "title": "Base permanente des équipements 2025",
+    "url": "https://api.insee.fr/melodi/file/DS_BPE/DS_BPE_2025_CSV_FR",
+    "filename": "DS_BPE_2025_CSV_FR.zip"
+  },
+  {
+    "source": "ips-ecoles",
+    "dataset": "education-fr-en-ips-ecoles-ap2022",
+    "title": "IPS des écoles depuis 2022",
+    "url": "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-ips-ecoles-ap2022/exports/csv?delimiter=%3B",
+    "filename": "fr-en-ips-ecoles-ap2022.csv"
+  },
+  {
+    "source": "ips-colleges",
+    "dataset": "education-fr-en-ips-colleges-ap2023",
+    "title": "IPS des collèges depuis 2023",
+    "url": "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-ips-colleges-ap2023/exports/csv?delimiter=%3B",
+    "filename": "fr-en-ips-colleges-ap2023.csv"
+  },
+  {
+    "source": "lycees-gt-va",
+    "dataset": "education-fr-en-indicateurs-de-resultat-des-lycees-gt-v2",
+    "title": "Indicateurs de résultat des lycées GT (valeur ajoutée)",
+    "url": "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-indicateurs-de-resultat-des-lycees-gt_v2/exports/csv?delimiter=%3B",
+    "filename": "fr-en-indicateurs-de-resultat-des-lycees-gt_v2.csv"
+  },
+  {
+    "source": "apl-medecins",
+    "dataset": "drees-530-apl",
+    "title": "APL aux médecins généralistes (DREES)",
+    "url": "https://data.drees.solidarites-sante.gouv.fr/api/v2/catalog/datasets/530_l-accessibilite-potentielle-localisee-apl/attachments/indicateur_d_apl_aux_medecins_generalistes_xlsx",
+    "filename": "indicateur_apl_medecins_generalistes.xlsx"
+  },
+  {
+    "source": "finess",
+    "dataset": "finess-extraction-du-fichier-des-etablissements",
+    "version": "20260512",
+    "title": "FINESS établissements géolocalisés au 04/05/2026",
+    "url": "https://static.data.gouv.fr/resources/finess-extraction-du-fichier-des-etablissements/20260512-091152/etalab-cs1100507-stock-20260512-0339.csv",
+    "filename": "etalab-cs1100507-stock-20260512-0339.csv"
+  },
+  {
+    "source": "delinquance",
+    "dataset": "bases-statistiques-delinquance-enregistree",
+    "version": "20260709",
+    "title": "Délinquance enregistrée, base communale 2025 géographie 2026",
+    "url": "https://static.data.gouv.fr/resources/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales/20260709-115942/donnee-data.gouv-2025-geographie2026-produit-le2026-06-25.csv.gz",
+    "filename": "donnee-data.gouv-2025-geographie2026-produit-le2026-06-25.csv.gz"
+  },
+  {
+    "source": "delinquance",
+    "dataset": "bases-statistiques-delinquance-enregistree",
+    "version": "20260709",
+    "title": "Délinquance enregistrée, documentation juillet 2026",
+    "url": "https://static.data.gouv.fr/resources/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales/20260709-120136/fichier-metadonnees-data-gouv-geographie-delinquance-juillet2026.pdf",
+    "filename": "fichier-metadonnees-data-gouv-geographie-delinquance-juillet2026.pdf"
+  },
+  {
+    "source": "arcep-fibre",
+    "dataset": "le-marche-du-haut-et-tres-haut-debit-fixe-deploiements",
+    "version": "2026T2",
+    "title": "Arcep déploiements fibre par commune, T2 2026",
+    "url": "https://static.data.gouv.fr/resources/le-marche-du-haut-et-tres-haut-debit-fixe-deploiements/20260910-162103/2026t2-commune.zip",
+    "filename": "2026t2-commune.zip"
+  },
+  {
+    "source": "eau-potable",
+    "dataset": "resultats-du-controle-sanitaire-de-leau-distribuee",
+    "version": "2025",
+    "title": "Contrôle sanitaire de l'eau distribuée 2025",
+    "url": "https://static.data.gouv.fr/resources/resultats-du-controle-sanitaire-de-leau-distribuee-commune-par-commune/20260710-073229/dis-2025.zip",
+    "filename": "dis-2025.zip"
+  },
+  {
+    "source": "eau-potable",
+    "dataset": "resultats-du-controle-sanitaire-de-leau-distribuee",
+    "version": "2026-partiel-20261102",
+    "title": "Contrôle sanitaire de l'eau distribuée 2026 (année en cours)",
+    "url": "https://static.data.gouv.fr/resources/resultats-du-controle-sanitaire-de-leau-distribuee-commune-par-commune/20261102-093924/dis-2026.zip",
+    "filename": "dis-2026.zip"
+  },
+  {
+    "source": "cog",
+    "dataset": "insee-cog-2025",
+    "version": "2025",
+    "title": "COG 2025 mouvements de communes",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8377162/v_mvt_commune_2025.csv",
+    "filename": "v_mvt_commune_2025.csv"
+  },
+  {
+    "source": "cog",
+    "dataset": "insee-cog-2025",
+    "version": "2025",
+    "title": "COG 2025 départements",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8377162/v_departement_2025.csv",
+    "filename": "v_departement_2025.csv"
+  },
+  {
+    "source": "cog",
+    "dataset": "insee-cog-2025",
+    "version": "2025",
+    "title": "COG 2025 régions",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8377162/v_region_2025.csv",
+    "filename": "v_region_2025.csv"
+  },
+  {
+    "source": "cog",
+    "dataset": "insee-cog-2025",
+    "version": "2025",
+    "title": "COG 2025 collectivités à compétences départementales",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8377162/v_ctcd_2025.csv",
+    "filename": "v_ctcd_2025.csv"
+  },
+  {
+    "source": "contours",
+    "dataset": "etalab-contours-administratifs",
+    "title": "Contours communes 100 m",
+    "url": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/latest/geojson/communes-100m.geojson.gz",
+    "filename": "communes-100m.geojson.gz"
+  },
+  {
+    "source": "contours",
+    "dataset": "etalab-contours-administratifs",
+    "title": "Contours departements 100 m",
+    "url": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/latest/geojson/departements-100m.geojson.gz",
+    "filename": "departements-100m.geojson.gz"
+  },
+  {
+    "source": "contours",
+    "dataset": "etalab-contours-administratifs",
+    "title": "Contours regions 100 m",
+    "url": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/latest/geojson/regions-100m.geojson.gz",
+    "filename": "regions-100m.geojson.gz"
+  },
+  {
+    "source": "ban",
+    "dataset": "base-adresse-nationale",
+    "title": "BAN adresses France",
+    "url": "https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-france.csv.gz",
+    "filename": "adresses-france.csv.gz"
+  },
+  {
+    "source": "ore",
+    "dataset": "agence-ore-consommation-electricite-gaz-par-commune",
+    "title": "Consommation électricité et gaz par commune 2011-2025",
+    "url": "https://opendata.agenceore.fr/data-fair/api/v1/datasets/consommation-annuelle-d-electricite-et-gaz-par-commune/raw",
+    "filename": "COM_conso_2011_ajd.zip"
+  },
+  {
+    "source": "lovac",
+    "dataset": "logements-vacants-du-parc-prive",
+    "version": "20260625",
+    "title": "LOVAC communes 2020-2026",
+    "url": "https://static.data.gouv.fr/resources/logements-vacants-du-parc-prive-par-commune-departement-region-france/20260625-163627/lovac-opendata-communes26.csv",
+    "filename": "lovac-opendata-communes26.csv"
+  },
+  {
+    "source": "lovac",
+    "dataset": "logements-vacants-du-parc-prive",
+    "version": "20260625",
+    "title": "LOVAC métadonnées",
+    "url": "https://static.data.gouv.fr/resources/logements-vacants-du-parc-prive-par-commune-departement-region-france/20260625-162628/lovac-opendata-metadonnees26.csv",
+    "filename": "lovac-opendata-metadonnees26.csv"
+  },
+  {
+    "source": "loyers",
+    "dataset": "carte-des-loyers-2025",
+    "version": "20251211",
+    "title": "Carte des loyers 2025 - appartements",
+    "url": "https://static.data.gouv.fr/resources/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/20251211-145010/pred-app-mef-dhup.csv",
+    "filename": "pred-app-mef-dhup.csv"
+  },
+  {
+    "source": "loyers",
+    "dataset": "carte-des-loyers-2025",
+    "version": "20251211",
+    "title": "Carte des loyers 2025 - appartements 1-2 pièces",
+    "url": "https://static.data.gouv.fr/resources/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/20251211-144934/pred-app12-mef-dhup.csv",
+    "filename": "pred-app12-mef-dhup.csv"
+  },
+  {
+    "source": "loyers",
+    "dataset": "carte-des-loyers-2025",
+    "version": "20251211",
+    "title": "Carte des loyers 2025 - appartements 3 pièces et plus",
+    "url": "https://static.data.gouv.fr/resources/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/20251211-144951/pred-app3-mef-dhup.csv",
+    "filename": "pred-app3-mef-dhup.csv"
+  },
+  {
+    "source": "loyers",
+    "dataset": "carte-des-loyers-2025",
+    "version": "20251211",
+    "title": "Carte des loyers 2025 - maisons",
+    "url": "https://static.data.gouv.fr/resources/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/20251211-145039/pred-mai-mef-dhup.csv",
+    "filename": "pred-mai-mef-dhup.csv"
+  },
+  {
+    "source": "loyers",
+    "dataset": "carte-des-loyers-2025",
+    "version": "20251211",
+    "title": "Carte des loyers 2025 - guide d'utilisation",
+    "url": "https://static.data.gouv.fr/resources/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/20251211-145105/guide-dutilisation-des-donnees.pdf",
+    "filename": "guide-dutilisation-des-donnees.pdf"
+  },
+  {
+    "source": "gaspar",
+    "dataset": "georisques-gaspar",
+    "title": "GASPAR national (CatNat, PPRN, AZI, PPRT, PPRM, DICRIM)",
+    "url": "https://files.georisques.fr/GASPAR/gaspar.zip",
+    "filename": "gaspar.zip"
+  },
+  {
+    "source": "radon",
+    "dataset": "connaitre-le-potentiel-radon-de-ma-commune",
+    "version": "20190506",
+    "title": "Potentiel radon par commune (IRSN)",
+    "url": "https://static.data.gouv.fr/resources/connaitre-le-potentiel-radon-de-ma-commune/20190506-174309/radon.csv",
+    "filename": "radon.csv"
+  },
+  {
+    "source": "trait-de-cote",
+    "dataset": "communes-recul-trait-de-cote",
+    "version": "2026-95",
+    "title": "Communes du décret 2026-95 (recul du trait de côte)",
+    "url": "https://static.data.gouv.fr/resources/liste-des-communes-volontaires-pour-sadapter-au-recul-du-trait-de-cote/20260218-105039/trait-de-cote-commune-2026-95.csv",
+    "filename": "trait-de-cote-commune-2026-95.csv"
+  },
+  {
+    "source": "corine",
+    "dataset": "sdes-corine-land-cover-communes",
+    "title": "CORINE Land Cover par commune, métropole",
+    "url": "https://www.statistiques.developpement-durable.gouv.fr/media/2546/download?inline",
+    "filename": "clc_communes_metropole_5.csv"
+  },
+  {
+    "source": "corine",
+    "dataset": "sdes-corine-land-cover-communes",
+    "title": "CORINE Land Cover par commune, DROM",
+    "url": "https://www.statistiques.developpement-durable.gouv.fr/media/2549/download?inline",
+    "filename": "clc_communes_drom_5.zip"
+  },
+  {
+    "source": "sitadel",
+    "dataset": "sdes-sitadel-autorisations-logements",
+    "version": "2026-11",
+    "gzip": true,
+    "title": "Sitadel - autorisations d'urbanisme créant des logements (millésime 2026-11)",
+    "url": "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/8b35affb-55fc-4c1f-915b-7750f974446a/csv?millesime=2026-11&withColumnName=true&withColumnDescription=false&withColumnUnit=false",
+    "filename": "sitadel-logements-2026-11.csv"
+  },
+  {
+    "source": "rpls",
+    "dataset": "sdes-rpls-logements",
+    "version": "2025-01",
+    "gzip": true,
+    "title": "RPLS - données détaillées au logement (millésime 2025-01)",
+    "url": "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/f3c2f2cb-8fb1-40fd-8733-964247744c9a/csv?millesime=2025-01&withColumnName=true&withColumnDescription=false&withColumnUnit=false",
+    "filename": "rpls-logements-2025-01.csv"
+  },
+  {
+    "source": "rnic",
+    "dataset": "registre-national-dimmatriculation-des-coproprietes",
+    "version": "dd3d9c37",
+    "title": "RNIC - dictionnaire de données",
+    "url": "https://static.data.gouv.fr/resources/registre-national-dimmatriculation-des-coproprietes/20251029-155333/rnic-dictionnaire-donnees.csv",
+    "filename": "rnic-dictionnaire-donnees.csv"
+  }
+]
