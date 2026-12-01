@@ -3,7 +3,7 @@
 # ///
 """LEM-7, group A: population, economy and housing sources on the shared sample.
 
-Run with `uv run scripts/essais/lem_7_population.py`. Downloads go to the
+Run with `uv run scripts/trials/lem_7_population.py`. Downloads go to the
 `.cache/lem-7/` cache (about 470 MB, mostly RNIC). Prints Markdown tables.
 """
 

@@ -19,6 +19,7 @@ import http.client
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
 import zlib
@@ -39,10 +40,18 @@ from pymongo.errors import PyMongoError
 ENDPOINT = "https://8613fa38c801e87e757f60d380673316.r2.cloudflarestorage.com"
 BUCKET = "homepedia-data"
 SOURCES = Path(__file__).with_name("sources.json")
-HEADERS = {"User-Agent": "homepedia-collector/1.0"}
+# `identity`: some publishers gzip on the fly, which would store gzip bytes under a `.csv` key.
+HEADERS = {"User-Agent": "homepedia-collector/1.0", "Accept-Encoding": "identity"}
 ATTEMPTS = 3
 RESUMES = 50
+# Seconds without a byte before a download counts as stalled and is resumed.
+STALL = 30
+# Bytes asked from a source at a time: what a stall can lose and a resume fetches again.
+PIECE = 1 << 20
 TRANSFER = TransferConfig(multipart_chunksize=64 * 1024 * 1024, max_concurrency=4)
+# INSEE stalls every Melodi download as soon as two run at once: one at a time.
+MELODI = "https://api.insee.fr/melodi/"
+MELODI_LOCK = threading.Lock()
 
 
 class Source(TypedDict, total=False):
@@ -149,32 +158,53 @@ class ResumingReader:
         self.url = url
         self.offset = 0
         self.resumes = 0
-        self.response = open_url(url)
+        self.response: http.client.HTTPResponse | None = open_url(url, timeout=STALL)
 
     def read(self, amount: int = -1) -> bytes:
+        """Read `amount` bytes, fewer only at the end: the S3 transfer relies on full reads."""
+        # Small pieces: a stall in one large read would lose its bytes and resume from its start.
+        buffer = bytearray()
+        while amount < 0 or len(buffer) < amount:
+            piece = self.piece(PIECE if amount < 0 else min(PIECE, amount - len(buffer)))
+            if not piece:
+                break
+            buffer += piece
+        return bytes(buffer)
+
+    def piece(self, amount: int) -> bytes:
         while True:
             try:
+                # Reopening inside the try: a failed reconnection is one more resume, not the end.
+                if self.response is None:
+                    self.response = open_url(self.url, offset=self.offset, timeout=STALL)
                 chunk = self.response.read(amount)
-            except (OSError, http.client.HTTPException):
-                if self.resumes == RESUMES:
+            except (OSError, http.client.HTTPException) as error:
+                refused = isinstance(error, HTTPError) and error.status < 500
+                if self.resumes == RESUMES or (refused and error.status != 429):
                     raise
                 self.resumes += 1
-                self.response.close()
-                self.response = open_url(self.url, offset=self.offset)
+                # A stall is resumed at once; a refused reconnection gets a pause first.
+                if self.response is None:
+                    time.sleep(min(5 * self.resumes, 30))
+                self.close()
                 continue
             self.offset += len(chunk)
             return chunk
 
     def close(self) -> None:
-        self.response.close()
+        if self.response is not None:
+            self.response.close()
+            self.response = None
 
 
-def open_url(url: str, method: str = "GET", offset: int = 0) -> http.client.HTTPResponse:
+def open_url(
+    url: str, method: str = "GET", offset: int = 0, timeout: int = 120
+) -> http.client.HTTPResponse:
     """Open an HTTPS request from byte `offset`, following redirects. Raises OSError on errors."""
     headers = HEADERS | ({"Range": f"bytes={offset}-"} if offset else {})
     for _ in range(5):
         parts = urllib.parse.urlsplit(url)
-        connection = http.client.HTTPSConnection(parts.netloc, timeout=120)
+        connection = http.client.HTTPSConnection(parts.netloc, timeout=timeout)
         target = f"{parts.path}?{parts.query}" if parts.query else parts.path
         connection.request(method, target, headers=headers)
         response = connection.getresponse()
@@ -230,6 +260,16 @@ def collect(s3: BaseClient, source: Source, today: str) -> Entry:
     stored = remote_size(s3, key)
     if stored is not None and (size is None or compress or stored == size):
         return entry | {"size": stored, "status": "skipped"}
+    if source["url"].startswith(MELODI):
+        with MELODI_LOCK:
+            return download(s3, source, entry, size)
+    return download(s3, source, entry, size)
+
+
+def download(s3: BaseClient, source: Source, entry: Entry, size: int | None) -> Entry:
+    """Stream one source to `entry["key"]`, checking the announced size when there is one."""
+    key = entry["key"]
+    compress = entry["gzip"]
     for attempt in range(1, ATTEMPTS + 1):
         try:
             response = ResumingReader(source["url"])

@@ -4,7 +4,7 @@
 # ///
 """LEM-7: measure environment and spatial risk sources on the shared sample.
 
-Run with `uv run scripts/essais/lem_7_environnement.py`. Uses public endpoints
+Run with `uv run scripts/trials/lem_7_environnement.py`. Uses public endpoints
 only, no API key. Files under 500 MB are cached in `.cache/lem-7`; larger
 layers are only measured from their HTTP headers.
 """

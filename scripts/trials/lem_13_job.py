@@ -1,6 +1,6 @@
 """LEM-13: DVF price per square metre on Databricks serverless (PySpark).
 
-Runs on Databricks, not locally: `scripts/essais/lem_13.py` uploads it to the
+Runs on Databricks, not locally: `scripts/trials/lem_13.py` uploads it to the
 workspace and submits it as a one-time serverless job. Arguments:
 
     lem_13_job.py <input glob> <output dir> <probe partitions>

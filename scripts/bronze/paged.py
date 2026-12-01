@@ -4,9 +4,12 @@
 # ///
 """LEM-20: copy the bronze sources that have no single file to R2, from their APIs.
 
-Run with `uv run scripts/bronze/paged.py <source> ...`, sources `dpe`,
-`georisques`, `plu` and `zonage`. Same credentials, key layout and manifest as
-`collect.py`. Each output already in R2 is skipped, so a rerun resumes.
+Run with `uv run scripts/bronze/paged.py [--day YYYYMMDD] <source> ...`, sources
+`dpe`, `georisques`, `plu` and `zonage`. Same credentials, key layout and
+manifest as `collect.py`. Each output already in R2 is skipped, so a rerun
+resumes. `dpe:reg-11` or `zonage:DU_75056` collects that partition only.
+`--day` sets the day used in the dated keys, to resume an earlier run on a
+later day instead of starting a new version.
 
 - `dpe`: ADEME DPE of existing dwellings, a column subset, one gzipped CSV per
   region plus one for the rows without a BAN region.
@@ -18,12 +21,12 @@ Run with `uv run scripts/bronze/paged.py <source> ...`, sources `dpe`,
 - `zonage`: the `zone_urba` polygons of the same documents, as gzipped GeoJSON.
 """
 
+import argparse
 import csv
 import http.client
 import io
 import json
 import re
-import sys
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
@@ -31,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 from botocore.client import BaseClient
+from botocore.exceptions import ClientError
 from collect import (
     BUCKET,
     TRANSFER,
@@ -94,7 +98,9 @@ def store(s3: BaseClient, entry: Entry, chunks: Iterator[bytes]) -> Entry:
     try:
         reader = HashingReader(IterReader(chunks))
         s3.upload_fileobj(GzipReader(reader), BUCKET, entry["key"], Config=TRANSFER)
-    except (OSError, http.client.HTTPException) as error:
+    except (OSError, http.client.HTTPException, ClientError, ValueError) as error:
+        # ValueError: a page that is not the JSON it should be. One failed file must not
+        # stop the run before it writes its manifest.
         return entry | {"status": "failed", "error": f"{type(error).__name__}: {error}"}
     return entry | {
         "size": reader.size,
@@ -118,10 +124,11 @@ def dpe_pages(query: str) -> Iterator[bytes]:
         url = match.group(1) if match else ""
 
 
-def dpe(s3: BaseClient, today: str) -> list[Entry]:
+def dpe(s3: BaseClient, today: str, only: str) -> list[Entry]:
     regions = [row["REG"] for row in cog_rows("v_region_2025.csv")]
     parts = [(f"reg-{code}", f'code_region_ban:"{code}"') for code in regions]
     parts.append(("sans-region", "NOT _exists_:code_region_ban"))
+    parts = [part for part in parts if only in ("", part[0])]
 
     def one(part: tuple[str, str]) -> Entry:
         name, query = part
@@ -137,17 +144,17 @@ def dpe(s3: BaseClient, today: str) -> list[Entry]:
         return list(pool.map(one, parts))
 
 
-def georisques(s3: BaseClient, today: str) -> list[Entry]:
+def georisques(s3: BaseClient, today: str, _only: str) -> list[Entry]:
     codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] in ("COM", "ARM")]
     rejected: list[str] = []
 
     def report_of(code: str) -> bytes:
         try:
             body, _ = fetch(f"{GEORISQUES}?code_insee={code}")
-        except (OSError, http.client.HTTPException) as error:
+            line = {"code_insee": code, "rapport": json.loads(body)}
+        except (OSError, http.client.HTTPException, ValueError) as error:
             rejected.append(f"{code}: {error}")
             return b""
-        line = {"code_insee": code, "rapport": json.loads(body)}
         return json.dumps(line, ensure_ascii=False).encode() + b"\n"
 
     def lines() -> Iterator[bytes]:
@@ -195,7 +202,7 @@ def documents() -> list[dict]:
     return list(found.values())
 
 
-def plu(s3: BaseClient, today: str) -> list[Entry]:
+def plu(s3: BaseClient, today: str, _only: str) -> list[Entry]:
     sources: list[Source] = []
     for doc in documents():
         details = json.loads(fetch(f"{GPU}/{doc['id']}/details")[0])
@@ -246,8 +253,8 @@ def zone_pages(partition: str) -> Iterator[bytes]:
     yield b"]}"
 
 
-def zonage(s3: BaseClient, today: str) -> list[Entry]:
-    partitions = sorted({doc["name"] for doc in documents()})
+def zonage(s3: BaseClient, today: str, only: str) -> list[Entry]:
+    partitions = sorted({doc["name"] for doc in documents() if only in ("", doc["name"])})
 
     def one(partition: str) -> Entry:
         entry: Entry = {
@@ -262,7 +269,7 @@ def zonage(s3: BaseClient, today: str) -> list[Entry]:
         return list(pool.map(one, partitions))
 
 
-HANDLERS: dict[str, Callable[[BaseClient, str], list[Entry]]] = {
+HANDLERS: dict[str, Callable[[BaseClient, str, str], list[Entry]]] = {
     "dpe": dpe,
     "georisques": georisques,
     "plu": plu,
@@ -270,11 +277,24 @@ HANDLERS: dict[str, Callable[[BaseClient, str], list[Entry]]] = {
 }
 
 
+PARTITIONED = ("dpe", "zonage")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
+    parser.add_argument("sources", nargs="+", help="source, or source:partition for dpe and zonage")
+    parser.add_argument("--day", help="YYYYMMDD used in the dated keys, default today (UTC)")
+    args = parser.parse_args()
+    wanted = [source.partition(":")[::2] for source in args.sources]
+    for name, only in wanted:
+        if name not in HANDLERS or (only and name not in PARTITIONED):
+            parser.error(f"unknown source or partition: {name}:{only}".rstrip(":"))
     s3 = client()
     started = datetime.now(UTC)
-    today = started.strftime("%Y%m%d")
-    entries = [e for name in sys.argv[1:] for e in HANDLERS[name](s3, today)]
+    today = args.day or started.strftime("%Y%m%d")
+    entries = [e for name, only in wanted for e in HANDLERS[name](s3, today, only)]
+    if not entries:
+        parser.error("nothing matched: check the partition name")
     report(s3, started, entries)
 
 

@@ -4,7 +4,7 @@
 # ///
 """LEM-13: run the DVF price per m² job on Databricks serverless and check it.
 
-Run with `uv run scripts/essais/lem_13.py <tier>`, tier `s`, `m` or `l`.
+Run with `uv run scripts/trials/lem_13.py <tier>`, tier `s`, `m` or `l`.
 Needs a Databricks profile in `~/.databrickscfg`, `homepedia` by default or
 the one named by DATABRICKS_CONFIG_PROFILE (`databricks auth login`). Steps:
 

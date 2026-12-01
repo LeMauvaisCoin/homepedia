@@ -4,7 +4,7 @@
 # ///
 """LEM-5: list the urban planning documents of the shared sample and compare text extraction.
 
-Run with `uv run scripts/essais/lem_5.py`. Queries the public Géoportail de l'Urbanisme
+Run with `uv run scripts/trials/lem_5.py`. Queries the public Géoportail de l'Urbanisme
 (GPU) API, caches PDFs in `.cache/lem-5/` and prints Markdown tables to stdout. OCR uses
 the Tesseract engine bundled with PyMuPDF and the French `tessdata_best` model.
 """

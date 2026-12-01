@@ -3,7 +3,7 @@
 # ///
 """LEM-6, sales: measure DVF géolocalisée coverage, duplicates, multi-unit sales, and €/m² rules.
 
-Run with `uv run scripts/essais/lem_6.py`. Downloads the official Etalab DVF géolocalisée
+Run with `uv run scripts/trials/lem_6.py`. Downloads the official Etalab DVF géolocalisée
 national CSV.gz files for 2024, 2025, and S1 2026 (plus dataset metadata for the full
 5-year rolling window July 2021 - June 2026) into `.cache/lem-6/` (ignored by Git).
 Prints Markdown tables to stdout.

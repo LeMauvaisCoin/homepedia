@@ -29,6 +29,7 @@ Variables dans le `.env` à la racine du dépôt (ignoré par Git, voir
 ```sh
 uv run --env-file .env scripts/bronze/collect.py [source ...]   # fichiers de sources.json
 uv run --env-file .env scripts/bronze/paged.py dpe georisques plu zonage
+uv run --env-file .env scripts/bronze/paged.py --day 20261201 dpe:reg-11   # reprise d'une partition
 uv run --env-file .env scripts/bronze/manifests.py              # rattrapage MongoDB
 uv run scripts/bronze/tests/test_readers.py                     # auto-test des lecteurs
 ```
@@ -41,6 +42,9 @@ uv run scripts/bronze/tests/test_readers.py                     # auto-test des 
 - `paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
   de 25 colonnes, un fichier par région), rapport de risques Géorisques par
   commune, règlements PLU et zonage du Géoportail de l'urbanisme.
+  `dpe:<partition>` et `zonage:<partition>` ne collectent qu'une partition.
+  `--day` fixe le jour des clés datées : pour reprendre un autre jour un run
+  interrompu, lui donner le jour du premier run.
 - Chaque run écrit son manifeste dans R2 puis le copie dans MongoDB
   (`homepedia.manifests`, voir
   [ADR-0003](architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md)).
@@ -52,12 +56,21 @@ les téléchargements.
 
 ## Périmètre au 1er décembre 2026
 
-33 sources : référentiels (COG 2025, contours Etalab, BAN), immobilier (DVF,
-RNIC, Sitadel, RPLS, LOVAC, loyers, DPE), énergie (ORE), revenus et
-population (Filosofi, recensement et SIDE via Melodi), équipements (BPE,
-FINESS, APL, éducation), cadre de vie (délinquance, Arcep, eau potable),
-risques (Gaspar, radon, trait de côte, Géorisques), occupation du sol
-(Corine) et urbanisme (PLU, zonage).
+33 sources, téléchargées chez leur producteur ou chez son hébergeur. Les
+adresses exactes sont dans `scripts/bronze/sources.json` et `paged.py`.
+
+| Origine                        | Nombre | Sources                                                                                       | Accès                |
+| ------------------------------ | ------ | --------------------------------------------------------------------------------------------- | -------------------- |
+| data.gouv.fr (hébergeur)       | 10     | DVF, RNIC, LOVAC, loyers, délinquance, FINESS, Arcep fibre, eau potable, radon, trait de côte | Fichiers             |
+| INSEE                          | 8      | Recensement (logement, population, emploi), Filosofi, SIDE (stocks, créations), BPE, COG      | API Melodi, fichiers |
+| Ministère de l'Écologie (SDES) | 3      | Sitadel, RPLS, Corine Land Cover                                                              | API DiDo, fichiers   |
+| Éducation nationale            | 3      | IPS écoles, IPS collèges, indicateurs des lycées                                              | Exports Opendatasoft |
+| Géoportail de l'urbanisme      | 2      | Règlements PLU, zonage                                                                        | API paginée, WFS     |
+| Géorisques                     | 2      | Gaspar, rapport de risques par commune                                                        | Fichier, API paginée |
+| Etalab (hors data.gouv.fr)     | 2      | BAN, contours administratifs                                                                  | Fichiers             |
+| ADEME                          | 1      | DPE des logements existants                                                                   | API paginée          |
+| DREES                          | 1      | APL aux médecins généralistes                                                                 | Fichier              |
+| Agence ORE                     | 1      | Consommation d'électricité et de gaz par commune                                              | Fichier              |
 
 Choix assumés :
 
@@ -66,13 +79,22 @@ Choix assumés :
   [LEM-21](https://linear.app/lemauvaiscoin/issue/LEM-21).
 - Cadastre reporté : environ 11,5 Go, au-delà de l'offre gratuite de R2.
 - RNIC : seul l'extrait quotidien est conservé, les fichiers trimestriels
-  sont redondants.
+  sont redondants. L'extrait du 27 novembre 2026 a été collecté une fois et
+  n'est pas dans `sources.json` : son adresse change chaque jour et chaque
+  relance en ajouterait 413 Mo.
 
 ## Limites connues
 
 - Melodi (INSEE) bloque ses gros fichiers vers 20 Mo ; la reprise par `Range`
-  les termine, lentement (environ 250 Ko/s).
+  les termine, lentement (environ 250 Ko/s) : 30 secondes sans octet reçu
+  déclenchent la reprise. Deux téléchargements Melodi
+  simultanés se bloquent l'un l'autre : `collect.py` les fait un par un.
 - Géorisques refuse plus de 4 appels simultanés : le balayage des communes
   prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
 - Les clés datées du jour (DPE, Géorisques, zonage) changent à chaque jour de
-  run : une collecte à cheval sur deux jours laisse des doublons à supprimer.
+  run : reprendre un run interrompu avec `--day`, sinon il recommence sous une
+  nouvelle version. Les exports sans date de publication (IPS, lycées) créent
+  aussi une version par jour de run.
+- Le manifeste est écrit à la fin du run : un run tué avant sa fin laisse des
+  fichiers sans manifeste. Le relancer les inscrit comme `skipped`, sans
+  SHA-256.
