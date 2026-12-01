@@ -27,6 +27,11 @@ porte donc toujours sur le projet complet. Lint, typecheck (`tsc --noEmit`) et
 build (`vite build`) sont trois contrôles distincts : chacun détecte ses
 propres erreurs.
 
+Les scripts Python de `scripts/` n'appartiennent à aucun paquet du workspace :
+`bun run lint:scripts` (Ruff) et `bun run test:scripts` (auto-test des
+lecteurs du collecteur bronze, sans réseau ni secret) les couvrent, et
+`bun run check` lance les deux.
+
 ### Anti-slop
 
 Copie de [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) à une
