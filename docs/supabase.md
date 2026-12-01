@@ -36,6 +36,23 @@ Règles :
 La CI reconstruit la base depuis les migrations et le seed à chaque PR, puis
 lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 
+## Schéma
+
+| Table                    | Contenu                                                                     |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `geography_versions`     | Millésimes du COG ; un seul courant                                         |
+| `territories`            | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
+| `territory_code_aliases` | Anciens codes de commune rattachés à la commune courante                    |
+| `sources`                | Familles de jeux de données, mêmes codes que `scripts/bronze`               |
+| `datasets`               | Versions collectées d'une source (préfixe bronze)                           |
+| `publications`           | Versions publiées des indicateurs, une `published` par périmètre            |
+| `publication_datasets`   | Jeux utilisés par une publication                                           |
+
+Relations, règles et raisons :
+[ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
+traitements qui remplissent ces tables :
+[ADR-0004](architecture/0004-traitements-en-jobs-databricks.md).
+
 ## Déployer depuis son poste
 
 Les migrations sont suivies dans Git mais **ne sont jamais appliquées par la
@@ -86,7 +103,9 @@ n'y garantit pas les requêtes préparées. L'API fonctionne quand même à
 travers lui, requêtes préparées désactivées
 ([ADR-0002](architecture/0002-requetes-sqlalchemy-core.md)).
 
-La migration `20260918120000_example_territories.sql` a été appliquée lors
+La migration `20261201160311_geographic_model.sql` (LEM-17) n'est pas encore
+appliquée au projet hébergé. La migration
+`20260918120000_example_territories.sql` a été appliquée lors
 de l'initialisation du projet : PostGIS est installé, `public.territories`
 active la RLS sans policy et la table reste vide. Aucun seed n'a été poussé.
 Les options `enabled = false` des services dans `config.toml` pilotent la

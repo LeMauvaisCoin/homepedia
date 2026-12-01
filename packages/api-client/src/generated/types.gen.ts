@@ -81,7 +81,7 @@ export type Territory = {
     /**
      * Level
      */
-    level: 'commune' | 'departement' | 'region';
+    level: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement';
     /**
      * Longitude
      */
@@ -189,7 +189,7 @@ export type ListTerritoriesData = {
          *
          * Territorial level.
          */
-        level?: 'commune' | 'departement' | 'region' | null;
+        level?: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement' | null;
         /**
          * Q
          *

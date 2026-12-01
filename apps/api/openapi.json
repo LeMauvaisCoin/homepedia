@@ -120,9 +120,11 @@
           },
           "level": {
             "enum": [
-              "commune",
+              "national",
+              "region",
               "departement",
-              "region"
+              "commune",
+              "arrondissement"
             ],
             "title": "Level",
             "type": "string"
@@ -313,9 +315,11 @@
               "anyOf": [
                 {
                   "enum": [
-                    "commune",
+                    "national",
+                    "region",
                     "departement",
-                    "region"
+                    "commune",
+                    "arrondissement"
                   ],
                   "type": "string"
                 },
