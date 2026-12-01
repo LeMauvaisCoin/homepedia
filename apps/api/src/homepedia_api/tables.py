@@ -6,23 +6,105 @@ by hand. Change the schema in `supabase/migrations`, then run
 """
 
 from geoalchemy2.types import Geometry
-from sqlalchemy import CheckConstraint, Column, Index, Integer, MetaData, PrimaryKeyConstraint, Table, Text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, MetaData, PrimaryKeyConstraint, Table, Text, UniqueConstraint, text
 
 metadata = MetaData()
 
 
+t_geography_versions = Table(
+    'geography_versions', metadata,
+    Column('code', Text, primary_key=True),
+    Column('label', Text, nullable=False),
+    Column('valid_from', Date, nullable=False),
+    Column('is_current', Boolean, nullable=False, server_default=text('false')),
+    PrimaryKeyConstraint('code', name='geography_versions_pkey'),
+    Index('geography_versions_current_idx', 'is_current', postgresql_where='is_current', unique=True),
+    schema='public'
+)
+
+t_sources = Table(
+    'sources', metadata,
+    Column('code', Text, primary_key=True),
+    Column('name', Text, nullable=False),
+    Column('publisher', Text, nullable=False),
+    Column('license', Text, nullable=False),
+    Column('homepage_url', Text, nullable=False),
+    PrimaryKeyConstraint('code', name='sources_pkey'),
+    schema='public'
+)
+
+t_datasets = Table(
+    'datasets', metadata,
+    Column('id', BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True),
+    Column('source_code', Text, nullable=False),
+    Column('version', Text, nullable=False),
+    Column('bronze_prefix', Text, nullable=False),
+    Column('collected_at', DateTime(True), nullable=False),
+    ForeignKeyConstraint(['source_code'], ['public.sources.code'], name='datasets_source_code_fkey'),
+    PrimaryKeyConstraint('id', name='datasets_pkey'),
+    UniqueConstraint('source_code', 'version', name='datasets_source_code_version_key'),
+    schema='public'
+)
+
+t_publications = Table(
+    'publications', metadata,
+    Column('id', BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True),
+    Column('scope', Text, nullable=False),
+    Column('geography_version', Text, nullable=False),
+    Column('status', Text, nullable=False),
+    Column('created_at', DateTime(True), nullable=False, server_default=text('now()')),
+    Column('published_at', DateTime(True)),
+    CheckConstraint("(status = 'draft'::text) = (published_at IS NULL)", name='publications_check'),
+    CheckConstraint("status = ANY (ARRAY['draft'::text, 'published'::text, 'withdrawn'::text])", name='publications_status_check'),
+    ForeignKeyConstraint(['geography_version'], ['public.geography_versions.code'], name='publications_geography_version_fkey'),
+    PrimaryKeyConstraint('id', name='publications_pkey'),
+    Index('publications_published_scope_idx', 'scope', postgresql_where="(status = 'published'::text)", unique=True),
+    schema='public'
+)
+
 t_territories = Table(
     'territories', metadata,
     Column('code', Text, primary_key=True),
-    Column('level', Text, nullable=False),
+    Column('level', Text, primary_key=True),
     Column('name', Text, nullable=False),
     Column('department_code', Text),
     Column('region_code', Text),
     Column('population', Integer),
     Column('centroid', Geometry('POINT', 4326, 2, False, from_text='ST_GeomFromEWKT', name='geometry', nullable=False), nullable=False),
-    CheckConstraint("level = ANY (ARRAY['commune'::text, 'departement'::text, 'region'::text])", name='territories_level_check'),
+    Column('geography_version', Text, primary_key=True, server_default=text("'cog-2025'::text")),
+    Column('parent_code', Text),
+    Column('ctcd_code', Text),
+    Column('geometry', Geometry('MULTIPOLYGON', 4326, 2, from_text='ST_GeomFromEWKT', name='geometry')),
+    CheckConstraint("(level = 'arrondissement'::text) = (parent_code IS NOT NULL)", name='territories_arrondissement_parent_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='territories_level_check'),
     CheckConstraint('population >= 0', name='territories_population_check'),
-    PrimaryKeyConstraint('code', name='territories_pkey'),
+    ForeignKeyConstraint(['geography_version'], ['public.geography_versions.code'], name='territories_geography_version_fkey'),
+    PrimaryKeyConstraint('geography_version', 'level', 'code', name='territories_pkey'),
+    Index('territories_geometry_idx', 'geometry', postgresql_using='gist'),
     Index('territories_level_name_idx', 'level', 'name'),
+    schema='public'
+)
+
+t_publication_datasets = Table(
+    'publication_datasets', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('dataset_id', BigInteger, primary_key=True),
+    ForeignKeyConstraint(['dataset_id'], ['public.datasets.id'], name='publication_datasets_dataset_id_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='publication_datasets_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'dataset_id', name='publication_datasets_pkey'),
+    schema='public'
+)
+
+t_territory_code_aliases = Table(
+    'territory_code_aliases', metadata,
+    Column('geography_version', Text, primary_key=True),
+    Column('alias_code', Text, primary_key=True),
+    Column('territory_level', Text, nullable=False, server_default=text("'commune'::text")),
+    Column('territory_code', Text, nullable=False),
+    Column('effective_date', Date, nullable=False),
+    CheckConstraint('alias_code <> territory_code', name='territory_code_aliases_check'),
+    CheckConstraint("territory_level = 'commune'::text", name='territory_code_aliases_territory_level_check'),
+    ForeignKeyConstraint(['geography_version', 'territory_level', 'territory_code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='territory_code_aliases_geography_version_territory_level_t_fkey'),
+    PrimaryKeyConstraint('geography_version', 'alias_code', name='territory_code_aliases_pkey'),
     schema='public'
 )

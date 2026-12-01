@@ -20,4 +20,4 @@ values
   ('69123', 'commune', 'Lyon', '69', '84', 519127, extensions.st_setsrid(extensions.st_makepoint(4.8351, 45.758), 4326)),
   ('73065', 'commune', 'Chambéry', '73', '84', 59964, extensions.st_setsrid(extensions.st_makepoint(5.9064, 45.5822), 4326)),
   ('74010', 'commune', 'Annecy', '74', '84', 132117, extensions.st_setsrid(extensions.st_makepoint(6.1264, 45.9024), 4326))
-on conflict (code) do nothing;
+on conflict (geography_version, level, code) do nothing;

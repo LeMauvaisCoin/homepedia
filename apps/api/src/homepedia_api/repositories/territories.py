@@ -7,15 +7,21 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.db import postgis
 from homepedia_api.pagination import Pagination
+from homepedia_api.tables import t_geography_versions as geography_versions
 from homepedia_api.tables import t_territories as territories
 
-TerritoryLevel = Literal["commune", "departement", "region"]
+TerritoryLevel = Literal["national", "region", "departement", "commune", "arrondissement"]
 
 
 @dataclass(frozen=True, slots=True)
 class TerritoryFilters:
     level: TerritoryLevel | None = None
     name_contains: str | None = None
+
+
+CURRENT_VINTAGE = (
+    select(geography_versions.c.code).where(geography_versions.c.is_current).scalar_subquery()
+)
 
 
 def territory_selection(filters: TerritoryFilters) -> Select:
@@ -29,6 +35,9 @@ def territory_selection(filters: TerritoryFilters) -> Select:
         territories.c.population,
         postgis.st_x(territories.c.centroid).label("longitude"),
         postgis.st_y(territories.c.centroid).label("latitude"),
+    ).where(
+        # Vintages coexist in the table: without this, a code would come back once per vintage.
+        territories.c.geography_version == CURRENT_VINTAGE
     )
     if filters.level is not None:
         selection = selection.where(territories.c.level == filters.level)
