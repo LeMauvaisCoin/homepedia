@@ -1,0 +1,78 @@
+# Bronze : collecte des sources dans R2
+
+Le bronze est la copie brute et versionnée des sources retenues dans
+[LEM-12](https://linear.app/lemauvaiscoin/issue/LEM-12) : les fichiers tels
+que les producteurs les publient, sans transformation. Les traitements
+Databricks lisent le bronze pour produire le silver (Parquet nettoyé, dans R2)
+puis le gold (indicateurs publiés dans Supabase).
+
+## Stockage
+
+Bucket Cloudflare R2 `homepedia-data`, offre gratuite (10 Go).
+
+| Préfixe                            | Contenu                                                       |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `raw/<jeu>/<version>/<fichier>`    | Fichiers sources ; `.gz` ajouté quand le collecteur compresse |
+| `raw/_manifests/<horodatage>.json` | Manifeste de chaque run, référence de la traçabilité          |
+| `silver/`, `gold/`                 | Réservés aux traitements (LEM-19 et suivants)                 |
+
+La version est celle du producteur quand elle existe (millésime, identifiant
+de ressource), sinon la date `Last-Modified` du fichier, sinon le jour du run.
+Une nouvelle publication crée donc une nouvelle clé sans écraser l'ancienne.
+
+## Lancer une collecte
+
+Variables dans le `.env` à la racine du dépôt (ignoré par Git, voir
+`.env.example`) : `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token R2
+`homepedia-collecteur`) et `MONGODB_URI`.
+
+```sh
+uv run --env-file .env scripts/bronze/collect.py [source ...]   # fichiers de sources.json
+uv run --env-file .env scripts/bronze/paged.py dpe georisques plu zonage
+uv run --env-file .env scripts/bronze/manifests.py              # rattrapage MongoDB
+uv run scripts/bronze/tests/test_readers.py                     # auto-test des lecteurs
+```
+
+- `collect.py` copie en flux, sans passer par le disque local, les sources
+  qui tiennent en un fichier (`scripts/bronze/sources.json`). Un fichier déjà
+  présent avec la même taille est sauté : une relance ne reprend que le
+  manquant ou l'échoué. Les téléchargements interrompus reprennent par
+  requêtes `Range` ; la taille finale est comparée à celle annoncée.
+- `paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
+  de 25 colonnes, un fichier par région), rapport de risques Géorisques par
+  commune, règlements PLU et zonage du Géoportail de l'urbanisme.
+- Chaque run écrit son manifeste dans R2 puis le copie dans MongoDB
+  (`homepedia.manifests`, voir
+  [ADR-0003](architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md)).
+  Une panne de MongoDB ne fait pas échouer le run : relancer `manifests.py`.
+
+Sur un portable, garder la machine éveillée pendant un run (`caffeinate -i`
+sur macOS, écran ouvert) : une mise en veille coupe le réseau et interrompt
+les téléchargements.
+
+## Périmètre au 1er décembre 2026
+
+33 sources : référentiels (COG 2025, contours Etalab, BAN), immobilier (DVF,
+RNIC, Sitadel, RPLS, LOVAC, loyers, DPE), énergie (ORE), revenus et
+population (Filosofi, recensement et SIDE via Melodi), équipements (BPE,
+FINESS, APL, éducation), cadre de vie (délinquance, Arcep, eau potable),
+risques (Gaspar, radon, trait de côte, Géorisques), occupation du sol
+(Corine) et urbanisme (PLU, zonage).
+
+Choix assumés :
+
+- PLU et zonage limités aux 101 préfectures et à l'échantillon LEM-5 ; la
+  couverture nationale relève de
+  [LEM-21](https://linear.app/lemauvaiscoin/issue/LEM-21).
+- Cadastre reporté : environ 11,5 Go, au-delà de l'offre gratuite de R2.
+- RNIC : seul l'extrait quotidien est conservé, les fichiers trimestriels
+  sont redondants.
+
+## Limites connues
+
+- Melodi (INSEE) bloque ses gros fichiers vers 20 Mo ; la reprise par `Range`
+  les termine, lentement (environ 250 Ko/s).
+- Géorisques refuse plus de 4 appels simultanés : le balayage des communes
+  prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
+- Les clés datées du jour (DPE, Géorisques, zonage) changent à chaque jour de
+  run : une collecte à cheval sur deux jours laisse des doublons à supprimer.
