@@ -68,6 +68,14 @@ class Entry(TypedDict, total=False):
     gzip: bool
 
 
+class HTTPError(OSError):
+    """An HTTP error status, kept so callers can tell client errors from server errors."""
+
+    def __init__(self, status: int, url: str) -> None:
+        super().__init__(f"HTTP {status} for {url}")
+        self.status = status
+
+
 class Readable(Protocol):
     def read(self, amount: int = -1, /) -> bytes: ...
 
@@ -87,12 +95,20 @@ class HashingReader:
         return chunk
 
 
+def take(buffer: bytearray, amount: int) -> bytes:
+    """Remove and return the first `amount` bytes of `buffer`, or all of it when negative."""
+    size = len(buffer) if amount < 0 else amount
+    out = bytes(buffer[:size])
+    del buffer[:size]
+    return out
+
+
 class IterReader:
     """File-like view of an iterator of byte chunks, for paged API sources."""
 
     def __init__(self, chunks: Iterator[bytes]) -> None:
         self.chunks = chunks
-        self.buffer = b""
+        self.buffer = bytearray()
 
     def read(self, amount: int = -1) -> bytes:
         while amount < 0 or len(self.buffer) < amount:
@@ -100,9 +116,7 @@ class IterReader:
             if chunk is None:
                 break
             self.buffer += chunk
-        size = len(self.buffer) if amount < 0 else amount
-        out, self.buffer = self.buffer[:size], self.buffer[size:]
-        return out
+        return take(self.buffer, amount)
 
 
 class GzipReader:
@@ -111,7 +125,7 @@ class GzipReader:
     def __init__(self, raw: Readable) -> None:
         self.raw = raw
         self.compressor = zlib.compressobj(6, zlib.DEFLATED, 31)
-        self.buffer = b""
+        self.buffer = bytearray()
         self.done = False
 
     def read(self, amount: int = -1) -> bytes:
@@ -122,9 +136,7 @@ class GzipReader:
             else:
                 self.buffer += self.compressor.flush()
                 self.done = True
-        size = len(self.buffer) if amount < 0 else amount
-        out, self.buffer = self.buffer[:size], self.buffer[size:]
-        return out
+        return take(self.buffer, amount)
 
 
 class ResumingReader:
@@ -172,8 +184,7 @@ def open_url(url: str, method: str = "GET", offset: int = 0) -> http.client.HTTP
             continue
         if response.status >= 400:
             connection.close()
-            message = f"HTTP {response.status} for {url}"
-            raise OSError(message)
+            raise HTTPError(response.status, url)
         if offset and response.status != 206:
             connection.close()
             message = f"{url} ignores Range requests"
@@ -258,11 +269,12 @@ def index_manifest(run: str, entries: list[Entry]) -> None:
     """Copy a run manifest to MongoDB, one document per file; a rerun replaces them."""
     run_at = datetime.strptime(run, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     docs = [e | {"_id": f"{run}/{e['key']}", "run": run, "run_at": run_at} for e in entries]
-    collection = MongoClient(os.environ["MONGODB_URI"])["homepedia"]["manifests"]
-    collection.create_index([("key", ASCENDING), ("run_at", DESCENDING)])
-    collection.create_index([("source", ASCENDING), ("status", ASCENDING)])
-    if docs:
-        collection.bulk_write([ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs])
+    with MongoClient(os.environ["MONGODB_URI"]) as mongo:
+        collection = mongo["homepedia"]["manifests"]
+        collection.create_index([("key", ASCENDING), ("run_at", DESCENDING)])
+        collection.create_index([("source", ASCENDING), ("status", ASCENDING)])
+        if docs:
+            collection.bulk_write([ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs])
 
 
 def report(s3: BaseClient, started: datetime, entries: list[Entry]) -> None:

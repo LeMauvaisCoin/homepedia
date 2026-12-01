@@ -37,6 +37,7 @@ from collect import (
     Entry,
     GzipReader,
     HashingReader,
+    HTTPError,
     IterReader,
     Source,
     client,
@@ -73,7 +74,8 @@ def fetch(url: str) -> tuple[bytes, dict[str, str]]:
             with open_url(url) as response:
                 return response.read(), dict(response.headers)
         except (OSError, http.client.HTTPException) as error:
-            if attempt == ATTEMPTS or ("HTTP 4" in str(error) and "HTTP 429" not in str(error)):
+            client_error = isinstance(error, HTTPError) and error.status < 500
+            if attempt == ATTEMPTS or (client_error and error.status != 429):
                 raise
             time.sleep(5 * attempt)
     raise AssertionError
@@ -110,7 +112,7 @@ def dpe_pages(query: str) -> Iterator[bytes]:
     first = True
     while url:
         body, headers = fetch(url)
-        yield body if first else body.split(b"\n", 1)[1] if b"\n" in body else b""
+        yield body if first else body.partition(b"\n")[2]
         first = False
         match = NEXT.search(headers.get("Link", ""))
         url = match.group(1) if match else ""
@@ -159,8 +161,11 @@ def georisques(s3: BaseClient, today: str) -> list[Entry]:
         "key": f"raw/georisques-rapport-risque/{today}/rapport-risque.jsonl.gz",
     }
     result = store(s3, entry, lines())
-    if rejected:
-        result["error"] = f"{len(rejected)} communes rejected, first: {rejected[:5]}"
+    if rejected and result["status"] == "uploaded":
+        # A partial file would be skipped by every rerun: drop it so the next run retries.
+        s3.delete_object(Bucket=BUCKET, Key=entry["key"])
+        error = f"{len(rejected)} communes rejected, first: {rejected[:5]}"
+        result = entry | {"status": "failed", "error": error}
     return [result]
 
 
@@ -168,7 +173,9 @@ def plans(grid: str) -> list[dict]:
     """PLU or PLUi in force on a GPU grid; none when the grid is unknown to the GPU."""
     try:
         docs = json.loads(fetch(f"{GPU}?grid={grid}&status=document.production")[0])
-    except (OSError, http.client.HTTPException):
+    except HTTPError as error:
+        if error.status >= 500:
+            raise
         return []
     return [d for d in docs if d["type"] in ("PLU", "PLUi")]
 
