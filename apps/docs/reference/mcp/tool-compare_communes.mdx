@@ -1,0 +1,574 @@
+---
+title: "compare_communes"
+---
+
+Compare two to four distinct commune codes on the same sales dimensions.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "selection": {
+      "codes": [
+        "01053",
+        "69123"
+      ]
+    }
+  },
+  "name": "compare_communes"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "Compare two to four distinct commune codes on the same sales dimensions.",
+  "inputSchema": {
+    "$defs": {
+      "ComparisonSelection": {
+        "properties": {
+          "codes": {
+            "examples": [
+              [
+                "01053",
+                "69123"
+              ]
+            ],
+            "items": {
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9]+$",
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Codes",
+            "type": "array"
+          },
+          "dwelling_type": {
+            "default": "Appartement",
+            "enum": [
+              "Maison",
+              "Appartement"
+            ],
+            "title": "Dwelling Type",
+            "type": "string"
+          },
+          "sale_type": {
+            "default": "Vente",
+            "enum": [
+              "Vente",
+              "VEFA"
+            ],
+            "title": "Sale Type",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Year shared by all communes. Defaults to the latest published year.",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "codes"
+        ],
+        "title": "ComparisonSelection",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "selection": {
+        "$ref": "#/$defs/ComparisonSelection"
+      }
+    },
+    "required": [
+      "selection"
+    ],
+    "title": "compare_communesArguments",
+    "type": "object"
+  },
+  "name": "compare_communes",
+  "outputSchema": {
+    "$defs": {
+      "ComparisonRow": {
+        "properties": {
+          "observation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SalesObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "available",
+              "low_count",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "territory": {
+            "$ref": "#/$defs/Territory"
+          }
+        },
+        "required": [
+          "territory",
+          "observation",
+          "status"
+        ],
+        "title": "ComparisonRow",
+        "type": "object"
+      },
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "code",
+          "label",
+          "unit",
+          "definition",
+          "source"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "SalesObservation": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "dwelling_type": {
+            "enum": [
+              "Maison",
+              "Appartement"
+            ],
+            "title": "Dwelling Type",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "median_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price"
+          },
+          "median_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price M2"
+          },
+          "median_surface": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Surface"
+          },
+          "q25_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q25 Price M2"
+          },
+          "q75_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q75 Price M2"
+          },
+          "sale_type": {
+            "enum": [
+              "Vente",
+              "VEFA"
+            ],
+            "title": "Sale Type",
+            "type": "string"
+          },
+          "sales_count": {
+            "title": "Sales Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "year",
+          "dwelling_type",
+          "sale_type",
+          "sales_count",
+          "median_price_m2",
+          "q25_price_m2",
+          "q75_price_m2",
+          "median_price",
+          "median_surface"
+        ],
+        "title": "SalesObservation",
+        "type": "object"
+      },
+      "SalesPublication": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with sales observations, newest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "years",
+          "datasets"
+        ],
+        "title": "SalesPublication",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "homepage_url": {
+            "title": "Homepage Url",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "publisher",
+          "license",
+          "homepage_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Territory": {
+        "properties": {
+          "code": {
+            "description": "Official geographic code, kept as a string (leading zeros).",
+            "examples": [
+              "01053"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "01"
+            ],
+            "title": "Department Code"
+          },
+          "geography_version": {
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "latitude": {
+            "examples": [
+              46.2027
+            ],
+            "title": "Latitude",
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "longitude": {
+            "examples": [
+              5.2469
+            ],
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "examples": [
+              "Bourg-en-Bresse"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Municipal population.",
+            "examples": [
+              42372
+            ],
+            "title": "Population"
+          },
+          "region_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "84"
+            ],
+            "title": "Region Code"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "name",
+          "department_code",
+          "region_code",
+          "population",
+          "longitude",
+          "latitude",
+          "geography_version"
+        ],
+        "title": "Territory",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "dwelling_type": {
+        "enum": [
+          "Maison",
+          "Appartement"
+        ],
+        "title": "Dwelling Type",
+        "type": "string"
+      },
+      "indicators": {
+        "items": {
+          "$ref": "#/$defs/IndicatorDefinition"
+        },
+        "title": "Indicators",
+        "type": "array"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/ComparisonRow"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "limits": {
+        "title": "Limits",
+        "type": "string"
+      },
+      "method": {
+        "title": "Method",
+        "type": "string"
+      },
+      "publication": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SalesPublication"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sale_type": {
+        "enum": [
+          "Vente",
+          "VEFA"
+        ],
+        "title": "Sale Type",
+        "type": "string"
+      },
+      "year": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Year"
+      }
+    },
+    "required": [
+      "items",
+      "year",
+      "dwelling_type",
+      "sale_type",
+      "publication",
+      "indicators",
+      "method",
+      "limits"
+    ],
+    "title": "Comparison",
+    "type": "object"
+  }
+}
+```

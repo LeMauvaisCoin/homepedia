@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
+      "entry": ["scripts/*.ts", "docs/presentation/presentation.js"],
       // Oxlint loads tsrs for type-aware rules, and .oxlintrc.json loads
       // Landmines through "extends", which Knip does not follow.
       "ignoreDependencies": ["tsrs", "@interfere/landmines"],

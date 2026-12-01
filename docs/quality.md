@@ -77,5 +77,9 @@ runners hébergés par GitHub :
 | `check` | Conventional Commits de la PR, formatage, lint typé, typecheck, tests unitaires, build                                                                                                           |
 | `e2e`   | Base locale Supabase (migrations + seed), lint SQL, tables, contrat et client régénérés sans différence, tests d'intégration de l'API, scénarios Playwright ; rapport en artefact en cas d'échec |
 
+Le job `e2e` vérifie aussi la copie OpenAPI et les pages MCP de Mintlify
+avec `bun run docs:check`. Après avoir changé le contrat ou les outils,
+relancer `bun run docs:generate` et versionner les références obtenues.
+
 Les trois jobs sont à rendre obligatoires dans la protection de `main` et
 `staging`. La CI ne déploie rien et n'applique aucune migration distante.

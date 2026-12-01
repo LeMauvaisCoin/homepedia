@@ -74,13 +74,46 @@ def test_contract_exports_offline_with_stable_operation_ids() -> None:
     operation_ids = {
         operation["operationId"] for path in schema["paths"].values() for operation in path.values()
     }
-    assert operation_ids == {"getHealth", "getReadiness", "listTerritories"}
+    assert {
+        "getHealth",
+        "getReadiness",
+        "listTerritories",
+        "getCatalogue",
+        "listIndicators",
+        "compareCommunes",
+        "exportTerritories",
+        "exportComparison",
+        "createSavedSelection",
+        "deleteSavedSelection",
+        "listSavedSelections",
+        "listCollectionSources",
+        "listCollectionRuns",
+        "streamCollectionUpdates",
+        "queueCollectionRun",
+        "listCollectionManifests",
+        "listCollectionRejections",
+        "listCollectionPublications",
+    } == operation_ids
+
+
+def test_paginated_filters_are_named_query_parameters_in_the_generated_client_contract() -> None:
+    paths = create_app().openapi()["paths"]
+    for path, key in (("/v1/territories", "q"), ("/v1/indicators", "codes")):
+        parameters = {param["name"] for param in paths[path]["get"]["parameters"]}
+        assert {key, "level", "limit", "offset"} <= parameters
+        assert "filters" not in parameters
 
 
 def test_contract_declares_the_server_problems() -> None:
     paths = create_app().openapi()["paths"]
 
-    for path in ("/health/ready", "/v1/territories"):
+    for path in (
+        "/health/ready",
+        "/v1/territories",
+        "/v1/catalogue",
+        "/v1/indicators",
+        "/v1/comparison",
+    ):
         responses = paths[path]["get"]["responses"]
         assert "application/problem+json" in responses["500"]["content"]
         assert "application/problem+json" in responses["503"]["content"]

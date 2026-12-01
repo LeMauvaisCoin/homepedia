@@ -1,0 +1,67 @@
+---
+title: Se connecter au MCP
+---
+
+Le MCP Homepedia donne accès aux territoires, aux indicateurs de ventes, à
+leur catalogue et à la comparaison de communes. Le catalogue décrit la méthode,
+les sources, la couverture et les limites de la publication courante. Le
+catalogue de documents d’urbanisme sera disponible après la publication des
+métadonnées. Le jeu d’exemple permet de rechercher des communes et de vérifier
+les valeurs manquantes d’une comparaison.
+
+## Configurer le serveur
+
+Configurez les trois variables dans l’environnement de l’API ou dans
+`apps/api/.env`.
+
+| Variable           | Valeur                                                                        |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `MCP_RESOURCE_URL` | URL exacte utilisée par le client, avec le chemin `/mcp`.                     |
+| `MCP_ISSUER_URL`   | URL d’émetteur OAuth 2.1, telle qu’elle apparaît dans la revendication `iss`. |
+| `MCP_JWKS_URL`     | URL du jeu de clés publiques du même émetteur.                                |
+
+La configuration active le transport Streamable HTTP. Utilisez HTTPS pour le
+serveur distant. Le client découvre l’émetteur via
+`/.well-known/oauth-protected-resource/mcp`. Enregistrez le client auprès de
+l’émetteur selon sa politique OAuth. Le serveur requiert un jeton d’accès signé
+en RS256 avec une expiration, le scope `mcp:read` et l’URL complète du MCP
+comme audience (`aud`). Le jeton de session utilisé par le site web a sa
+propre audience.
+
+## Découvrir les outils et rechercher une commune
+
+Installez `mcp` 2.3 et `httpx2` dans l’environnement Python du client. Indiquez
+l’URL du MCP dans `HOMEPEDIA_MCP_URL` et fournissez le jeton OAuth dans
+`HOMEPEDIA_MCP_TOKEN` via l’environnement du processus.
+
+```python
+import asyncio
+import os
+
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+
+async def main():
+    async with httpx2.AsyncClient(
+        headers={"Authorization": f"Bearer {os.environ['HOMEPEDIA_MCP_TOKEN']}"}
+    ) as http:
+        transport = streamable_http_client(os.environ["HOMEPEDIA_MCP_URL"], http_client=http)
+        async with Client(transport) as client:
+            print([tool.name for tool in (await client.list_tools()).tools])
+            result = await client.call_tool(
+                "list_territories", {"filters": {"q": "lyon"}, "limit": 2}
+            )
+            print(result.structured_content)
+
+
+asyncio.run(main())
+```
+
+Dans le jeu d’exemple, la recherche montre Lyon (`69123`). Pour les listes,
+`limit` est compris entre 1 et 100 et `offset` commence à 0. Une comparaison
+prend deux à quatre codes de commune distincts.
+
+Consultez la [référence MCP](/reference/mcp/index) pour les schémas et les appels
+des autres outils.

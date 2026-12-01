@@ -1,0 +1,37 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "colors": {
+    "dark": "#12513E",
+    "light": "#52BA92",
+    "primary": "#17644D"
+  },
+  "name": "Homepedia",
+  "navigation": {
+    "tabs": [
+      {
+        "pages": [
+          "guides/quickstart",
+          "guides/donnees",
+          "guides/mcp"
+        ],
+        "tab": "Guides"
+      },
+      {
+        "openapi": "reference/openapi.json",
+        "tab": "API"
+      },
+      {
+        "pages": [
+          "reference/mcp/index",
+          "reference/mcp/tool-compare_communes",
+          "reference/mcp/tool-get_catalogue",
+          "reference/mcp/tool-list_indicators",
+          "reference/mcp/tool-list_territories",
+          "reference/mcp/resource-1"
+        ],
+        "tab": "MCP"
+      }
+    ]
+  },
+  "theme": "mint"
+}

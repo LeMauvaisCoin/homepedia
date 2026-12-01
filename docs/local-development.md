@@ -26,7 +26,7 @@ bun run dev              # API et frontend via Portless, avec rechargement
 ```
 
 **Premier résultat attendu** : l’URL `homepedia` imprimée par Portless affiche un tableau de
-douze communes, d'Annecy à Valence, avec « 12 territoires — page 1 sur 3 ».
+douze communes, d’Annecy à Valence, avec « 12 communes · Page 1 sur 3 ».
 La recherche « lyon » ne garde que Lyon (69123) et s'inscrit dans l'URL
 (`?q=lyon`). Côté API, le chemin `/api/v1/territories?limit=2` sur cette même URL renvoie
 Annecy puis Aurillac avec `"total": 12`, et le chemin `/docs` sur l’URL locale `api.homepedia`
@@ -94,8 +94,7 @@ brutal ne doit être retiré qu’une fois les processus Portless concernés arr
 | `supabase`            | PostgreSQL 17 + PostGIS, Studio           | `bun run supabase:start` | base `127.0.0.1:55322`, Studio <http://127.0.0.1:55323> |
 | `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate`       | —                                                       |
 
-`apps/mcp`, `apps/docs` et `pipelines` arriveront avec leurs tickets : le
-dépôt ne contient pas de package sans consommateur.
+La référence Mintlify et le quickstart se trouvent dans [apps/docs](../apps/docs/guides/quickstart.mdx). Le serveur MCP partage les services de l’API et s’active sur `/mcp` avec la [configuration OAuth](../apps/docs/guides/mcp.mdx). Les traitements de publication sont décrits dans [Pipeline](pipeline.md).
 
 Chaque application porte ses propres scripts (`package.json`) ; Turborepo les
 orchestre depuis la racine. `dev` est persistant et jamais mis en cache, tout
@@ -131,17 +130,16 @@ CI. Il n'est jamais poussé vers la base hébergée.
 
 ## Services externes
 
-Aucun n'est nécessaire pour explorer le jeu d'exemple. Les fonctions
-suivantes en demanderont un lorsqu'elles seront livrées :
+Aucun service externe n'est nécessaire pour explorer le jeu d'exemple.
 
-| Fonction                                     | Service                         | Ticket                                                  |
-| -------------------------------------------- | ------------------------------- | ------------------------------------------------------- |
-| Comptes, export, sauvegardes, administration | Clerk                           | [LEM-29](https://linear.app/lemauvaiscoin/issue/LEM-29) |
-| Carte                                        | Mapbox (token public restreint) | [LEM-24](https://linear.app/lemauvaiscoin/issue/LEM-24) |
-| Collecte et fichiers Parquet                 | Cloudflare R2                   | [LEM-20](https://linear.app/lemauvaiscoin/issue/LEM-20) |
-| Traitements distribués                       | Databricks                      | [LEM-13](https://linear.app/lemauvaiscoin/issue/LEM-13) |
-| Production                                   | Supabase, Railway, Vercel       | [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34) |
-| Documentation publiée                        | Mintlify                        | [LEM-33](https://linear.app/lemauvaiscoin/issue/LEM-33) |
+| Fonction                                     | Service                                                              | Ticket                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| Comptes, export, sauvegardes, administration | [Clerk](accounts.md)                                                 | [LEM-29](https://linear.app/lemauvaiscoin/issue/LEM-29) |
+| Fond de carte hébergé                        | Mapbox (jeton public restreint). Le fond local fonctionne hors ligne | [LEM-24](https://linear.app/lemauvaiscoin/issue/LEM-24) |
+| Collecte et fichiers Parquet                 | Cloudflare R2                                                        | [LEM-20](https://linear.app/lemauvaiscoin/issue/LEM-20) |
+| Traitements distribués                       | Databricks                                                           | [LEM-13](https://linear.app/lemauvaiscoin/issue/LEM-13) |
+| Production                                   | Supabase, Railway, Vercel                                            | [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34) |
+| Documentation publiée                        | Mintlify                                                             | [LEM-33](https://linear.app/lemauvaiscoin/issue/LEM-33) |
 
 ## Configuration
 

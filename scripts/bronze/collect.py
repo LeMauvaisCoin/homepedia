@@ -23,8 +23,8 @@ import threading
 import time
 import urllib.parse
 import zlib
-from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -305,21 +305,46 @@ def client() -> BaseClient:
     )
 
 
+type Progress = Callable[[int, int], None]
+
+
+def collect_entries[T](
+    work: Callable[[T], Entry],
+    items: Sequence[T],
+    workers: int,
+    progress: Progress | None = None,
+) -> list[Entry]:
+    if progress is not None:
+        progress(0, len(items))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(work, item) for item in items]
+        if progress is not None:
+            for completed, _ in enumerate(as_completed(futures), start=1):
+                progress(completed, len(futures))
+        return [future.result() for future in futures]
+
+
 def index_manifest(run: str, entries: list[Entry]) -> None:
     """Copy a run manifest to MongoDB, one document per file; a rerun replaces them."""
-    run_at = datetime.strptime(run, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+    timestamp_format = "%Y%m%dT%H%M%S.%fZ" if "." in run else "%Y%m%dT%H%M%SZ"
+    run_at = datetime.strptime(run, timestamp_format).replace(tzinfo=UTC)
     docs = [e | {"_id": f"{run}/{e['key']}", "run": run, "run_at": run_at} for e in entries]
-    with MongoClient(os.environ["MONGODB_URI"]) as mongo:
+    with MongoClient(os.environ["MONGODB_URI"], timeoutMS=10_000) as mongo:
         collection = mongo["homepedia"]["manifests"]
         collection.create_index([("key", ASCENDING), ("run_at", DESCENDING)])
         collection.create_index([("source", ASCENDING), ("status", ASCENDING)])
+        collection.create_index([("run_at", DESCENDING), ("_id", DESCENDING)])
+        collection.create_index(
+            [("source", ASCENDING), ("run_at", DESCENDING), ("_id", DESCENDING)]
+        )
+        collection.create_index([("run", ASCENDING)])
         if docs:
             collection.bulk_write([ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs])
 
 
-def report(s3: BaseClient, started: datetime, entries: list[Entry]) -> None:
+def report(s3: BaseClient, started: datetime, entries: list[Entry]) -> str:
     """Write the run manifest to R2, then MongoDB, and print one line per file."""
-    run = started.strftime("%Y%m%dT%H%M%SZ")
+    run = started.strftime("%Y%m%dT%H%M%S.%fZ")
     manifest = f"raw/_manifests/{run}.json"
     body = json.dumps(entries, ensure_ascii=False, indent=2).encode()
     s3.put_object(Bucket=BUCKET, Key=manifest, Body=body, ContentType="application/json")
@@ -333,6 +358,7 @@ def report(s3: BaseClient, started: datetime, entries: list[Entry]) -> None:
     except PyMongoError as error:
         lines.append(f"MongoDB copy failed ({error}): rerun scripts/bronze/manifests.py")
     sys.stdout.write("\n".join(lines) + "\n")
+    return run
 
 
 def main() -> None:
@@ -342,8 +368,7 @@ def main() -> None:
     s3 = client()
     started = datetime.now(UTC)
     today = started.strftime("%Y%m%d")
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        entries = list(pool.map(lambda source: collect(s3, source, today), selected))
+    entries = collect_entries(lambda source: collect(s3, source, today), selected, workers=4)
     report(s3, started, entries)
 
 

@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./explorer/explorer.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -127,4 +128,28 @@
   html {
     @apply font-sans;
   }
+}
+
+@utility atlas-shell {
+  width: min(100% - 2rem, 76rem);
+  margin-inline: auto;
+  min-height: 100svh;
+}
+
+@utility atlas-header {
+  min-height: 4rem;
+  border-block-end: 1px solid #d6e0df;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding-block: 0.6rem;
+}
+
+.atlas-header > a {
+  color: #12282c;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  font-size: 1.25rem;
 }

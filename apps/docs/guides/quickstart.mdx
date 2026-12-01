@@ -1,0 +1,33 @@
+---
+title: Démarrer en local
+description: Lancez Homepedia et recherchez une commune dans le jeu d’exemple.
+---
+
+Installez Bun 1.4.0, Node.js 24 et uv 0.12 ou plus. Démarrez Docker.
+Depuis la racine d’une copie neuve du dépôt, lancez les commandes suivantes.
+
+```sh
+bun install
+bun run setup
+bun run supabase:start
+bun run dev
+```
+
+`setup` copie les fichiers `.env.example` et installe les dépendances Python.
+Supabase applique les migrations et charge le jeu d’exemple. Vous pouvez
+explorer ce jeu sans compte cloud.
+
+Lors du premier démarrage sur une machine, si le navigateur refuse le certificat
+local, lancez `bunx --no-install portless proxy start --port 1355 --https` dans
+un terminal interactif et suivez les instructions pour approuver le certificat.
+
+Ouvrez l’URL `homepedia` imprimée par Portless. Le tableau contient 12 communes
+sur trois pages. Recherchez `lyon` pour afficher Lyon, code INSEE `69123`.
+
+Sur la même URL, ouvrez le chemin `/api/v1/territories?limit=2`. La réponse JSON
+contient Annecy et Aurillac, avec `"total": 12`. Ouvrez `/docs` sur l’URL
+`api.homepedia` pour consulter le contrat HTTP.
+
+L’échantillon contient les préfectures d’Auvergne-Rhône-Alpes. Consultez
+[le guide des données](/guides/donnees) pour connaître leur origine, leur
+couverture et les champs disponibles.

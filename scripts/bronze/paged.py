@@ -43,9 +43,11 @@ from collect import (
     HashingReader,
     HTTPError,
     IterReader,
+    Progress,
     Source,
     client,
     collect,
+    collect_entries,
     open_url,
     remote_size,
     report,
@@ -124,7 +126,7 @@ def dpe_pages(query: str) -> Iterator[bytes]:
         url = match.group(1) if match else ""
 
 
-def dpe(s3: BaseClient, today: str, only: str) -> list[Entry]:
+def dpe(s3: BaseClient, today: str, only: str, progress: Progress | None = None) -> list[Entry]:
     regions = [row["REG"] for row in cog_rows("v_region_2025.csv")]
     parts = [(f"reg-{code}", f'code_region_ban:"{code}"') for code in regions]
     parts.append(("sans-region", "NOT _exists_:code_region_ban"))
@@ -140,11 +142,12 @@ def dpe(s3: BaseClient, today: str, only: str) -> list[Entry]:
         }
         return store(s3, entry, dpe_pages(query))
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        return list(pool.map(one, parts))
+    return collect_entries(one, parts, workers=6, progress=progress)
 
 
-def georisques(s3: BaseClient, today: str, _only: str) -> list[Entry]:
+def georisques(
+    s3: BaseClient, today: str, _only: str, progress: Progress | None = None
+) -> list[Entry]:
     codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] in ("COM", "ARM")]
     rejected: list[str] = []
 
@@ -167,12 +170,16 @@ def georisques(s3: BaseClient, today: str, _only: str) -> list[Entry]:
         "source_url": f"{GEORISQUES}?code_insee={{code}}",
         "key": f"raw/georisques-rapport-risque/{today}/rapport-risque.jsonl.gz",
     }
+    if progress is not None:
+        progress(0, 1)
     result = store(s3, entry, lines())
     if rejected and result["status"] == "uploaded":
         # A partial file would be skipped by every rerun: drop it so the next run retries.
         s3.delete_object(Bucket=BUCKET, Key=entry["key"])
         error = f"{len(rejected)} communes rejected, first: {rejected[:5]}"
         result = entry | {"status": "failed", "error": error}
+    if progress is not None:
+        progress(1, 1)
     return [result]
 
 
@@ -202,7 +209,7 @@ def documents() -> list[dict]:
     return list(found.values())
 
 
-def plu(s3: BaseClient, today: str, _only: str) -> list[Entry]:
+def plu(s3: BaseClient, today: str, _only: str, progress: Progress | None = None) -> list[Entry]:
     sources: list[Source] = []
     for doc in documents():
         details = json.loads(fetch(f"{GPU}/{doc['id']}/details")[0])
@@ -221,8 +228,7 @@ def plu(s3: BaseClient, today: str, _only: str) -> list[Entry]:
                         "filename": name,
                     }
                 )
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return list(pool.map(lambda source: collect(s3, source, today), sources))
+    return collect_entries(lambda source: collect(s3, source, today), sources, 4, progress)
 
 
 def zone_pages(partition: str) -> Iterator[bytes]:
@@ -253,7 +259,7 @@ def zone_pages(partition: str) -> Iterator[bytes]:
     yield b"]}"
 
 
-def zonage(s3: BaseClient, today: str, only: str) -> list[Entry]:
+def zonage(s3: BaseClient, today: str, only: str, progress: Progress | None = None) -> list[Entry]:
     partitions = sorted({doc["name"] for doc in documents() if only in ("", doc["name"])})
 
     def one(partition: str) -> Entry:
@@ -265,11 +271,10 @@ def zonage(s3: BaseClient, today: str, only: str) -> list[Entry]:
         }
         return store(s3, entry, zone_pages(partition))
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return list(pool.map(one, partitions))
+    return collect_entries(one, partitions, workers=4, progress=progress)
 
 
-HANDLERS: dict[str, Callable[[BaseClient, str, str], list[Entry]]] = {
+HANDLERS: dict[str, Callable[[BaseClient, str, str, Progress | None], list[Entry]]] = {
     "dpe": dpe,
     "georisques": georisques,
     "plu": plu,
@@ -292,7 +297,7 @@ def main() -> None:
     s3 = client()
     started = datetime.now(UTC)
     today = args.day or started.strftime("%Y%m%d")
-    entries = [e for name, only in wanted for e in HANDLERS[name](s3, today, only)]
+    entries = [e for name, only in wanted for e in HANDLERS[name](s3, today, only, None)]
     if not entries:
         parser.error("nothing matched: check the partition name")
     report(s3, started, entries)
