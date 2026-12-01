@@ -6,7 +6,7 @@ quatre essais du socle français :
 
 - **Ventes DVF et géographie** : [LEM-6](lem-6-ventes-geographie.md) ;
 - **Enrichissements territoriaux** : [LEM-7](lem-7-enrichissements.md) et
-  inventaire [LEM-54](../sources/FICHIERS_A_TELECHARGER.md) ;
+  inventaire [LEM-54](https://linear.app/lemauvaiscoin/issue/LEM-54) ;
 - **Urbanisme textuel (PLU/PLUi)** : [LEM-5](https://linear.app/lemauvaiscoin/issue/LEM-5) ;
 - **Annonces immobilières et scraping** : [LEM-8](https://linear.app/lemauvaiscoin/issue/LEM-8)
   (sorti du périmètre principal en bonus éventuel le 27 novembre 2026).
