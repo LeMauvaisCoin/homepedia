@@ -20,6 +20,9 @@ Before changing:
   Core in `repositories/`, no SQL in routes. `tables.py` is generated from the
   local database by `bun run generate`: never hand-edit it;
 - lint rules, hooks or CI, read [docs/quality.md](docs/quality.md).
+- the bronze collection (`scripts/bronze`, R2, MongoDB manifests), read
+  [docs/bronze.md](docs/bronze.md) and
+  [ADR-0003](docs/architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md).
 
 ## Commands
 
