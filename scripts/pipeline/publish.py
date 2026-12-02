@@ -16,13 +16,14 @@ left out and counted.
 """
 
 import io
+import json
 import os
 import sys
 
 import psycopg
 import pyarrow.parquet as pq
 from psycopg import sql
-from storage import BUCKET, VINTAGE, collected, r2
+from storage import BUCKET, VINTAGE, collected, lineage_key, r2
 from themes import THEMES
 
 DATASET = """
@@ -47,7 +48,14 @@ def main() -> None:
         sys.exit(f"usage: publish.py <theme> gold/<theme>/<run>/gold.parquet, got {gold_key}")
     source = THEMES[theme]["source"]
     s3 = r2()
-    raw_key, version = collected(theme)
+    try:
+        lineage = s3.get_object(Bucket=BUCKET, Key=lineage_key(gold_key))
+        raw_key = json.loads(lineage["Body"].read())["key"]
+        version = raw_key.split("/")[2]
+    except s3.exceptions.NoSuchKey:
+        # A gold built before run.py recorded its bronze key.
+        raw_key, version = collected(theme)
+        sys.stderr.write(f"no lineage for {gold_key}: recorded with bronze version {version}\n")
     collected_at = s3.head_object(Bucket=BUCKET, Key=raw_key)["LastModified"]
     gold = pq.read_table(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=gold_key)["Body"].read()))
     table = sql.Identifier("public", f"{theme}_indicators")
