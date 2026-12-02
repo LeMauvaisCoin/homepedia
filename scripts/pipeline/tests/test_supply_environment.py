@@ -185,18 +185,21 @@ def check_water() -> None:
                     # Not measured (S) is not a failure; a derogation is counted apart.
                     ("N1", "S3", "S", "D"),
                     ("N2", "S4", "C", "N"),
-                    # The same sample is listed for each network it describes.
-                    ("N2", "S1", "C", "C"),
+                    # A sample taken upstream is listed for each network it feeds:
+                    # in a commune served by two of them, it counts once.
+                    ("N1", "S4", "C", "N"),
+                    ("N2", "S2", "N", "C"),
+                    ("N2", "S3", "S", "D"),
                 ],
             ),
         },
     )
     assert gold == {
-        ("commune", "01001", 2025): (1, 3, 1, 0, 1),
-        ("commune", "01002", 2025): (2, 5, 1, 1, 1),
+        ("commune", "01001", 2025): (1, 4, 1, 1, 1),
+        ("commune", "01002", 2025): (2, 4, 1, 1, 1),
         ("commune", "49126", 2025): (1, 0, 0, 0, 0),
     }, gold
-    assert reasons == {"kept": 9, "out_of_cog": 3}, reasons
+    assert reasons == {"kept": 12, "out_of_cog": 4}, reasons
 
 
 def check_coastline() -> None:
