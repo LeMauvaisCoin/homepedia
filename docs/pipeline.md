@@ -85,9 +85,10 @@ Thèmes de la vague P2 :
 
 Sources restantes :
 
-| Thème       | Source                       | Années        | Table                  |
-| ----------- | ---------------------------- | ------------- | ---------------------- |
-| `addresses` | Base Adresse Nationale (BAN) | décembre 2026 | `addresses_indicators` |
+| Thème               | Source                                       | Années        | Table                          |
+| ------------------- | -------------------------------------------- | ------------- | ------------------------------ |
+| `addresses`         | Base Adresse Nationale (BAN)                 | décembre 2026 | `addresses_indicators`         |
+| `health_facilities` | FINESS, établissements sanitaires et sociaux | mai 2026      | `health_facilities_indicators` |
 
 Deux sources ne sont pas des indicateurs et ne passent pas par le Job : le
 [zonage d'urbanisme](#zonage-durbanisme-gpu) (polygones, dans PostGIS) et les
@@ -682,6 +683,28 @@ Une voie n'a pas d'identifiant propre dans un cinquième des lignes
 Paris, Lyon ou Marseille compte dans chacun, donc deux fois dans sa commune.
 La part d'adresses certifiées (75 % en France) se calcule à la lecture.
 
+## Établissements sanitaires et sociaux (FINESS)
+
+Source : l'extraction FINESS du 12 mai 2026. Le fichier n'a pas d'en-tête et
+mêle deux types de lignes : le Job ne garde que les lignes `structureet`, une
+par établissement ouvert, et les découpe sur `;` sans guillemets (option
+`records` de l'entrée).
+
+- Silver : une ligne par établissement (102 939). 83 sont hors COG
+  (Saint-Martin, Saint-Barthélemy, Saint-Pierre-et-Miquelon, Wallis-et-Futuna).
+- Gold : établissements, hôpitaux publics, pharmacies d'officine, laboratoires,
+  centres de santé et hébergements pour personnes âgées, à tous les niveaux.
+
+FINESS écrit une commune avec son département et trois chiffres, et un
+département d'outre-mer de `9A` à `9F` : `9A` et `101` donnent `97101`.
+
+FINESS recoupe la BPE (thème `facilities`), qui compte aussi des équipements
+de santé. Il a d'abord été écarté pour cette raison
+([LEM-73](https://linear.app/lemauvaiscoin/issue/LEM-73)), puis intégré pour
+couvrir les 33 sources : ses catégories sont plus fines (hôpital public,
+officine, EHPAD) et son fichier plus récent. Un territoire sans ligne n'a
+aucun établissement dans FINESS.
+
 ## Zonage d'urbanisme (GPU)
 
 Source : la couche `zone_urba` du Géoportail de l'urbanisme, un fichier
@@ -776,7 +799,7 @@ uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
 uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
 uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
 uv run scripts/pipeline/tests/test_supply_environment.py # permis, logement social, lycées, eau, sols
-uv run scripts/pipeline/tests/test_remaining.py   # adresses
+uv run scripts/pipeline/tests/test_remaining.py   # adresses, FINESS
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -824,3 +847,4 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `coastline`          | 371           | 34 875      |
 | `land_cover`         | 286 788       | 34 992      |
 | `addresses`          | 2 201 926     | 35 006      |
+| `health_facilities`  | 102 939       | 11 074      |

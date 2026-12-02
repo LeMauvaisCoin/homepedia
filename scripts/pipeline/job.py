@@ -49,6 +49,21 @@ def filename(key: str, source: dict) -> str:
     return name + ".csv" if name.endswith(".dbf") else name
 
 
+def record_rows(path: Path, source: dict) -> Iterator[list]:
+    """Rows of one record type of a file without a header, under the names of the input.
+
+    The first field of a line names its record type. Fields are split on `;`
+    and never quoted: a quotation mark is part of the value.
+    """
+    names = source["columns"]
+    yield names
+    with path.open(encoding=source.get("encoding", "utf-8")) as file:
+        for line in file:
+            kind, *fields = line.rstrip("\r\n").split(";")
+            if kind == source["records"]:
+                yield fields[: len(names)]
+
+
 def sheet_rows(path: Path, source: dict) -> Iterator[list]:
     """Rows of a sheet under the names of the input, its title rows skipped."""
     import openpyxl
@@ -98,6 +113,8 @@ def fetch(s3, key: str, source: dict, directory: Path) -> Path:  # noqa: ANN001
         rows = None
         if "sheet" in source:
             rows = sheet_rows(downloaded, source)
+        elif "records" in source:
+            rows = record_rows(downloaded, source)
         elif downloaded.suffix == ".dbf":
             rows = dbf_rows(downloaded, source.get("encoding", "utf-8"))
         if rows is not None:
