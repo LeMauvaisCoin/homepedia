@@ -11,14 +11,18 @@ import energy
 import fibre
 import health
 import insee
+import land
 import lovac
 import ore
 import radon
 import rents
 import risks
 import rnic
+import rpls
 import sales
 import schools
+import sitadel
+import water
 
 THEMES: dict[str, dict] = (
     sales.THEMES
@@ -34,6 +38,10 @@ THEMES: dict[str, dict] = (
     | fibre.THEMES
     | radon.THEMES
     | rnic.THEMES
+    | sitadel.THEMES
+    | rpls.THEMES
+    | water.THEMES
+    | land.THEMES
 )
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """

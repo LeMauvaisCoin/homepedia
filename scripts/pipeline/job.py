@@ -15,7 +15,7 @@ Its only argument is the path of a JSON plan on the volume:
    file with line breaks inside quoted fields, `sheet` a sheet of an Excel
    workbook to read from row `skip` + 1 under the names `columns`; a `.dbf`
    member is the attribute table of a shapefile) and expose them together as a view, every
-   CSV column as text and every column name reduced to letters, digits and `_`;
+   CSV column as text and every column name reduced to ASCII letters, digits and `_`;
 2. run each output query in order, write it as one Parquet file to R2 and
    expose it as a view for the next query;
 3. print a report: rows per output and the result of the `exclusions` query.
@@ -115,8 +115,11 @@ def fetch(s3, key: str, source: dict, directory: Path) -> Path:  # noqa: ANN001
 
 
 def column(name: str) -> str:
-    """A column name both engines read without quoting: `lwr.IPm2` -> `lwr_IPm2`."""
-    return re.sub(r"\W", "_", name)
+    """A column name both engines read without quoting: `lwr.IPm2` -> `lwr_IPm2`.
+
+    Accents go too: Spark only reads ASCII letters in an unquoted name.
+    """
+    return re.sub(r"[^0-9A-Za-z_]", "_", name)
 
 
 def main() -> None:
