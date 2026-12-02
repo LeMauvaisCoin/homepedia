@@ -34,6 +34,7 @@ left join codes c on c.source_code = r.Code_Commune
 # Sites are yearly averages, hence decimals: the sum is rounded, not each row.
 # A commune without a row for an energy is not served: every column of that
 # energy is null. Served but hidden: no value, and `*_withheld_cells` above 0.
+# Residential is the consumption category: one GRDF row has it with an unknown sector.
 GOLD_SQL = """
 select 'commune' as level, code, year,
   cast(round(sum(case when energy = 'electricity' then sites end)) as int) as electricity_sites,
@@ -44,7 +45,7 @@ select 'commune' as level, code, year,
   sum(case when energy = 'gas' then mwh end) as gas_mwh,
   cast(sum(case when energy = 'gas' then withheld_cells end) as int) as gas_withheld_cells
 from silver
-where exclusion is null and level = 'commune' and sector = 'RESIDENTIEL' and year >= 2021
+where exclusion is null and level = 'commune' and category = 'RES' and year >= 2021
 group by code, year
 """
 

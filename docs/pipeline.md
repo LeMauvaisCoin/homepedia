@@ -405,6 +405,9 @@ commune et secteur (3 787 334 lignes).
 - Silver : toutes les lignes, typées, la commune résolue dans le COG.
 - Gold : le secteur résidentiel par commune et par an, opérateurs sommés :
   nombre de sites et MWh, pour l'électricité et pour le gaz.
+  Le résidentiel est la catégorie de consommation `RES`, pas le grand
+  secteur : une ligne de gaz (Saint-Pierre-en-Auge, 2022) a la catégorie `RES`
+  et un secteur inconnu.
 
 Règles :
 
@@ -552,7 +555,9 @@ comptée :
 
 Gold, à tous les niveaux, compté depuis les immatriculations : copropriétés,
 lots d'habitation, copropriétés de 50 logements et plus, construites avant
-1949, sans mandat de syndic en cours. Une commune du COG sans immatriculation
+1949, sans mandat de syndic en cours (« Pas de mandat en cours » ou un mandat
+expiré, même avec un successeur déclaré : dans les deux cas aucun syndic n'a
+de mandat valide au registre). Une commune du COG sans immatriculation
 reçoit sa ligne à zéro (21 526 communes). Un ancien code est compté dans la
 commune qui le porte en 2025, une copropriété d'un arrondissement aussi dans
 sa commune.
@@ -560,7 +565,7 @@ sa commune.
 Limites à afficher : l'immatriculation est obligatoire mais déclarative,
 donc une copropriété non immatriculée manque ; la période de construction
 n'est pas renseignée pour près d'un quart des lignes ; « sans mandat en
-cours » décrit ce qui est déclaré au registre (277 814 copropriétés), pas
+cours » décrit ce qui est déclaré au registre (278 228 copropriétés), pas
 forcément une copropriété sans syndic.
 
 ## Permis de construire (Sitadel)
