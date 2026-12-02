@@ -70,8 +70,7 @@ Ce qui change :
   demandée pour les nouvelles tables. Les tables existantes la gardent, donc
   le rôle de l'API doit en être propriétaire.
 - Le lint `plpgsql_check` et Studio, fournis par la CLI, disparaissent.
-- Le projet Supabase hébergé existe encore, vide. Le supprimer est une
-  décision humaine.
+- Le projet Supabase hébergé, resté vide, a été supprimé le même jour.
 
 Non vérifié : le prix et l'offre PostGIS de Railway ou d'un VPS, et les
 migrations sur un autre PostgreSQL que l'image locale.

@@ -119,6 +119,6 @@ humaine. Le rôle utilisé par l'API doit être propriétaire des tables : les
 tables existantes ont la RLS active sans policy, que seul leur propriétaire
 contourne.
 
-Le projet Supabase `wrahjubnsmbfmgnrepha` (offre gratuite, 500 Mo) existe
-encore. Il ne contient que la première migration et une table `territories`
-vide. Plus rien ne le vise ; le supprimer reste une décision humaine.
+L'ancien projet Supabase hébergé (`wrahjubnsmbfmgnrepha`, offre gratuite) a
+été supprimé le 2 décembre 2026. Il ne contenait que la première migration
+et une table `territories` vide.
