@@ -280,6 +280,41 @@ def check_land_cover() -> None:
     }, gold
     assert reasons == {"kept": 4, "out_of_cog": 1}, reasons
 
+    # Overseas land with no data (class 9): the commune and every level that
+    # holds it are left out, not published as zero hectares.
+    overseas = header + " Superficie_du_poste_9___Pas_de_donn_e__en_ha_"
+    gold, reasons = run(
+        "land_cover",
+        {
+            "mainland": (
+                header,
+                [
+                    ("49126", "2018", "CLC 2018", "5", "30", "0", "0", "0"),
+                    # Covered, but its department holds 01002: the department is left out.
+                    ("01001", "2018", "CLC 2018", "1", "2", "0", "0", "0"),
+                ],
+            ),
+            "overseas": (
+                overseas,
+                [
+                    ("NUM_COM", "ANNEE", "base", *(f"CLC_{n}" for n in (1, 2, 3, 4, 5, 9))),
+                    ("01002", "2018", "CLC 2018", "0", "0", "0", "0", "0", "446536.6"),
+                    # A negative class 9 is a source error, not land: the commune counts.
+                    ("69123", "2018", "CLC 2018", "3381.1", "0", "0", "0", "0", "-250313.45"),
+                ],
+            ),
+        },
+    )
+    assert gold == {
+        ("commune", "01001", 2018): (1, 2, 0, 0, 0),
+        ("commune", "49126", 2018): (5, 30, 0, 0, 0),
+        ("commune", "69123", 2018): (3381.1, 0, 0, 0, 0),
+        ("departement", "49", 2018): (5, 30, 0, 0, 0),
+        ("departement", "69", 2018): (3381.1, 0, 0, 0, 0),
+        ("region", "52", 2018): (5, 30, 0, 0, 0),
+    }, gold
+    assert reasons == {"kept": 3, "not_covered": 1}, reasons
+
 
 def main() -> None:
     check_construction()

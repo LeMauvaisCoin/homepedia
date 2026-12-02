@@ -661,8 +661,15 @@ les communes de 2010. Dernier millésime : 2018.
 
 Une commune de 2010 fusionnée depuis est sommée dans la commune qui la porte
 en 2025 (1 014 codes). Un code hors COG est exclu (`60455`). CORINE ne voit
-pas un objet de moins de 25 ha : le bâti diffus est sous-estimé. Le poste
-« pas de donnée » de l'outre-mer n'est pas publié.
+pas un objet de moins de 25 ha : le bâti diffus est sous-estimé.
+
+Le fichier d'outre-mer a un poste 9, « pas de donnée » : 7,5 millions d'ha
+de la Guyane en 2018, 90 % du département. Une commune qui a des hectares
+dans ce poste est exclue (`not_covered`, 18 communes de Guyane en 2018), et non
+publiée à 0 ha. Un niveau qui la contient n'est pas publié non plus : ni la
+Guyane, ni sa région, ni la France. Ses sommes omettraient la surface sans
+donnée. Un poste 9 négatif (`97405` en 2018) est une erreur de la source :
+la commune est gardée.
 
 ## Énergie (DPE)
 
