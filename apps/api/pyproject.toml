@@ -21,9 +21,7 @@ module-name = "homepedia_api"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = [
-  "integration: needs the local Supabase database (bun run supabase:start)",
-]
+markers = ["integration: needs the local database (bun run db:start)"]
 
 [dependency-groups]
 dev = [

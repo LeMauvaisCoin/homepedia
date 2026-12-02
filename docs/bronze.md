@@ -4,7 +4,7 @@ Le bronze est la copie brute et versionnée des sources retenues dans
 [LEM-12](https://linear.app/lemauvaiscoin/issue/LEM-12) : les fichiers tels
 que les producteurs les publient, sans transformation. Les traitements
 Databricks lisent le bronze pour produire le silver (Parquet nettoyé, dans R2)
-puis le gold (indicateurs publiés dans Supabase).
+puis le gold (indicateurs publiés dans PostgreSQL).
 
 ## Stockage
 

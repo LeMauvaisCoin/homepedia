@@ -68,10 +68,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Local database rebuilt from the migrations and the seed
-        run: bunx supabase db start --workdir .
-
-      - name: SQL schema lint
-        run: bun run supabase:lint
+        run: bun run db:start
 
       - name: SQLAlchemy tables, OpenAPI contract and TypeScript client up to date
         run: bun run generate:check
@@ -112,4 +109,4 @@ jobs:
 
       - name: Stop the local database
         if: always()
-        run: bun run supabase:stop
+        run: bun run db:stop

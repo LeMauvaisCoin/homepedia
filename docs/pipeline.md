@@ -10,7 +10,7 @@ modèle d'arrivée est décrit dans
 Le chemin d'une donnée, de son éditeur jusqu'au site : la collecte
 ([bronze.md](bronze.md)) puis les étapes de cette page.
 
-![Flux de données : éditeurs, collecte, R2, Job Databricks, Supabase, API et site, avec la traçabilité dans MongoDB](flux-de-donnees.png)
+![Flux de données : éditeurs, collecte, R2, Job Databricks, PostgreSQL, API et site, avec la traçabilité dans MongoDB](flux-de-donnees.png)
 
 ## Chaîne
 
@@ -105,8 +105,8 @@ uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.p
 ```
 
 `DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
-dans la base hébergée est une décision humaine, comme
-`bun run supabase:deploy` ([supabase.md](supabase.md)).
+dans une base hébergée est une décision humaine, comme y appliquer les
+migrations ([database.md](database.md)).
 
 Chaque étape se relance sans effet de bord : `geography.py` met à jour les
 territoires en place, le Job réécrit ses fichiers, `publish.py` crée une
