@@ -14,6 +14,11 @@ departments, in the communes of 2010. The last vintage is 2018.
 - gold: 2018, every level summed from the communes. A commune of 2010 since
   merged is counted in the commune that now holds it.
 
+The overseas file has a class 9, land with no data (most of French Guiana).
+A commune with land in it is excluded as `not_covered`, not published as
+zero hectares, and so is every level that holds it. A negative class 9
+(97405 in 2018) is a source error, not land.
+
 The self-check is in `tests/test_supply_environment.py`.
 """
 
@@ -58,7 +63,8 @@ with lines as (
     Superficie_du_poste_2___Territoires_agricoles__en_ha_ as agricultural,
     Superficie_du_poste_3___For_ts_et_milieux_semi_naturels__en_ha_ as forest,
     Superficie_du_poste_4___Zones_humides__en_ha_ as wetland,
-    Superficie_du_poste_5___Surfaces_en_eau__en_ha_ as water
+    Superficie_du_poste_5___Surfaces_en_eau__en_ha_ as water,
+    null as no_data
   from mainland
   union all
   select Code_Insee_de_la_commune, Mill_sime, Base_de_donn_es______label,
@@ -66,7 +72,8 @@ with lines as (
     Superficie_du_poste_2___Territoires_agricoles__en_ha_,
     Superficie_du_poste_3___For_ts_et_milieux_semi_naturels__en_ha_,
     Superficie_du_poste_4___Zones_humides__en_ha_,
-    Superficie_du_poste_5___Surfaces_en_eau__en_ha_
+    Superficie_du_poste_5___Surfaces_en_eau__en_ha_,
+    Superficie_du_poste_9___Pas_de_donn_e__en_ha_
   from overseas
 )
 select
@@ -79,30 +86,42 @@ select
   try_cast(l.forest as decimal(18, 4)) as forest_ha,
   try_cast(l.wetland as decimal(18, 4)) as wetland_ha,
   try_cast(l.water as decimal(18, 4)) as water_ha,
+  try_cast(l.no_data as decimal(18, 4)) as no_data_ha,
   c.departement_code, c.region_code,
   l.source_code,
-  case when c.source_code is null then 'out_of_cog' end as exclusion
+  case
+    when c.source_code is null then 'out_of_cog'
+    when try_cast(l.no_data as decimal(18, 4)) > 0 then 'not_covered'
+  end as exclusion
 from lines l
 left join codes c on c.source_code = l.source_code
 where try_cast(l.vintage as int) is not null
 """
 
+# A level that holds a commune not covered is left out, not summed without it.
 LAND_COVER_GOLD = """
 with kept as (
   select * from silver where exclusion is null and year = 2018
+),
+gaps as (
+  select departement_code, region_code from silver
+  where exclusion = 'not_covered' and year = 2018
 ),
 placed as (
   select level, code, artificial_ha, agricultural_ha, forest_ha, wetland_ha, water_ha from kept
   union all
   select 'departement', departement_code, artificial_ha, agricultural_ha, forest_ha,
     wetland_ha, water_ha
-  from kept
+  from kept k
+  where not exists (select 1 from gaps g where g.departement_code = k.departement_code)
   union all
   select 'region', region_code, artificial_ha, agricultural_ha, forest_ha, wetland_ha, water_ha
-  from kept
+  from kept k
+  where not exists (select 1 from gaps g where g.region_code = k.region_code)
   union all
   select 'national', 'FR', artificial_ha, agricultural_ha, forest_ha, wetland_ha, water_ha
   from kept
+  where not exists (select 1 from gaps)
 )
 select level, code, 2018 as year,
   cast(round(sum(artificial_ha), 2) as decimal(12, 2)) as artificial_ha,
