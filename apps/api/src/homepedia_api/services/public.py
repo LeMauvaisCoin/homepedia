@@ -49,7 +49,7 @@ async def list_territories(
     )
 
 
-async def get_catalogue(connection: AsyncConnection) -> Catalogue:
+async def get_catalogue(connection: AsyncConnection, *, theme: str | None = None) -> Catalogue:
     publication = await sales.get_publication(connection)
     sales_publication = None
     if publication is not None:
@@ -68,7 +68,7 @@ async def get_catalogue(connection: AsyncConnection) -> Catalogue:
     return Catalogue(
         indicators=[
             IndicatorDefinition.model_validate(row)
-            for row in await sales.get_definitions(connection)
+            for row in await sales.get_definitions(connection, theme)
         ],
         sales_publication=sales_publication,
         method=_SALES_METHOD,
@@ -79,7 +79,7 @@ async def get_catalogue(connection: AsyncConnection) -> Catalogue:
 async def list_indicators(
     connection: AsyncConnection, filters: IndicatorFilters, pagination: Pagination
 ) -> IndicatorPage:
-    catalogue = await get_catalogue(connection)
+    catalogue = await get_catalogue(connection, theme="sales")
     publication = catalogue.sales_publication
     items: list[SalesObservation] = []
     total = 0
@@ -143,7 +143,7 @@ async def compare_communes(
     if missing_codes:
         raise UnknownCommunesError(f"Unknown commune codes: {', '.join(missing_codes)}.")
 
-    catalogue = await get_catalogue(connection)
+    catalogue = await get_catalogue(connection, theme="sales")
     publication = catalogue.sales_publication
     year = selection.year
     if year is None and publication and publication.years:

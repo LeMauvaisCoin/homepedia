@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 
@@ -209,7 +209,7 @@ async def enqueue_collection(
 @asynccontextmanager
 async def collection_execution(
     connector: PsycopgConnector, job_id: int
-) -> AsyncIterator[AsyncConnection | None]:
+) -> AsyncGenerator[AsyncConnection | None]:
     async with connector.pool.connection() as connection:
         await connection.set_autocommit(True)
         try:

@@ -119,6 +119,7 @@ def test_compares_only_the_same_year_in_input_order(published_data_client: TestC
 
     assert response.status_code == 200
     comparison = response.json()
+    assert {definition["theme"] for definition in comparison["indicators"]} == {"sales"}
     assert comparison["year"] == 2025
     assert [item["territory"]["code"] for item in comparison["items"]] == codes
     assert [item["status"] for item in comparison["items"]] == [
@@ -170,5 +171,6 @@ def test_local_catalogue_documents_unpublished_indicators(database_client: TestC
 
     assert response.status_code == 200
     catalogue = response.json()
+    assert {"insee-filosofi", "dvf"} <= {item["source"]["code"] for item in catalogue["indicators"]}
     assert catalogue["sales_publication"] is None
     assert any(indicator["unit"] == "€/m²" for indicator in catalogue["indicators"])

@@ -38,17 +38,42 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 
 ## Schéma
 
-| Table                    | Contenu                                                                     |
-| ------------------------ | --------------------------------------------------------------------------- |
-| `geography_versions`     | Millésimes du COG ; un seul courant                                         |
-| `territories`            | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
-| `territory_code_aliases` | Anciens codes de commune rattachés à la commune courante                    |
-| `sources`                | Familles de jeux de données, mêmes codes que `scripts/bronze`               |
-| `datasets`               | Versions collectées d'une source (préfixe bronze)                           |
-| `publications`           | Versions publiées des indicateurs, une `published` par périmètre            |
-| `publication_datasets`   | Jeux utilisés par une publication                                           |
-| `indicators`             | Définition, unité et source de chaque indicateur publié                     |
-| `sales_indicators`       | Indicateurs de ventes par territoire, année, type de logement et de vente   |
+| Table                           | Contenu                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| `geography_versions`            | Millésimes du COG ; un seul courant                                         |
+| `territories`                   | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
+| `territory_code_aliases`        | Anciens codes de commune rattachés à la commune courante                    |
+| `sources`                       | Familles de jeux de données, mêmes codes que `scripts/bronze`               |
+| `datasets`                      | Versions collectées d'une source (préfixe bronze)                           |
+| `publications`                  | Versions publiées des indicateurs, une `published` par périmètre            |
+| `publication_datasets`          | Jeux utilisés par une publication                                           |
+| `indicators`                    | Définition, unité et source de chaque indicateur publié                     |
+| `sales_indicators`              | Indicateurs de ventes par territoire, année, type de logement et de vente   |
+| `income_indicators`             | Niveau de vie médian et taux de pauvreté par territoire (Filosofi)          |
+| `population_indicators`         | Population et tranches d'âge par territoire et recensement                  |
+| `employment_indicators`         | Actifs, actifs occupés et chômeurs de 15 à 64 ans par territoire            |
+| `housing_indicators`            | Logements par occupation, type et statut d'occupation par territoire        |
+| `facilities_indicators`         | Nombre d'équipements par domaine de la BPE et par territoire                |
+| `rents_indicators`              | Loyer d'annonce au m² par commune ou arrondissement et par segment          |
+| `risks_indicators`              | Catastrophes naturelles, plans de prévention et risques majeurs par commune |
+| `energy_indicators`             | Diagnostics DPE par étiquette et consommation médiane par territoire        |
+| `businesses_indicators`         | Unités légales et établissements par secteur, territoire et année           |
+| `business_creations_indicators` | Créations d'entreprises et d'établissements par territoire et année         |
+| `vacancy_indicators`            | Logements vacants du parc privé par commune ou arrondissement et millésime  |
+| `consumption_indicators`        | Électricité et gaz du secteur résidentiel par commune et année              |
+| `crime_indicators`              | Faits de délinquance enregistrés par commune, année et indicateur           |
+| `primary_schools_indicators`    | Écoles et leur indice de position sociale par commune et rentrée            |
+| `middle_schools_indicators`     | Collèges et leur indice de position sociale par commune et rentrée          |
+| `medical_access_indicators`     | Accessibilité aux médecins généralistes (APL) par territoire et année       |
+| `fibre_indicators`              | Locaux et locaux raccordables à la fibre par territoire                     |
+| `radon_indicators`              | Classe de potentiel radon par commune ou arrondissement                     |
+| `condominiums_indicators`       | Copropriétés immatriculées et leurs lots par territoire                     |
+| `construction_indicators`       | Autorisations et logements autorisés par territoire et année                |
+| `social_housing_indicators`     | Logements sociaux et leurs étiquettes énergie par territoire                |
+| `high_schools_indicators`       | Lycées, taux de réussite et valeur ajoutée par commune et session           |
+| `water_indicators`              | Prélèvements du contrôle sanitaire de l'eau et non-conformités par commune  |
+| `coastline_indicators`          | Communes inscrites au décret sur le recul du trait de côte                  |
+| `land_cover_indicators`         | Hectares par grand poste d'occupation du sol et par territoire              |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les

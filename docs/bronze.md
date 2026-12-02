@@ -14,7 +14,7 @@ Bucket Cloudflare R2 `homepedia-data`, offre gratuite (10 Go).
 | ---------------------------------- | ------------------------------------------------------------- |
 | `raw/<jeu>/<version>/<fichier>`    | Fichiers sources ; `.gz` ajouté quand le collecteur compresse |
 | `raw/_manifests/<horodatage>.json` | Manifeste de chaque run, référence de la traçabilité          |
-| `silver/`, `gold/`                 | Réservés aux traitements (LEM-19 et suivants)                 |
+| `silver/`, `gold/`                 | Écrits par le pipeline ([pipeline.md](pipeline.md))           |
 
 La version est celle du producteur quand elle existe (millésime, identifiant
 de ressource), sinon la date `Last-Modified` du fichier, sinon le jour du run.

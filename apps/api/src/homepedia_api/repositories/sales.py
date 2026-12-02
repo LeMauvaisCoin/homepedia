@@ -68,7 +68,7 @@ async def get_years(
     return list((await connection.scalars(statement)).all())
 
 
-async def get_definitions(connection: AsyncConnection) -> Sequence[RowMapping]:
+async def get_definitions(connection: AsyncConnection, theme: str | None) -> Sequence[RowMapping]:
     statement = (
         select(
             indicators.c.theme,
@@ -92,6 +92,8 @@ async def get_definitions(connection: AsyncConnection) -> Sequence[RowMapping]:
         .join(sources, sources.c.code == indicators.c.source_code)
         .order_by(indicators.c.theme, indicators.c.code)
     )
+    if theme is not None:
+        statement = statement.where(indicators.c.theme == theme)
     return (await connection.execute(statement)).mappings().all()
 
 

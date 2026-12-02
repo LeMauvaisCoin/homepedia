@@ -16,7 +16,7 @@ ObservationYear = Annotated[int, Field(ge=1900, le=9999)]
 
 
 class TerritoryFilters(BaseModel):
-    level: TerritoryLevel | None = Field(default=None, description="Territorial level.")
+    level: TerritoryLevel | None = Field(None, description="Territorial level.", frozen=True)
     q: str | None = Field(
         default=None,
         min_length=1,

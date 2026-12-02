@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import asynccontextmanager
 
 import httpx2
@@ -50,7 +50,7 @@ def token_factory(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., str
 
 
 @asynccontextmanager
-async def web_client() -> AsyncIterator[httpx2.AsyncClient]:
+async def web_client() -> AsyncGenerator[httpx2.AsyncClient]:
     app = create_configured_app()
     async with (
         app.router.lifespan_context(app),

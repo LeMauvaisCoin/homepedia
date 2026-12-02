@@ -14,7 +14,8 @@ from pathlib import Path
 import duckdb
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from sales_job import EXCLUSIONS_SQL, GOLD_SQL, SILVER_SQL
+from sales import GOLD_SQL, SILVER_SQL
+from themes import EXCLUSIONS_SQL
 
 COLUMNS = (
     "id_mutation, date_mutation, numero_disposition, nature_mutation, valeur_fonciere,"
@@ -84,7 +85,7 @@ def main() -> None:
 
     reasons = database.execute("select id_mutation, exclusion from silver").fetchall()
     assert {m: r for m, r in reasons if r} == {reason: reason for reason in EXCLUDED}, reasons
-    counted = dict(database.execute(f"select reason, mutations from ({EXCLUSIONS_SQL})").fetchall())  # noqa: S608
+    counted = {reason: count for _, reason, count in database.execute(EXCLUSIONS_SQL).fetchall()}
     assert counted == {"kept": 8} | dict.fromkeys(EXCLUDED, 1), counted
 
     indicators = {

@@ -7,28 +7,88 @@ PostgreSQL. Les traitements lourds tournent en Jobs Databricks
 modèle d'arrivée est décrit dans
 [ADR-0005](architecture/0005-modele-geographique-millesime.md).
 
+Le chemin d'une donnée, de son éditeur jusqu'au site : la collecte
+([bronze.md](bronze.md)) puis les étapes de cette page.
+
+![Flux de données : éditeurs, collecte, R2, Job Databricks, Supabase, API et site, avec la traçabilité dans MongoDB](flux-de-donnees.png)
+
 ## Chaîne
 
 ```
 R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
    │                        └─▶ territories, territory_code_aliases
    │                                                           ▼
-   └──────── run.py sales (Job Databricks sales_job.py) ───────┤
-                 ├─▶ R2 silver/dvf/<version>/silver.parquet
-                 ├─▶ R2 gold/sales/<run>/gold.parquet
+   └──────── run.py <thème> (Job Databricks job.py) ───────────┤
+                 ├─▶ R2 silver/<source>/<version>/silver.parquet
+                 ├─▶ R2 gold/<thème>/<run>/gold.parquet
                  └─▶ MongoDB rejects (effectifs exclus par motif)
                                     │
-                         publish.py <clé gold>
+                      publish.py <thème> <clé gold>
                                     ▼
-                 publications, datasets, sales_indicators
+                 publications, datasets, <thème>_indicators
 ```
 
 | Script                          | Où il tourne | Rôle                                                                                                       |
 | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
-| `scripts/pipeline/sales_job.py` | Databricks   | DVF : silver par mutation, gold par territoire                                                             |
-| `scripts/pipeline/run.py`       | Poste local  | Dépose et soumet le Job, copie les effectifs exclus dans MongoDB                                           |
-| `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la base et bascule la publication                                                      |
+| `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
+| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans un module par source (`sales.py`, `insee.py`, `lovac.py`…)     |
+| `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
+| `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
+| `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
+
+## Thèmes
+
+Un thème `x` a une source du bronze, deux requêtes (silver, gold) et une
+table `x_indicators`. Les colonnes du gold sont celles de la table.
+
+| Thème        | Source                              | Années              | Table                   |
+| ------------ | ----------------------------------- | ------------------- | ----------------------- |
+| `sales`      | DVF géolocalisée                    | 2021 à 2026         | `sales_indicators`      |
+| `income`     | Filosofi (INSEE)                    | 2023                | `income_indicators`     |
+| `population` | Recensement, population             | 2012, 2017, 2023    | `population_indicators` |
+| `employment` | Recensement, emploi                 | 2012, 2017, 2023    | `employment_indicators` |
+| `housing`    | Recensement, logement               | 2012, 2017, 2023    | `housing_indicators`    |
+| `facilities` | Base permanente des équipements     | 2025                | `facilities_indicators` |
+| `rents`      | Carte des loyers                    | 2025                | `rents_indicators`      |
+| `risks`      | GASPAR (Géorisques)                 | extrait de 2026     | `risks_indicators`      |
+| `energy`     | DPE des logements existants (ADEME) | juillet 2021 à 2026 | `energy_indicators`     |
+
+Thèmes de la vague P1, sur cinq ans :
+
+| Thème                | Source                                    | Années      | Table                           |
+| -------------------- | ----------------------------------------- | ----------- | ------------------------------- |
+| `businesses`         | Stocks d'établissements (INSEE)           | 2020 à 2024 | `businesses_indicators`         |
+| `business_creations` | Créations d'entreprises (INSEE)           | 2021 à 2025 | `business_creations_indicators` |
+| `vacancy`            | LOVAC, logements vacants du parc privé    | 2022 à 2026 | `vacancy_indicators`            |
+| `consumption`        | Consommation d'électricité et de gaz, ORE | 2021 à 2025 | `consumption_indicators`        |
+| `crime`              | Délinquance enregistrée (Intérieur)       | 2021 à 2025 | `crime_indicators`              |
+| `primary_schools`    | IPS des écoles                            | 2022 à 2024 | `primary_schools_indicators`    |
+| `middle_schools`     | IPS des collèges                          | 2023 à 2025 | `middle_schools_indicators`     |
+| `medical_access`     | APL aux médecins généralistes (DREES)     | 2022 à 2024 | `medical_access_indicators`     |
+| `fibre`              | Déploiements de la fibre (Arcep)          | T2 2026     | `fibre_indicators`              |
+| `radon`              | Potentiel radon (IRSN)                    | zonage 2018 | `radon_indicators`              |
+| `condominiums`       | Registre des copropriétés (RNIC)          | nov. 2026   | `condominiums_indicators`       |
+
+Thèmes de la vague P2 :
+
+| Thème            | Source                                          | Années           | Table                       |
+| ---------------- | ----------------------------------------------- | ---------------- | --------------------------- |
+| `construction`   | Sitadel, autorisations créant des logements     | 2021 à 2025      | `construction_indicators`   |
+| `social_housing` | RPLS, logements sociaux                         | 1er janvier 2025 | `social_housing_indicators` |
+| `high_schools`   | Résultats des lycées généraux et technologiques | 2021 à 2025      | `high_schools_indicators`   |
+| `water`          | Contrôle sanitaire de l'eau distribuée          | 2025             | `water_indicators`          |
+| `coastline`      | Communes du décret 2026-95 (trait de côte)      | 2026             | `coastline_indicators`      |
+| `land_cover`     | CORINE Land Cover par commune                   | 2018             | `land_cover_indicators`     |
+
+Une série annuelle est publiée sur ses cinq dernières années, la fenêtre des
+ventes DVF : une ligne par commune et par an pèse environ 170 octets en base,
+et la base gratuite est limitée à 500 Mo. Le silver garde toutes les années ;
+élargir la fenêtre, c'est changer une année dans la requête gold.
+
+Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
+pour sa table et ses lignes de `sources` et `indicators`, un test dans
+`scripts/pipeline/tests/`.
 
 ## Lancer
 
@@ -41,7 +101,7 @@ les secrets du scope Databricks `homepedia`.
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
 uv run --env-file .env scripts/pipeline/geography.py
 uv run --env-file .env scripts/pipeline/run.py sales          # affiche la clé gold
-uv run --env-file .env scripts/pipeline/publish.py gold/sales/<run>/gold.parquet
+uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.parquet
 ```
 
 `DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
@@ -50,7 +110,8 @@ dans la base hébergée est une décision humaine, comme
 
 Chaque étape se relance sans effet de bord : `geography.py` met à jour les
 territoires en place, le Job réécrit ses fichiers, `publish.py` crée une
-nouvelle publication.
+nouvelle publication. Lancer les Jobs l'un après l'autre : deux `run.py`
+simultanés se disputent le dépôt de `job.py`.
 
 ## Ventes (DVF)
 
@@ -115,27 +176,511 @@ Les mutations exclues restent dans le silver, avec leur motif. MongoDB
 `rejects` reçoit un document par run, année et motif, avec l'effectif : des
 millions de lignes rejetées ne tiendraient pas dans l'offre gratuite d'Atlas.
 
+## Thèmes INSEE (Filosofi, recensement, BPE)
+
+Sources : sept fichiers Melodi. Une ligne est une observation : un
+territoire, une année, quelques dimensions et une valeur. L'INSEE publie
+lui-même chaque niveau, donc rien n'est agrégé ici.
+
+### Silver
+
+La même requête pour les sept fichiers : elle garde les lignes de nos cinq
+niveaux (`COM`, `ARM`, `DEP`, `REG` et `FRANCE` pour la France entière `F`),
+écarte les autres zonages (EPCI, bassins de vie, unités urbaines) et type la
+valeur. Les fichiers sont déjà en géographie 2025 : aucun code de commune
+n'est hors COG ni converti (mesuré le 2 décembre 2026). Un code inconnu
+serait exclu avec le motif `out_of_cog`.
+
+### Gold
+
+Une ligne par territoire et par année, une colonne par indicateur. Chaque
+colonne est la valeur d'une case du fichier, lue telle quelle :
+
+| Thème                | Indicateurs                                                                                         | Case lue                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `income`             | Niveau de vie médian (€/an), taux de pauvreté (%)                                                   | Mesures `MED_SL` et `PR_MD60`                             |
+| `population`         | Population, et sept tranches d'âge                                                                  | Les deux sexes, tranches sans recouvrement                |
+| `employment`         | 15-64 ans : population, actifs, actifs occupés, chômeurs                                            | Les deux sexes, tous diplômes                             |
+| `housing`            | Logements, résidences principales, secondaires, vacants, maisons, appartements, statut d'occupation | Mesure `DWELLINGS`, toutes les autres dimensions au total |
+| `facilities`         | Équipements, et les sept domaines de la BPE                                                         | Totaux de domaine, jamais la somme des types              |
+| `businesses`         | Unités légales, établissements, et les établissements de neuf secteurs d'activité                   | Mesures `LEGAL_UNIT` et `UNIT_LOC`                        |
+| `business_creations` | Créations d'entreprises, dont entreprises individuelles, et créations d'établissements              | Mesures `BURE` et `UNIT_LOC_BURE`, toutes activités       |
+
+Les définitions et unités sont dans la table `indicators`.
+
+Trois états à ne pas confondre :
+
+- **valeur vide** : secret statistique. Filosofi publie le niveau de vie
+  médian de 30 794 communes sur 34 768, et le taux de pauvreté de 5 242 ;
+- **pas de ligne** : territoire non couvert. Filosofi n'a pas les départements `971`,
+  `972`, `973` et `976` (Guadeloupe, Martinique, Guyane, Mayotte) ni de
+  niveau national (son total `FM` est la France métropolitaine) ; ces
+  fichiers du recensement n'ont pas Mayotte ;
+- **zéro** : vrai zéro. La BPE ne liste que ce qui existe, donc chaque
+  territoire du COG reçoit sa ligne et un équipement absent vaut `0`. Les
+  fichiers d'entreprises listent toutes les communes : `0` y est écrit.
+
+Entreprises : l'INSEE regroupe quelques petites communes avec une voisine
+(`OBS_STATUS` `K`, sept communes par an jusqu'en 2023, quatre en 2024) : leur
+valeur est vide et la voisine porte le total (`W`). Le fichier des créations
+croise activité et forme juridique sur 49 millions de lignes de commune : son
+silver ne garde que les lignes toutes activités confondues. Un nombre
+d'établissements par commune ne localise aucun commerce.
+
+Les effectifs du recensement sont des estimations pondérées, donc non
+entières : les arrondir à l'affichage. Les taux (chômage, vacance, part de
+propriétaires) se calculent à la lecture depuis les effectifs.
+
 ### Publication
 
-`publish.py` charge les indicateurs sous une nouvelle publication, retire la
+`publish.py` charge les indicateurs d'un thème sous une nouvelle publication, retire la
 précédente et publie la nouvelle dans une seule transaction. La publication
 retirée est gardée jusqu'à la suivante, pour revenir en arrière en rebasculant
 les statuts.
+
+## Loyers (carte des loyers 2025)
+
+Source : quatre fichiers, un par segment (appartements, appartements de 1 à
+2 pièces, de 3 pièces et plus, maisons), une ligne par commune ou
+arrondissement. Le loyer est un loyer d'annonce au m², charges comprises,
+prédit par un modèle : pas un loyer signé.
+
+- Silver : les quatre fichiers empilés, virgules décimales converties. Les
+  fichiers sont en Windows-1252 : le Job les réécrit en UTF-8 à la copie.
+- Gold : une ligne par territoire et segment, avec l'intervalle de
+  prédiction, le nombre d'annonces de la commune et `estimated_on`, la zone
+  qui fonde l'estimation (`commune`, `EPCI` ou `maille` de communes
+  voisines). À afficher toujours : 30 029 communes sur 34 900 sont estimées
+  sur une maille pour les appartements.
+
+Un loyer ne se somme pas et ne se moyenne pas : aucun niveau au-dessus de la
+commune, et un ancien code de commune serait exclu (`former_code`) plutôt que
+fondu dans sa commune. Les fichiers de 2025 n'en contiennent aucun. 20
+communes du COG n'ont pas de ligne : non couvertes.
+
+## Risques (GASPAR)
+
+Source : l'extrait national GASPAR de Géorisques, dont quatre tables sont
+lues. Le silver les empile en enregistrements (registre, commune, procédure,
+risque) ; le gold donne une ligne par commune du COG.
+
+| Table       | Contenu                                      | Indicateurs                                                                                                                    |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `catnat`    | Arrêtés de catastrophe naturelle depuis 1982 | Reconnaissances au total, pour inondation, sécheresse, mouvement de terrain ; année de la dernière                             |
+| `pprn`      | Plans de prévention des risques naturels     | Plans opposables, dont inondation                                                                                              |
+| `azi`       | Atlas des zones inondables                   | La commune figure dans un atlas                                                                                                |
+| `ddrm_risq` | Risques majeurs retenus par la préfecture    | Sept risques en oui ou non : inondation, mouvement de terrain, séisme, feu de forêt, industriel, nucléaire, rupture de barrage |
+
+Règles :
+
+- une reconnaissance est un arrêté pour un péril : un arrêté qui couvre
+  inondation et mouvement de terrain compte deux fois, une ligne répétée une
+  seule ;
+- un plan compte s'il est `Opposable` (approuvé ou appliqué par
+  anticipation), pas s'il est seulement prescrit, abrogé ou annulé ;
+- un ancien code de commune est compté dans la commune qui le porte en 2025
+  (582 lignes de `catnat`) ;
+- une commune absente d'une table n'y a aucun enregistrement : vrais zéros.
+
+Exclusions du run du 2 décembre 2026 : 284 plans sans commune
+(`missing_commune`) et 40 lignes de collectivités hors COG
+(`out_of_cog` : Saint-Pierre-et-Miquelon, Saint-Barthélemy, Saint-Martin).
+
+Tout est au niveau de la commune : un arrêté ou un plan nomme une commune,
+jamais un arrondissement ni une parcelle. Ces indicateurs ne valent pas
+exposition d'un terrain. Le zonage sismique, les territoires à risque
+d'inondation (TRI) et le retrait-gonflement des argiles viennent de l'API
+Géorisques, pas encore collectée ([bronze.md](bronze.md)).
+
+## Logements vacants (LOVAC)
+
+Source : le fichier communal LOVAC du Cerema, une ligne par commune ou
+arrondissement, trois colonnes par millésime de 2020 à 2026 : logements du
+parc privé, logements vacants, logements vacants depuis plus de deux ans. Le
+millésime N décrit le 1er janvier N−1. Le fichier est en Windows-1252 et en
+géographie 2026.
+
+- Silver : une ligne par territoire et millésime. `s`, le secret statistique,
+  devient une valeur vide ; `0` reste un zéro.
+- Gold : les lignes retenues, plus Paris, Lyon et Marseille, que le fichier
+  ne donne que par arrondissement : la commune est la somme de ses
+  arrondissements, vide si l'un d'eux est secret.
+
+Limites à afficher :
+
+- le secret est fréquent : en 2025, les logements vacants sont vides pour
+  9 395 communes et le parc privé pour 18 321. Aucun niveau au-dessus de la
+  commune : la somme serait trop basse ;
+- le millésime 2026 n'a pas encore de parc privé, donc pas de taux de vacance ;
+- le nombre de logements vacants chute en 2025 (2,3 millions contre 3,6) : la
+  source fiscale a changé, pas le parc ;
+- géographie 2026 : six communes du COG 2025 fusionnées au 1er janvier 2026
+  n'ont pas de ligne (`09304`, `29083`, `29084`, `55050`, `55239`, `55307`),
+  et la commune qui les a absorbées les compte ;
+- `97127` (Saint-Martin) est hors COG : exclue, `out_of_cog`.
+
+## Consommation d'électricité et de gaz (Agence ORE)
+
+Source : un fichier de 2011 à 2025, une ligne par opérateur, énergie, année,
+commune et secteur (3 787 334 lignes).
+
+- Silver : toutes les lignes, typées, la commune résolue dans le COG.
+- Gold : le secteur résidentiel par commune et par an, opérateurs sommés :
+  nombre de sites et MWh, pour l'électricité et pour le gaz.
+
+Règles :
+
+- un opérateur cache une maille qui a trop peu de sites : la ligne n'a pas de
+  valeur et compte les mailles cachées. Le gold somme ce qui est publié et
+  garde ce compte (`*_withheld_cells`) : au-dessus de zéro, la consommation
+  affichée est un minimum ;
+- trois états par énergie : colonnes toutes vides, la commune n'est pas
+  desservie (le gaz dans environ 25 300 communes) ; sites et MWh vides avec des
+  mailles cachées, desservie mais secrète ; sinon la valeur ;
+- avant 2018, Paris, Lyon et Marseille sont donnés par arrondissement et les
+  secteurs sont découpés autrement : seules 2021 à 2025 sont publiées, à la
+  commune. Aucun niveau au-dessus : les mailles cachées manqueraient à la
+  somme ;
+- un ancien code de commune serait compté dans la commune qui le porte en
+  2025 ; il n'y en a aucun depuis 2018.
+
+Une consommation suit la météo de l'année : comparer deux communes la même
+année, pas deux années entre elles sans correction climatique.
+
+## Délinquance enregistrée
+
+Source : la base communale du ministère de l'Intérieur, une ligne par commune
+ou arrondissement, année (2016 à 2025) et indicateur : 5 238 000 lignes, 15
+indicateurs. Les faits sont comptés dans la commune où ils ont eu lieu. Aucun
+code hors COG ni ancien code.
+
+- Silver : toutes les lignes, typées.
+- Gold : une ligne par territoire et par an de 2021 à 2025, une colonne par
+  indicateur, plus la population qui sert au taux pour mille habitants,
+  calculé à la lecture.
+
+Trois états : un nombre trop faible n'est pas diffusé (`ndiff`), la valeur est
+vide ; `0` est un vrai zéro ; toutes les communes ont leur ligne. En 2025,
+près de la moitié des valeurs sont vides, et 9 indicateurs sur 15 à Salers.
+Aucun niveau au-dessus de la commune : les valeurs non diffusées manqueraient
+à la somme.
+
+À afficher : ce sont des faits **enregistrés** par la police et la
+gendarmerie, pas la délinquance subie ; les indicateurs n'ont pas la même
+unité (victimes, infractions, véhicules, mis en cause) ; ceux sur les
+stupéfiants mesurent aussi l'activité des services.
+
+## Écoles et collèges (IPS)
+
+Sources : deux fichiers de l'Éducation nationale, une ligne par établissement
+et par rentrée, avec son indice de position sociale (IPS). Écoles : rentrées
+2022 à 2024 ; collèges : 2023 à 2025. Établissements publics et privés sous
+contrat seulement.
+
+- Silver : une ligne par établissement et rentrée. `NS` (non significatif)
+  devient un IPS vide.
+- Gold : par commune ou arrondissement, le nombre d'établissements, dont
+  publics, dont avec IPS, et l'IPS moyen, le plus bas et le plus haut.
+
+Règles : un établissement d'un arrondissement compte aussi dans sa commune ;
+un ancien code de commune est rattaché à la commune qui le porte en 2025 (169
+lignes d'écoles, 11 de collèges) ; les collectivités d'outre-mer hors COG
+sont exclues (`out_of_cog`, 33 lignes d'écoles et 106 de collèges). `year`
+est l'année où la rentrée commence.
+
+Limites à afficher : la moyenne est celle des établissements, sans
+pondération par les effectifs, que les fichiers ne donnent pas ; une commune
+sans ligne n'a aucun établissement dans le fichier, ce qui n'exclut pas une
+école hors contrat. Aucun niveau au-dessus de la commune.
+
+## Accès aux médecins généralistes (APL)
+
+Source : le classeur Excel de la DREES, une feuille par année de 2022 à 2024,
+une ligne par commune ou arrondissement. Le Job convertit chaque feuille en
+CSV. L'APL est un nombre de consultations accessibles par an et par habitant.
+
+- Silver : les trois feuilles empilées, typées.
+- Gold : les communes et arrondissements, puis Paris, Lyon, Marseille, les
+  départements et les régions, calculés par la moyenne que prescrit la
+  DREES : pondérée par la population standardisée.
+
+Règles : un ancien code de commune (81 en 2022, 68 en 2023) est fondu dans la
+commune qui le porte par la même moyenne pondérée ; `0` est un vrai zéro (523
+communes en 2024) ; Mayotte est absente du fichier, donc pas de ligne
+nationale, qui ne serait pas la France.
+
+## Fibre optique (Arcep)
+
+Source : le shapefile des déploiements par commune du 2ᵉ trimestre 2026, dont
+le Job ne lit que la table attributaire (`.dbf`, en Latin-1), convertie en
+CSV. Une ligne par commune ou arrondissement.
+
+- Silver : une ligne par territoire. Deux collectivités hors COG sont
+  exclues (`97701`, `97801`).
+- Gold : locaux et locaux raccordables à la fibre, à tous les niveaux, sommés
+  depuis les communes.
+
+Le taux de couverture se calcule à la lecture : la colonne `couv` du fichier
+est une classe, pas un taux. Le nombre de locaux est une estimation de
+l'Arcep, non entière pour 3 341 communes : la somme est arrondie, pas chaque
+ligne.
+
+## Radon
+
+Source : le zonage de l'IRSN (arrêté du 27 juin 2018), une ligne par commune
+ou arrondissement et sa classe de 1 à 3.
+
+- Silver : une ligne par ligne du fichier, le code de commune complété à
+  cinq caractères (le fichier écrit `9313` pour `09313`).
+- Gold : la classe de chaque territoire retrouvé dans le COG 2025.
+
+Une classe ne se somme pas : un ancien code de commune est exclu
+(`former_code`, 1 014 lignes) plutôt que fondu, et aucun autre niveau n'est
+calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
+territoires ont une classe ; les communes créées depuis sous un nouveau code,
+et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
+
+Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon,
+levée le 2 décembre 2026 : l'API Géorisques donne, comme le fichier, la classe
+1 au 1er arrondissement (`69381`) et la classe 3 au 9e (`69389`), le seul des
+neuf. Le rapport de risques, lui, affiche le statut de la commune entière
+(« important »), même demandé pour le 1er : les deux ne se contredisent pas,
+ils ne parlent pas du même territoire.
+
+## Copropriétés (RNIC)
+
+Source : l'extrait quotidien du registre national du 27 novembre 2026, une
+ligne par copropriété immatriculée (658 085 lignes). Il a été collecté une
+fois et n'est pas dans `sources.json` ([bronze.md](bronze.md)) : le thème
+nomme sa clé R2.
+
+Chaque ligne reçoit le premier motif d'exclusion qui s'applique, ou reste
+comptée :
+
+| Motif             | Règle                                   | Effectif |
+| ----------------- | --------------------------------------- | -------- |
+| `duplicate`       | Immatriculation répétée à l'identique   | 8 254    |
+| `missing_commune` | Aucun code de commune                   | 43       |
+| `out_of_cog`      | Code absent du COG 2025 et de ses alias | 463      |
+| retenues          |                                         | 649 325  |
+
+Gold, à tous les niveaux, compté depuis les immatriculations : copropriétés,
+lots d'habitation, copropriétés de 50 logements et plus, construites avant
+1949, sans mandat de syndic en cours. Une commune du COG sans immatriculation
+reçoit sa ligne à zéro (21 526 communes). Un ancien code est compté dans la
+commune qui le porte en 2025, une copropriété d'un arrondissement aussi dans
+sa commune.
+
+Limites à afficher : l'immatriculation est obligatoire mais déclarative,
+donc une copropriété non immatriculée manque ; la période de construction
+n'est pas renseignée pour près d'un quart des lignes ; « sans mandat en
+cours » décrit ce qui est déclaré au registre (277 814 copropriétés), pas
+forcément une copropriété sans syndic.
+
+## Permis de construire (Sitadel)
+
+Source : le fichier Sitadel des autorisations d'urbanisme qui créent des
+logements, une ligne par autorisation depuis 2013 (1 950 492 lignes), avec son
+état : 2 autorisée, 4 annulée, 5 commencée, 6 terminée.
+
+- Silver : une ligne par autorisation. Exclusions : `out_of_cog` (38 lignes),
+  puis `cancelled`, les autorisations annulées (111 260).
+- Gold : par commune, département, région et France, et par année
+  d'autorisation de 2021 à 2025 : autorisations, logements autorisés, dont
+  individuels et collectifs, et logements dont le chantier est déclaré
+  commencé ou terminé.
+
+Règles : un ancien code de commune est compté dans la commune qui le porte en
+2025 (15 804 lignes) ; une commune sans autorisation une année reçoit sa
+ligne à zéro, le fichier étant exhaustif ; un même numéro sous deux types
+d'autorisation (permis et déclaration préalable) fait deux autorisations.
+Sitadel ne donne pas l'arrondissement.
+
+Limites à afficher : une autorisation n'est pas un logement construit ; les
+ouvertures de chantier sont déclarées par le titulaire, tard ou jamais, donc
+`started_dwellings` est un minimum, surtout pour les années récentes. La
+surface habitable n'est pas publiée : elle vaut `0` dans beaucoup de lignes
+qui créent pourtant des logements.
+
+## Logements sociaux (RPLS)
+
+Source : le répertoire des logements locatifs des bailleurs sociaux au
+1er janvier 2025, une ligne par logement (5 416 826 lignes). Aucun code hors
+COG ni ancien code.
+
+- Silver : une ligne par logement.
+- Gold, à tous les niveaux : logements sociaux, dont individuels, en quartier
+  prioritaire, construits depuis 2015, avec une étiquette énergie, et classés
+  E, F ou G.
+
+Le répertoire est exhaustif : une commune du COG sans logement social reçoit
+sa ligne à zéro (18 074 communes). Un logement d'un arrondissement compte
+aussi dans sa commune. L'étiquette énergie manque pour 657 670 logements, et
+presque partout à La Réunion : le nombre classé E, F ou G se rapporte aux
+logements avec étiquette, pas au parc. La part du parc social se calcule à la
+lecture avec les logements du recensement.
+
+## Lycées (résultats et valeur ajoutée)
+
+Source : les indicateurs de résultat des lycées généraux et technologiques,
+une ligne par lycée et par session du baccalauréat depuis 2012.
+
+- Silver : une ligne par lycée et session.
+- Gold : par commune ou arrondissement et par session de 2021 à 2025, les
+  lycées, dont publics, les candidats présents, le taux de réussite et sa
+  valeur ajoutée, pondérés par les candidats.
+
+La valeur ajoutée est l'écart entre le taux de réussite et celui attendu
+compte tenu des élèves accueillis : `0` est une vraie valeur, « conforme à
+l'attendu » ; vide, elle n'est pas publiée pour ce lycée. Seules les communes
+qui ont un lycée ont une ligne (1 102 communes en 2025). Un lycée d'un
+arrondissement compte aussi dans sa commune. Aucun niveau au-dessus.
+
+## Eau potable (contrôle sanitaire)
+
+Source : l'archive 2025 du contrôle sanitaire de l'eau distribuée, dont deux
+fichiers sont lus : les prélèvements faits sur chaque réseau de distribution,
+avec leur conclusion, et les réseaux qui desservent chaque commune. Le
+troisième, une ligne par mesure (2 Go), n'est pas lu : une mesure sous la
+limite de détection y vaut `0`, un faux zéro.
+
+- Silver : une ligne par commune, réseau et prélèvement (1 628 018 lignes).
+- Gold : par commune, ses réseaux, leurs prélèvements de l'année, et ceux qui
+  ne respectent pas une limite de qualité bactériologique ou
+  physico-chimique, ou qui relèvent d'une dérogation.
+
+Règles : un prélèvement décrit un réseau, pas une commune. Une commune reçoit
+les prélèvements de tous les réseaux qui la desservent, faits chez elle ou
+ailleurs, et un réseau compte dans chacune de ses communes : aucun niveau
+au-dessus de la commune, la somme compterait un prélèvement plusieurs fois.
+Paris est desservi par quatre réseaux par quartiers, non rattachés aux
+arrondissements. Un ancien code de commune rejoint la commune qui le porte.
+
+Codes de conclusion, d'après la documentation de l'éditeur
+(`eau-distrib-documentation.pdf`) : `C` conforme, `N` non conforme, `D`
+conforme dans le cadre d'une dérogation, `S` sans objet, aucun paramètre de
+ce type n'ayant été mesuré.
+
+## Trait de côte
+
+Source : la liste des communes du décret 2026-95, qui doivent adapter leur
+urbanisme au recul du trait de côte : 371 communes, toutes dans le COG 2025.
+
+Gold : une ligne par commune du COG, inscrite ou non, avec l'année du premier
+décret qui l'a inscrite (2022, 2023, 2024 ou 2026). Une commune non inscrite
+vaut « non » : la liste est fermée. Elle ne mesure pas le recul.
+
+## Occupation du sol (CORINE Land Cover)
+
+Source : les surfaces par commune et par grand poste d'occupation du sol,
+un fichier pour la métropole et un pour les départements d'outre-mer, dans
+les communes de 2010. Dernier millésime : 2018.
+
+- Silver : les lignes de tous les millésimes (1990 à 2018, versions révisées
+  comprises).
+- Gold : 2018, par commune, département, région et France : hectares
+  artificialisés, agricoles, de forêts et milieux semi-naturels, de zones
+  humides et de surfaces en eau.
+
+Une commune de 2010 fusionnée depuis est sommée dans la commune qui la porte
+en 2025 (1 014 codes). Un code hors COG est exclu (`60455`). CORINE ne voit
+pas un objet de moins de 25 ha : le bâti diffus est sous-estimé. Le poste
+« pas de donnée » de l'outre-mer n'est pas publié.
+
+## Énergie (DPE)
+
+Source : DPE des logements existants de l'ADEME, un fichier par région, une
+ligne par diagnostic établi depuis juillet 2021 (16 091 381 lignes).
+
+### Silver : une ligne par diagnostic
+
+Chaque diagnostic reçoit le premier motif d'exclusion qui s'applique, ou
+reste compté :
+
+| Motif             | Règle                                                           | Effectif   |
+| ----------------- | --------------------------------------------------------------- | ---------- |
+| `replaced`        | Un diagnostic plus récent le remplace                           | 114        |
+| `whole_building`  | DPE d'un immeuble entier : ses appartements ont déjà leur ligne | 422 884    |
+| `missing_commune` | Adresse non rattachée à une commune par la BAN                  | 513 624    |
+| `out_of_cog`      | Code de commune absent du COG 2025 et de ses alias              | 64         |
+| retenus           |                                                                 | 15 154 695 |
+
+La BAN écrit une ancienne commune `old 50602` : le préfixe est retiré et le
+code rattaché à la commune qui le porte en 2025. Un diagnostic d'un
+arrondissement est aussi compté dans sa commune.
+
+### Gold
+
+Par territoire et type de logement (`Maison`, `Appartement`) : nombre de
+diagnostics, nombre par étiquette de A à G, et consommation médiane d'énergie
+primaire en kWh/m²/an, publiée à partir de 5 diagnostics. Chaque niveau est
+calculé depuis les diagnostics.
+
+Deux limites à afficher :
+
+- c'est le **parc diagnostiqué**, pas tout le parc : un DPE est fait à la
+  vente ou à la location, donc les logements qui changent de main sont
+  surreprésentés ;
+- un logement diagnostiqué deux fois depuis 2021 compte deux fois, sauf si le
+  second diagnostic déclare remplacer le premier.
+
+`year` vaut l'année de l'extrait : les effectifs cumulent tous les
+diagnostics depuis juillet 2021.
 
 ## Vérifier
 
 ```sh
 uv run scripts/pipeline/tests/test_geography.py   # résolution des anciens codes
 uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultats connus
+uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
+uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
+uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
+uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
+uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
+uv run scripts/pipeline/tests/test_supply_environment.py # permis, logement social, lycées, eau, sols
 ```
 
-Les deux requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les
-deux : `test_sales.py` les rejoue sur un petit exemple sans cluster.
-`bun run check` lance ces deux tests.
+Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
+les tests les rejouent sur de petits exemples sans cluster. `bun run check`
+les lance.
 
-Ce test ne remplace pas la comparaison avec Databricks : les deux moteurs
+Ces tests ne remplacent pas la comparaison avec Databricks : les deux moteurs
 diffèrent sur des détails (une apostrophe doublée dans un littéral n'est pas
-lue de la même façon). Après un changement de requête, comparer le silver et
-le gold du Job avec ceux que DuckDB produit sur le même fichier. Le run du
-1er décembre 2026 donne zéro écart sur 7 302 732 mutations et 225 269 lignes
-d'indicateurs.
+lue de la même façon). Après un changement de requête, relancer le Job puis :
+
+```sh
+uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.parquet
+```
+
+`compare.py` rejoue le thème avec DuckDB sur les mêmes fichiers (gardés dans
+`.cache/pipeline/`) et affiche les lignes présentes d'un seul côté. Runs du
+2 décembre 2026, zéro écart :
+
+| Thème                | Lignes silver | Lignes gold |
+| -------------------- | ------------- | ----------- |
+| `sales`              | 7 302 732     | 225 269     |
+| `income`             | 942 948       | 34 924      |
+| `population`         | 3 467 079     | 105 063     |
+| `employment`         | 14 988 988    | 105 063     |
+| `housing`            | 9 980 985     | 105 063     |
+| `facilities`         | 1 349 260     | 35 040      |
+| `rents`              | 139 600       | 139 600     |
+| `risks`              | 474 954       | 34 875      |
+| `energy`             | 16 091 381    | 60 895      |
+| `businesses`         | 7 708 800     | 175 200     |
+| `business_creations` | 4 905 600     | 175 200     |
+| `vacancy`            | 244 384       | 174 570     |
+| `consumption`        | 3 787 334     | 174 262     |
+| `crime`              | 5 238 000     | 174 600     |
+| `primary_schools`    | 97 080        | 53 722      |
+| `middle_schools`     | 21 061        | 11 476      |
+| `medical_access`     | 104 808       | 105 027     |
+| `fibre`              | 34 919        | 35 040      |
+| `radon`              | 36 093        | 34 911      |
+| `condominiums`       | 658 085       | 35 040      |
+| `construction`       | 1 950 492     | 174 975     |
+| `social_housing`     | 5 416 826     | 35 040      |
+| `high_schools`       | 32 485        | 5 663       |
+| `water`              | 1 628 018     | 34 810      |
+| `coastline`          | 371           | 34 875      |
+| `land_cover`         | 286 788       | 34 992      |

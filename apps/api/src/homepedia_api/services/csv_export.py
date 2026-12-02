@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from io import StringIO
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.pagination import Pagination
@@ -52,7 +52,7 @@ class TooManyTerritoriesError(ValueError):
 
 
 class ExportFilters(TerritoryFilters):
-    level: Literal["commune"] = "commune"
+    level: Literal["commune"] = Field("commune", frozen=True)
     year: ObservationYear | None = None
     dwelling_type: DwellingType = "Appartement"
     sale_type: SaleType = "Vente"
@@ -130,7 +130,7 @@ async def export_search(connection: AsyncConnection, filters: ExportFilters) -> 
         raise TooManyTerritoriesError(
             f"Filter to at most {MAX_TERRITORIES} communes before exporting."
         )
-    catalogue = await public.get_catalogue(connection)
+    catalogue = await public.get_catalogue(connection, theme="sales")
     publication = catalogue.sales_publication
     year = filters.year
     if year is None and publication and publication.years:
