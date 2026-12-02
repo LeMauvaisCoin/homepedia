@@ -6,7 +6,7 @@ Démarrer la base de développement avec le jeu d’exemple, puis lancer depuis 
 racine :
 
 ```sh
-bun run supabase:start
+bun run db:start
 uv run --package homepedia-api python scripts/validation/benchmark.py --runs 15
 ```
 

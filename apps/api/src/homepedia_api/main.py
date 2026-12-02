@@ -37,7 +37,7 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None]:
             except (OperationalError, TimeoutError):
                 raise RuntimeError(
                     "Cannot connect to PostgreSQL: the API cannot start. "
-                    "Check that Docker is running, then run `bun run supabase:start` "
+                    "Check that Docker is running, then run `bun run db:start` "
                     "from the repository root and restart the API. "
                     "If you use another database, check DATABASE_URL in apps/api/.env."
                 ) from None

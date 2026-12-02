@@ -9,12 +9,12 @@ Depuis la racine d’une copie neuve du dépôt, lancez les commandes suivantes.
 ```sh
 bun install
 bun run setup
-bun run supabase:start
+bun run db:start
 bun run dev
 ```
 
 `setup` copie les fichiers `.env.example` et installe les dépendances Python.
-Supabase applique les migrations et charge le jeu d’exemple. Vous pouvez
+`db:start` lance PostgreSQL avec Docker Compose, applique les migrations et charge le jeu d’exemple au premier démarrage. Vous pouvez
 explorer ce jeu sans compte cloud.
 
 Lors du premier démarrage sur une machine, si le navigateur refuse le certificat

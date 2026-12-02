@@ -4,7 +4,7 @@ Le bronze est la copie brute et versionnée des sources retenues dans
 [LEM-12](https://linear.app/lemauvaiscoin/issue/LEM-12) : les fichiers tels
 que les producteurs les publient, sans transformation. Les traitements
 Databricks lisent le bronze pour produire le silver (Parquet nettoyé, dans R2)
-puis le gold (indicateurs publiés dans Supabase).
+puis le gold (indicateurs publiés dans PostgreSQL).
 
 ## Stockage
 
@@ -25,8 +25,8 @@ Une nouvelle publication crée donc une nouvelle clé sans écraser l'ancienne.
 Le [tableau de bord administrateur](administration-collectes.md) donne accès
 au suivi des collectes et aux relances par source.
 
-Variables dans le `.env` à la racine du dépôt (ignoré par Git, voir
-`.env.example`) : `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token R2
+Variables dans le `.env` à la racine du dépôt (ignoré par Git ; le créer avec
+`cp .env.example .env`, Bastien transmet les valeurs) : `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token R2
 `homepedia-collecteur`) et `MONGODB_URI`.
 
 ```sh

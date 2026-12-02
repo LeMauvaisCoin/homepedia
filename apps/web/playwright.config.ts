@@ -25,7 +25,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      /** Needs the local database: `bun run supabase:start`. */
+      /** Needs the local database: `bun run db:start`. */
       command:
         "uv run uvicorn homepedia_api.main:create_configured_app --factory --host 127.0.0.1 --port 8100",
       cwd: "../api",

@@ -28,7 +28,6 @@ L'exploration publique fonctionne sans configuration Clerk. FastAPI vérifie via
 le SDK Clerk les jetons transmis dans l'en-tête `Authorization: Bearer …`.
 Il renvoie 401 pour un jeton manquant, invalide ou expiré, et 403 quand un
 utilisateur connecté demande une action réservée aux administrateurs.
-Supabase Auth reste désactivé.
 
 Les sauvegardes portent les paramètres de l'explorateur (filtres, communes,
 période et vue). La restauration remet ces paramètres dans l'URL et recharge

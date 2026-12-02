@@ -29,7 +29,7 @@ from databricks.sdk.errors import AlreadyExists, BadRequest, ResourceAlreadyExis
 from databricks.sdk.service import catalog, compute, jobs, workspace
 from job import REPORT
 from pymongo import MongoClient, ReplaceOne
-from storage import collected, plan
+from storage import BUCKET, lineage_key, plan, r2
 from themes import THEMES
 
 JOB = Path(__file__).with_name("job.py")
@@ -99,18 +99,27 @@ def main() -> None:
     theme = sys.argv[1]
     run = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     source = THEMES[theme]["source"]
-    _, version = collected(theme)
+    planned = plan(theme, run)
+    # The bronze version the plan reads, not the latest one when the run is published.
+    raw_key = planned["inputs"][0]["keys"][0]
+    version = raw_key.split("/")[2]
+    r2().put_object(
+        Bucket=BUCKET,
+        Key=lineage_key(planned["outputs"][1]["key"]),
+        Body=json.dumps({"key": raw_key}),
+        ContentType="application/json",
+    )
     client = WorkspaceClient(profile=os.environ.get("DATABRICKS_CONFIG_PROFILE", "homepedia"))
-    report = submit(client, theme, plan(theme, run))
+    report = submit(client, theme, planned)
     kept = sum(e["rows_count"] for e in report["exclusions"] if e["reason"] == "kept")
-    lines = [
-        f"silver {report['silver']['rows']:>9} rows  {report['silver']['key']}",
-        f"       {kept:>9} kept",
-        f"gold   {report['gold']['rows']:>9} rows  {report['gold']['key']}",
-        f"{record_exclusions(run, source, version, report['exclusions'])} exclusion counts"
-        " copied to MongoDB homepedia.rejects",
-    ]
-    sys.stdout.write("\n".join(lines) + "\n")
+    # The keys first: a MongoDB failure must not hide the files the Job wrote.
+    sys.stdout.write(
+        f"silver {report['silver']['rows']:>9} rows  {report['silver']['key']}\n"
+        f"       {kept:>9} kept\n"
+        f"gold   {report['gold']['rows']:>9} rows  {report['gold']['key']}\n"
+    )
+    copied = record_exclusions(run, source, version, report["exclusions"])
+    sys.stdout.write(f"{copied} exclusion counts copied to MongoDB homepedia.rejects\n")
 
 
 if __name__ == "__main__":

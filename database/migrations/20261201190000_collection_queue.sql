@@ -1,5 +1,5 @@
 -- Procrastinate 3.12.0 schema (MIT), installed in a private schema.
--- License: supabase/licenses/procrastinate.md
+-- License: database/licenses/procrastinate.md
 -- Source: https://github.com/procrastinate-org/procrastinate/blob/3.12.0/procrastinate/sql/schema.sql
 create schema collection_queue;
 set local search_path = collection_queue, pg_catalog;

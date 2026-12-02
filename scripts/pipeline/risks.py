@@ -14,7 +14,7 @@ risk procedures of the State, four tables of which are read:
 
 A former commune code is counted in the commune that now holds it. Everything
 is at commune level: an order names a commune, never an arrondissement nor a
-parcel. The self-check is in `tests/test_risks.py`.
+parcel. The self-check is in `tests/test_rents_risks.py`.
 """
 
 # `year` is the year of the extract; `event_year` the year a disaster started
