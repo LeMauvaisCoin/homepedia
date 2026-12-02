@@ -13,22 +13,42 @@ modèle d'arrivée est décrit dans
 R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
    │                        └─▶ territories, territory_code_aliases
    │                                                           ▼
-   └──────── run.py sales (Job Databricks sales_job.py) ───────┤
-                 ├─▶ R2 silver/dvf/<version>/silver.parquet
-                 ├─▶ R2 gold/sales/<run>/gold.parquet
+   └──────── run.py <thème> (Job Databricks job.py) ───────────┤
+                 ├─▶ R2 silver/<source>/<version>/silver.parquet
+                 ├─▶ R2 gold/<thème>/<run>/gold.parquet
                  └─▶ MongoDB rejects (effectifs exclus par motif)
                                     │
-                         publish.py <clé gold>
+                      publish.py <thème> <clé gold>
                                     ▼
-                 publications, datasets, sales_indicators
+                 publications, datasets, <thème>_indicators
 ```
 
 | Script                          | Où il tourne | Rôle                                                                                                       |
 | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
-| `scripts/pipeline/sales_job.py` | Databricks   | DVF : silver par mutation, gold par territoire                                                             |
-| `scripts/pipeline/run.py`       | Poste local  | Dépose et soumet le Job, copie les effectifs exclus dans MongoDB                                           |
-| `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la base et bascule la publication                                                      |
+| `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
+| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py` (DVF) et `insee.py` (Filosofi, recensement, BPE)    |
+| `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
+| `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
+| `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
+
+## Thèmes
+
+Un thème `x` a une source du bronze, deux requêtes (silver, gold) et une
+table `x_indicators`. Les colonnes du gold sont celles de la table.
+
+| Thème        | Source                          | Années           | Table                   |
+| ------------ | ------------------------------- | ---------------- | ----------------------- |
+| `sales`      | DVF géolocalisée                | 2021 à 2026      | `sales_indicators`      |
+| `income`     | Filosofi (INSEE)                | 2023             | `income_indicators`     |
+| `population` | Recensement, population         | 2012, 2017, 2023 | `population_indicators` |
+| `employment` | Recensement, emploi             | 2012, 2017, 2023 | `employment_indicators` |
+| `housing`    | Recensement, logement           | 2012, 2017, 2023 | `housing_indicators`    |
+| `facilities` | Base permanente des équipements | 2025             | `facilities_indicators` |
+
+Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
+pour sa table et ses lignes de `sources` et `indicators`, un test dans
+`scripts/pipeline/tests/`.
 
 ## Lancer
 
@@ -41,7 +61,7 @@ les secrets du scope Databricks `homepedia`.
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
 uv run --env-file .env scripts/pipeline/geography.py
 uv run --env-file .env scripts/pipeline/run.py sales          # affiche la clé gold
-uv run --env-file .env scripts/pipeline/publish.py gold/sales/<run>/gold.parquet
+uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.parquet
 ```
 
 `DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
@@ -50,7 +70,8 @@ dans la base hébergée est une décision humaine, comme
 
 Chaque étape se relance sans effet de bord : `geography.py` met à jour les
 territoires en place, le Job réécrit ses fichiers, `publish.py` crée une
-nouvelle publication.
+nouvelle publication. Lancer les Jobs l'un après l'autre : deux `run.py`
+simultanés se disputent le dépôt de `job.py`.
 
 ## Ventes (DVF)
 
@@ -115,9 +136,54 @@ Les mutations exclues restent dans le silver, avec leur motif. MongoDB
 `rejects` reçoit un document par run, année et motif, avec l'effectif : des
 millions de lignes rejetées ne tiendraient pas dans l'offre gratuite d'Atlas.
 
+## Thèmes INSEE (Filosofi, recensement, BPE)
+
+Sources : cinq fichiers Melodi. Une ligne est une observation : un
+territoire, une année, quelques dimensions et une valeur. L'INSEE publie
+lui-même chaque niveau, donc rien n'est agrégé ici.
+
+### Silver
+
+La même requête pour les cinq fichiers : elle garde les lignes de nos cinq
+niveaux (`COM`, `ARM`, `DEP`, `REG` et `FRANCE` pour la France entière `F`),
+écarte les autres zonages (EPCI, bassins de vie, unités urbaines) et type la
+valeur. Les fichiers sont déjà en géographie 2025 : aucun code de commune
+n'est hors COG ni converti (mesuré le 2 décembre 2026). Un code inconnu
+serait exclu avec le motif `out_of_cog`.
+
+### Gold
+
+Une ligne par territoire et par année, une colonne par indicateur. Chaque
+colonne est la valeur d'une case du fichier, lue telle quelle :
+
+| Thème        | Indicateurs                                                                                         | Case lue                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `income`     | Niveau de vie médian (€/an), taux de pauvreté (%)                                                   | Mesures `MED_SL` et `PR_MD60`                             |
+| `population` | Population, et sept tranches d'âge                                                                  | Les deux sexes, tranches sans recouvrement                |
+| `employment` | 15-64 ans : population, actifs, actifs occupés, chômeurs                                            | Les deux sexes, tous diplômes                             |
+| `housing`    | Logements, résidences principales, secondaires, vacants, maisons, appartements, statut d'occupation | Mesure `DWELLINGS`, toutes les autres dimensions au total |
+| `facilities` | Équipements, et les sept domaines de la BPE                                                         | Totaux de domaine, jamais la somme des types              |
+
+Les définitions et unités sont dans la table `indicators`.
+
+Trois états à ne pas confondre :
+
+- **valeur vide** : secret statistique. Filosofi publie le niveau de vie
+  médian de 30 794 communes sur 34 768, et le taux de pauvreté de 5 242 ;
+- **pas de ligne** : territoire non couvert. Filosofi n'a pas les départements `971`,
+  `972`, `973` et `976` (Guadeloupe, Martinique, Guyane, Mayotte) ni de
+  niveau national (son total `FM` est la France métropolitaine) ; ces
+  fichiers du recensement n'ont pas Mayotte ;
+- **zéro** : vrai zéro. La BPE ne liste que ce qui existe, donc chaque
+  territoire du COG reçoit sa ligne et un équipement absent vaut `0`.
+
+Les effectifs du recensement sont des estimations pondérées, donc non
+entières : les arrondir à l'affichage. Les taux (chômage, vacance, part de
+propriétaires) se calculent à la lecture depuis les effectifs.
+
 ### Publication
 
-`publish.py` charge les indicateurs sous une nouvelle publication, retire la
+`publish.py` charge les indicateurs d'un thème sous une nouvelle publication, retire la
 précédente et publie la nouvelle dans une seule transaction. La publication
 retirée est gardée jusqu'à la suivante, pour revenir en arrière en rebasculant
 les statuts.
@@ -127,15 +193,30 @@ les statuts.
 ```sh
 uv run scripts/pipeline/tests/test_geography.py   # résolution des anciens codes
 uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultats connus
+uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
 ```
 
-Les deux requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les
-deux : `test_sales.py` les rejoue sur un petit exemple sans cluster.
-`bun run check` lance ces deux tests.
+Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
+les tests les rejouent sur de petits exemples sans cluster. `bun run check`
+les lance.
 
-Ce test ne remplace pas la comparaison avec Databricks : les deux moteurs
+Ces tests ne remplacent pas la comparaison avec Databricks : les deux moteurs
 diffèrent sur des détails (une apostrophe doublée dans un littéral n'est pas
-lue de la même façon). Après un changement de requête, comparer le silver et
-le gold du Job avec ceux que DuckDB produit sur le même fichier. Le run du
-1er décembre 2026 donne zéro écart sur 7 302 732 mutations et 225 269 lignes
-d'indicateurs.
+lue de la même façon). Après un changement de requête, relancer le Job puis :
+
+```sh
+uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.parquet
+```
+
+`compare.py` rejoue le thème avec DuckDB sur les mêmes fichiers (gardés dans
+`.cache/pipeline/`) et affiche les lignes présentes d'un seul côté. Runs du
+2 décembre 2026, zéro écart :
+
+| Thème        | Lignes silver | Lignes gold |
+| ------------ | ------------- | ----------- |
+| `sales`      | 7 302 732     | 225 269     |
+| `income`     | 942 948       | 34 924      |
+| `population` | 3 467 079     | 105 063     |
+| `employment` | 14 988 988    | 105 063     |
+| `housing`    | 9 980 985     | 105 063     |
+| `facilities` | 1 349 260     | 35 040      |

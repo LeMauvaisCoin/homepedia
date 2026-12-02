@@ -1,26 +1,12 @@
 """LEM-19: DVF sales, from the bronze file to silver mutations and gold indicators.
 
-Runs on Databricks serverless (submitted by `run.py sales`), not locally:
-1. copy the bronze DVF file and the geography codes from R2 to the volume;
-2. silver: one row per `id_mutation`, with the reason it is excluded or the
-   dwelling, price and surface it is counted with;
-3. gold: counts and price quantiles per territory, year, dwelling and sale type;
-4. push both as Parquet to R2 `silver/dvf/<version>/` and `gold/sales/<run>/`.
+Run by `job.py` on Databricks (`run.py sales`):
+- silver: one row per `id_mutation`, with the reason it is excluded or the
+  dwelling, price and surface it is counted with;
+- gold: counts and price quantiles per territory, year, dwelling and sale type.
 
-The two queries are plain SQL that Spark and DuckDB both run: the self-check in
-`tests/test_sales.py` runs them on a small example without a cluster.
+The self-check in `tests/test_sales.py` runs both queries with DuckDB.
 """
-
-import json
-import shutil
-import sys
-import tempfile
-from pathlib import Path
-
-ENDPOINT = "https://8613fa38c801e87e757f60d380673316.r2.cloudflarestorage.com"
-BUCKET = "homepedia-data"
-SECRETS = "homepedia"
-REPORT = "PIPELINE_REPORT "
 
 # `rows` is the DVF file with every column as text; `codes` maps each accepted
 # commune code (current, arrondissement or former) to its territory.
@@ -164,58 +150,6 @@ from scoped
 group by level, code, year, dwelling_type, sale_type
 """
 
-# Mutations per year and exclusion reason; `kept` when the mutation is counted.
-EXCLUSIONS_SQL = """
-select year, coalesce(exclusion, 'kept') as reason, count(*) as mutations
-from silver
-group by year, coalesce(exclusion, 'kept')
-"""
-
-
-def main() -> None:
-    import boto3
-    from pyspark.dbutils import DBUtils
-    from pyspark.sql import SparkSession
-
-    raw_key, codes_key, silver_prefix, gold_prefix, volume = sys.argv[1:6]
-    spark = SparkSession.builder.getOrCreate()
-    secrets = DBUtils(spark).secrets
-    s3 = boto3.client(
-        "s3",
-        endpoint_url=ENDPOINT,
-        region_name="auto",
-        aws_access_key_id=secrets.get(SECRETS, "r2-access-key-id"),
-        aws_secret_access_key=secrets.get(SECRETS, "r2-secret-access-key"),
-    )
-    work = Path(volume)
-    raw, codes = work / "raw" / Path(raw_key).name, work / "raw" / Path(codes_key).name
-    raw.parent.mkdir(parents=True, exist_ok=True)
-    for key, target in ((raw_key, raw), (codes_key, codes)):
-        # Through local disk: a volume refuses the out-of-order writes of a parallel download.
-        with tempfile.NamedTemporaryFile() as local:
-            s3.download_fileobj(BUCKET, key, local)
-            local.flush()
-            shutil.copyfile(local.name, target)
-
-    # escape: the file doubles its quotes (RFC 4180), Spark expects a backslash by default.
-    rows = spark.read.csv(str(raw), header=True, inferSchema=False, escape='"')
-    rows.createOrReplaceTempView("rows")
-    spark.read.parquet(str(codes)).createOrReplaceTempView("codes")
-    outputs = {"silver": (SILVER_SQL, silver_prefix), "gold": (GOLD_SQL, gold_prefix)}
-    report: dict[str, object] = {}
-    for name, (query, prefix) in outputs.items():
-        directory = work / name
-        # One file per output: the gold is small, the silver is read as a whole.
-        spark.sql(query).coalesce(1).write.mode("overwrite").parquet(str(directory))
-        written = spark.read.parquet(str(directory))
-        written.createOrReplaceTempView(name)
-        (part,) = directory.glob("part-*.parquet")
-        key = f"{prefix}{name}.parquet"
-        s3.upload_file(str(part), BUCKET, key)
-        report[name] = {"key": key, "rows": written.count()}
-    report["exclusions"] = [row.asDict() for row in spark.sql(EXCLUSIONS_SQL).collect()]
-    sys.stdout.write(REPORT + json.dumps(report) + "\n")
-
-
-if __name__ == "__main__":
-    main()
+THEMES = {
+    "sales": {"source": "dvf", "inputs": {"rows": {}}, "silver": SILVER_SQL, "gold": GOLD_SQL}
+}

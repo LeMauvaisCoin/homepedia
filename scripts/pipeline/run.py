@@ -2,20 +2,22 @@
 # requires-python = ">=3.13"
 # dependencies = ["boto3==1.40.70", "databricks-sdk==0.171.0", "pymongo[srv]==4.15.3"]
 # ///
-"""LEM-19: run a pipeline job on Databricks serverless and record its exclusions.
+"""Run the job of a theme on Databricks serverless and record its exclusions.
 
-Run with `uv run --env-file .env scripts/pipeline/run.py sales`, after
-`geography.py`. Needs a Databricks profile in `~/.databrickscfg` (`homepedia`,
-or the one named by DATABRICKS_CONFIG_PROFILE) and `MONGODB_URI`. The job reads
-R2 with the secrets of the Databricks scope `homepedia`.
+Run with `uv run --env-file .env scripts/pipeline/run.py <theme>`, after
+`geography.py`; the themes are listed in `themes.py`. Needs a Databricks
+profile in `~/.databrickscfg` (`homepedia`, or the one named by
+DATABRICKS_CONFIG_PROFILE) and `MONGODB_URI`. The job reads R2 with the secrets
+of the Databricks scope `homepedia`.
 
-The job writes `silver/dvf/<version>/silver.parquet` and
-`gold/sales/<run>/gold.parquet` to R2. This script copies the count of excluded
-mutations per year and reason to MongoDB `homepedia.rejects`, then prints the
-gold key to give to `publish.py`.
+The job writes `silver/<source>/<version>/silver.parquet` and
+`gold/<theme>/<run>/gold.parquet` to R2. This script copies the count of
+excluded rows per year and reason to MongoDB `homepedia.rejects`, then prints
+the gold key to give to `publish.py`.
 """
 
 import contextlib
+import io
 import json
 import os
 import sys
@@ -25,16 +27,17 @@ from pathlib import Path
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.errors import AlreadyExists, BadRequest, ResourceAlreadyExists
 from databricks.sdk.service import catalog, compute, jobs, workspace
+from job import REPORT
 from pymongo import MongoClient, ReplaceOne
-from sales_job import REPORT
-from storage import CODES_KEY, bronze
+from storage import bronze, plan
+from themes import THEMES
 
-JOB = Path(__file__).with_name("sales_job.py")
+JOB = Path(__file__).with_name("job.py")
 CATALOG, SCHEMA, VOLUME = "workspace", "homepedia", "pipeline"
 
 
-def submit(client: WorkspaceClient, parameters: list[str]) -> dict:
-    """Upload the job, run it on serverless compute and return its report."""
+def submit(client: WorkspaceClient, theme: str, steps: dict) -> dict:
+    """Upload the job and its plan, run it on serverless compute and return its report."""
     for create in (
         lambda: client.schemas.create(name=SCHEMA, catalog_name=CATALOG),
         lambda: client.volumes.create(
@@ -52,54 +55,56 @@ def submit(client: WorkspaceClient, parameters: list[str]) -> dict:
     client.workspace.upload(
         remote, JOB.read_bytes(), format=workspace.ImportFormat.RAW, overwrite=True
     )
+    plan_path = f"/Volumes/{CATALOG}/{SCHEMA}/{VOLUME}/{theme}/plan.json"
+    client.files.upload(plan_path, io.BytesIO(json.dumps(steps).encode()), overwrite=True)
     task = jobs.SubmitTask(
-        task_key="sales",
+        task_key=theme,
         environment_key="default",
-        spark_python_task=jobs.SparkPythonTask(python_file=remote, parameters=parameters),
+        spark_python_task=jobs.SparkPythonTask(python_file=remote, parameters=[plan_path]),
     )
     environment = jobs.JobEnvironment(
         environment_key="default", spec=compute.Environment(environment_version="3")
     )
     run = client.jobs.submit(
-        run_name="homepedia-sales", tasks=[task], environments=[environment]
+        run_name=f"homepedia-{theme}", tasks=[task], environments=[environment]
     ).result(timeout=timedelta(minutes=60))
     logs = client.jobs.get_run_output(run.tasks[0].run_id).logs or ""
     line = next(line for line in logs.splitlines() if line.startswith(REPORT))
     return json.loads(line.removeprefix(REPORT))
 
 
-def record_exclusions(run: str, version: str, exclusions: list[dict]) -> int:
-    """One MongoDB document per year and reason: millions of rejected mutations
+def record_exclusions(run: str, source: str, version: str, exclusions: list[dict]) -> int:
+    """One MongoDB document per year and reason: millions of rejected rows
     would not fit the free cluster, and each one stays in the silver file."""
     documents = [
-        {"_id": f"{run}/dvf/{e['year']}/{e['reason']}", "run": run, "dataset": "dvf", **e}
+        {"_id": f"{run}/{source}/{e['year']}/{e['reason']}", "run": run, "dataset": source, **e}
         | {"version": version}
         for e in exclusions
         if e["reason"] != "kept"
     ]
-    with MongoClient(os.environ["MONGODB_URI"]) as mongo:
-        mongo["homepedia"]["rejects"].bulk_write(
-            [ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in documents]
-        )
+    if documents:
+        with MongoClient(os.environ["MONGODB_URI"]) as mongo:
+            mongo["homepedia"]["rejects"].bulk_write(
+                [ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in documents]
+            )
     return len(documents)
 
 
 def main() -> None:
-    if sys.argv[1:] != ["sales"]:
-        sys.exit("usage: run.py sales")
+    if len(sys.argv) != 2 or sys.argv[1] not in THEMES:
+        sys.exit(f"usage: run.py <{'|'.join(THEMES)}>")
+    theme = sys.argv[1]
     run = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    raw_key, version = bronze("dvf")
+    source = THEMES[theme]["source"]
+    _, version = bronze(source)
     client = WorkspaceClient(profile=os.environ.get("DATABRICKS_CONFIG_PROFILE", "homepedia"))
-    volume = f"/Volumes/{CATALOG}/{SCHEMA}/{VOLUME}/sales"
-    report = submit(
-        client, [raw_key, CODES_KEY, f"silver/dvf/{version}/", f"gold/sales/{run}/", volume]
-    )
-    kept = sum(e["mutations"] for e in report["exclusions"] if e["reason"] == "kept")
+    report = submit(client, theme, plan(theme, run))
+    kept = sum(e["rows_count"] for e in report["exclusions"] if e["reason"] == "kept")
     lines = [
-        f"silver {report['silver']['rows']:>9} mutations  {report['silver']['key']}",
+        f"silver {report['silver']['rows']:>9} rows  {report['silver']['key']}",
         f"       {kept:>9} kept",
-        f"gold   {report['gold']['rows']:>9} rows       {report['gold']['key']}",
-        f"{record_exclusions(run, version, report['exclusions'])} exclusion counts"
+        f"gold   {report['gold']['rows']:>9} rows  {report['gold']['key']}",
+        f"{record_exclusions(run, source, version, report['exclusions'])} exclusion counts"
         " copied to MongoDB homepedia.rejects",
     ]
     sys.stdout.write("\n".join(lines) + "\n")

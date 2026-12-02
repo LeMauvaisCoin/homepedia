@@ -49,6 +49,11 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `publication_datasets`   | Jeux utilisés par une publication                                           |
 | `indicators`             | Définition, unité et source de chaque indicateur publié                     |
 | `sales_indicators`       | Indicateurs de ventes par territoire, année, type de logement et de vente   |
+| `income_indicators`      | Niveau de vie médian et taux de pauvreté par territoire (Filosofi)          |
+| `population_indicators`  | Population et tranches d'âge par territoire et recensement                  |
+| `employment_indicators`  | Actifs, actifs occupés et chômeurs de 15 à 64 ans par territoire            |
+| `housing_indicators`     | Logements par occupation, type et statut d'occupation par territoire        |
+| `facilities_indicators`  | Nombre d'équipements par domaine de la BPE et par territoire                |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
