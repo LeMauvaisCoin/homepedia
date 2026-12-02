@@ -15,9 +15,6 @@ __pycache__/
 .env*
 !.env.example
 
-# Local state of the Supabase CLI.
-supabase/.branches/
-supabase/.temp/
 
 # Playwright output: reports and traces are CI artifacts.
 playwright-report/

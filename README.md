@@ -31,19 +31,19 @@ Prérequis : [Bun](https://bun.sh) 1.4.0, Node.js 24, [uv](https://docs.astral.s
 ```sh
 bun install              # dépendances JavaScript et hooks Git
 bun run setup            # fichiers .env locaux et environnement Python
-bun run db:start   # PostgreSQL/PostGIS local : migrations + jeu d’exemple
+bun run db:start         # PostgreSQL/PostGIS local : migrations + jeu d’exemple
 bun run dev              # URL HTTPS locales et ports libres avec Portless
 bun run dev:tailnet      # accès depuis le Mac via Tailscale
 ```
 
 Ouvrir l’URL affichée pour `homepedia` (`bun run dev:urls` pour la retrouver) : elle affiche les douze communes du jeu d’exemple. Pour le premier démarrage et les URL par worktree, voir le [guide local](docs/local-development.md).
 
-| Chemin                | Contenu                                                  |
-| --------------------- | -------------------------------------------------------- |
-| `apps/web`            | Frontend React/Vite, TanStack Router et Query, shadcn/ui |
-| `apps/api`            | API FastAPI/Pydantic, dépendances gérées par uv          |
-| `packages/api-client` | Client TypeScript généré depuis le contrat OpenAPI       |
-| `supabase`            | Configuration, migrations SQL et jeu d’exemple           |
-| `tools/oxlint`        | Plugin Oxlint anti-slop vendorisé                        |
+| Chemin                | Contenu                                                   |
+| --------------------- | --------------------------------------------------------- |
+| `apps/web`            | Frontend React/Vite, TanStack Router et Query, shadcn/ui  |
+| `apps/api`            | API FastAPI/Pydantic, dépendances gérées par uv           |
+| `packages/api-client` | Client TypeScript généré depuis le contrat OpenAPI        |
+| `database`            | Image PostgreSQL/PostGIS, migrations SQL et jeu d’exemple |
+| `tools/oxlint`        | Plugin Oxlint anti-slop vendorisé                         |
 
-Avant de pousser : `bun run check`. Guides : [développement local](docs/local-development.md), [contrat de l’API](docs/api-contract.md), [Supabase et migrations](docs/supabase.md), [qualité, hooks et CI](docs/quality.md). Les consignes pour les agents sont dans [AGENTS.md](AGENTS.md).
+Avant de pousser : `bun run check`. Guides : [développement local](docs/local-development.md), [contrat de l’API](docs/api-contract.md), [base de données et migrations](docs/database.md), [qualité, hooks et CI](docs/quality.md). Les consignes pour les agents sont dans [AGENTS.md](AGENTS.md).

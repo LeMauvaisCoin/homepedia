@@ -68,7 +68,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Local database rebuilt from the migrations and the seed
-        run: bunx supabase db start --workdir .
+        run: bun run db:start
 
       - name: SQLAlchemy tables, OpenAPI contract and TypeScript client up to date
         run: bun run generate:check

@@ -8,8 +8,6 @@
     "apps/api/openapi.json",
     "packages/api-client/src/generated/**",
     "tools/oxlint/anti-slop/**",
-    "supabase/.branches/**",
-    "supabase/.temp/**",
     "test-results/**",
     "playwright-report/**"
   ]

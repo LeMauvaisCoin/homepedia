@@ -3,7 +3,7 @@
 -- Source: API Découpage administratif (https://geo.api.gouv.fr/communes/{code}
 -- with fields=nom,code,population,centre,codeDepartement,codeRegion), INSEE/IGN
 -- data under Licence Ouverte 2.0, retrieved on 18 September 2026.
--- Loaded by `supabase start` and `supabase db reset`, locally only.
+-- Loaded by `bun run db:start` into an empty database, locally and in CI only.
 
 insert into public.territories
   (code, level, name, department_code, region_code, population, centroid)

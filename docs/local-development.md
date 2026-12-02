@@ -6,14 +6,14 @@ Mintlify ([LEM-40](https://linear.app/lemauvaiscoin/issue/LEM-40)).
 
 ## Prérequis
 
-| Outil                                        | Version          | Rôle                                                       |
-| -------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| [Bun](https://bun.sh)                        | 1.4.0            | Dépendances JavaScript et scripts (`.bun-version`)         |
-| [Node.js](https://nodejs.org)                | 24               | Exécution de Vite, Playwright et du générateur             |
-| [uv](https://docs.astral.sh/uv/)             | 0.12 ou plus     | Python 3.13 et dépendances Python (`uv.lock`)              |
-| [Docker](https://docs.docker.com/get-docker) | moteur en marche | Base PostgreSQL/PostGIS locale pilotée par la CLI Supabase |
+| Outil                                        | Version          | Rôle                                               |
+| -------------------------------------------- | ---------------- | -------------------------------------------------- |
+| [Bun](https://bun.sh)                        | 1.4.0            | Dépendances JavaScript et scripts (`.bun-version`) |
+| [Node.js](https://nodejs.org)                | 24               | Exécution de Vite, Playwright et du générateur     |
+| [uv](https://docs.astral.sh/uv/)             | 0.12 ou plus     | Python 3.13 et dépendances Python (`uv.lock`)      |
+| [Docker](https://docs.docker.com/get-docker) | moteur en marche | Base PostgreSQL/PostGIS locale (`compose.yaml`)    |
 
-La CLI Supabase, Turborepo, Oxlint et Playwright sont installés par
+Turborepo, Oxlint et Playwright sont installés par
 `bun install` : rien d'autre à installer globalement.
 
 ## Démarrage
@@ -21,7 +21,7 @@ La CLI Supabase, Turborepo, Oxlint et Playwright sont installés par
 ```sh
 bun install              # dépendances JavaScript et hooks Git
 bun run setup            # apps/*/.env depuis .env.example, puis uv sync
-bun run db:start   # PostgreSQL local : migrations + jeu d'exemple
+bun run db:start         # PostgreSQL local : migrations + jeu d'exemple
 bun run dev              # API et frontend via Portless, avec rechargement
 ```
 
@@ -87,12 +87,12 @@ brutal ne doit être retiré qu’une fois les processus Portless concernés arr
 
 ## Applications
 
-| Chemin                | Application                               | Démarrage seul     | Adresse locale                                          |
-| --------------------- | ----------------------------------------- | ------------------ | ------------------------------------------------------- |
-| `apps/web`            | Frontend React/Vite (SPA)                 | `bun run dev:web`  | URL Portless `homepedia`                                |
-| `apps/api`            | API FastAPI                               | `bun run dev:api`  | URL Portless `api.homepedia`                            |
-| `supabase`            | PostgreSQL 17 + PostGIS, Studio           | `bun run db:start` | base `127.0.0.1:55322`, Studio <http://127.0.0.1:55323> |
-| `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate` | —                                                       |
+| Chemin                | Application                               | Démarrage seul     | Adresse locale               |
+| --------------------- | ----------------------------------------- | ------------------ | ---------------------------- |
+| `apps/web`            | Frontend React/Vite (SPA)                 | `bun run dev:web`  | URL Portless `homepedia`     |
+| `apps/api`            | API FastAPI                               | `bun run dev:api`  | URL Portless `api.homepedia` |
+| `database`            | PostgreSQL 17 + PostGIS                   | `bun run db:start` | base `127.0.0.1:55322`       |
+| `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate` | —                            |
 
 `apps/mcp`, `apps/docs` et `pipelines` arriveront avec leurs tickets : le
 dépôt ne contient pas de package sans consommateur.
@@ -111,8 +111,9 @@ comme les tâches qui touchent la base (`test:integration`, `test:e2e`).
 | `bun run test:integration` | Tests de l'API contre la base locale                                |
 | `bun run test:e2e`         | Scénarios Playwright : build du frontend, API et base locale        |
 | `bun run generate`         | Tables SQLAlchemy (base locale), contrat OpenAPI, client TypeScript |
-| `bun run db:reset`         | Reconstruit la base depuis les migrations et le seed                |
-| `bun run db:stop`          | Arrête la pile locale                                               |
+| `bun run db:migrate`       | Applique les migrations en attente à la base locale                 |
+| `bun run db:reset`         | Supprime les données locales, puis rejoue migrations et seed        |
+| `bun run db:stop`          | Arrête la base locale, données conservées                           |
 
 Première exécution des scénarios : `bunx playwright install chromium` depuis
 `apps/web`. Ils utilisent leurs propres ports (API 8100, frontend 4173) et ne
@@ -120,14 +121,15 @@ perturbent pas `bun run dev`.
 
 ## Jeu d'exemple
 
-`supabase/seeds/example_territories.sql` contient les douze préfectures de la
+`database/seeds/example_territories.sql` contient les douze préfectures de la
 région Auvergne-Rhône-Alpes : code INSEE, nom, département, région, population
 municipale et centre. Origine : [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif/communes)
 (INSEE/IGN, Licence Ouverte 2.0), relevé du 18 septembre 2026. Bourg-en-Bresse
 (`01053`) vérifie que les codes restent des chaînes avec leur zéro initial.
 
-Le seed n'est chargé qu'en local (`supabase start`, `supabase db reset`) et en
-CI. Il n'est jamais poussé vers la base hébergée.
+Le seed n'est chargé qu'en local et en CI, dans une base qui n'a encore
+aucune migration (`bun run db:start`, `bun run db:reset`). Il n'est jamais
+chargé dans une base hébergée.
 
 ## Services externes
 
@@ -140,7 +142,7 @@ suivantes en demanderont un lorsqu'elles seront livrées :
 | Carte                                        | Mapbox (token public restreint) | [LEM-24](https://linear.app/lemauvaiscoin/issue/LEM-24) |
 | Collecte et fichiers Parquet                 | Cloudflare R2                   | [LEM-20](https://linear.app/lemauvaiscoin/issue/LEM-20) |
 | Traitements distribués                       | Databricks                      | [LEM-13](https://linear.app/lemauvaiscoin/issue/LEM-13) |
-| Production                                   | Supabase, Railway, Vercel       | [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34) |
+| Production                                   | PostgreSQL, Railway, Vercel     | [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34) |
 | Documentation publiée                        | Mintlify                        | [LEM-33](https://linear.app/lemauvaiscoin/issue/LEM-33) |
 
 ## Configuration
@@ -153,13 +155,13 @@ suivantes en demanderont un lorsqu'elles seront livrées :
 Seules des valeurs publiques préfixées `VITE_` vont dans le frontend : elles
 finissent dans le bundle. Les secrets restent côté serveur et ne sont jamais
 versionnés ; les `.env.example` ne contiennent que les identifiants par défaut
-de la pile locale. Une variable absente ou invalide arrête le build ou le
+de la base locale. Une variable absente ou invalide arrête le build ou le
 démarrage en nommant la variable, sans afficher sa valeur. L'export du contrat
 OpenAPI ne lit aucune variable et fonctionne hors ligne.
 
 ## Dépannage
 
-- **Port 5532x occupé** : une autre pile Supabase utilise les mêmes ports ;
-  les ports de Homepedia sont fixés dans `supabase/config.toml`.
+- **Port 55322 occupé** : l'ancienne base locale Supabase tourne encore
+  (`docker stop supabase_db_homepedia`). Le port est fixé dans `compose.yaml`.
 - **`connection refused` sur `/health/ready`** : la base n'est pas démarrée
   (`bun run db:start`). `/health` répond sans base.
