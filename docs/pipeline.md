@@ -652,7 +652,10 @@ Règles : un prélèvement décrit un réseau, pas une commune. Une commune reç
 les prélèvements de tous les réseaux qui la desservent, faits chez elle ou
 ailleurs, et un réseau compte dans chacune de ses communes : aucun niveau
 au-dessus de la commune, la somme compterait un prélèvement plusieurs fois.
-Paris est desservi par quatre réseaux par quartiers, non rattachés aux
+Un prélèvement fait sur un réseau amont figure sous chaque réseau qu'il
+alimente, avec la même référence (`referenceprel`) : une commune desservie par
+plusieurs de ces réseaux le compte une fois. Sans cette règle, Marseille
+compterait 10 786 prélèvements au lieu de 1 517. Paris est desservi par quatre réseaux par quartiers, non rattachés aux
 arrondissements. Un ancien code de commune rejoint la commune qui le porte.
 
 Codes de conclusion, d'après la documentation de l'éditeur

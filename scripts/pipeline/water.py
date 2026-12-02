@@ -11,8 +11,10 @@ limit is written 0 there.
 
 A sample describes a network, not a commune: a commune gets the samples of
 every network that serves it, taken in the commune or not, and a network
-counts in each of its communes. No level above the commune is computed. The
-self-check is in `tests/test_supply_environment.py`.
+counts in each of its communes. A sample taken on an upstream network is
+listed under each network it feeds, with the same `referenceprel`: a commune
+counts it once. No level above the commune is computed. The self-check is in
+`tests/test_supply_environment.py`.
 """
 
 # A network is listed once per district of the commune it serves.
@@ -32,21 +34,17 @@ left join samples s on s.cdreseau = n.cdreseau
 left join codes c on c.source_code = n.inseecommune
 """
 
-# A network without a sample in the year still counts as a network. The two
-# engines do not concatenate a null alike, hence the `case`.
+# A network without a sample in the year still counts as a network.
 GOLD_SQL = """
-with kept as (
-  select *, case when sample is not null then concat(network, '|', sample) end as taken
-  from silver where exclusion is null
-)
 select level, code, year,
   cast(count(distinct network) as int) as networks,
-  cast(count(distinct taken) as int) as samples,
-  cast(count(distinct case when bacteriological = 'N' then taken end) as int)
+  cast(count(distinct sample) as int) as samples,
+  cast(count(distinct case when bacteriological = 'N' then sample end) as int)
     as bacteriological_failures,
-  cast(count(distinct case when chemical = 'N' then taken end) as int) as chemical_failures,
-  cast(count(distinct case when chemical = 'D' then taken end) as int) as chemical_derogations
-from kept
+  cast(count(distinct case when chemical = 'N' then sample end) as int) as chemical_failures,
+  cast(count(distinct case when chemical = 'D' then sample end) as int) as chemical_derogations
+from silver
+where exclusion is null
 group by level, code, year
 """
 
