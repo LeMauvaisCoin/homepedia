@@ -72,7 +72,11 @@ def plan(name: str, run: str) -> dict:
     inputs = [
         {"view": view, "keys": bronze(theme["source"], how)[0]}
         # `{date}` in a member name is the version as the publisher writes it: 2026-11-02.
-        | {k: v.format(date=dated) for k, v in how.items() if k not in ("file", "dataset")}
+        | {
+            k: v.format(date=dated) if isinstance(v, str) else v
+            for k, v in how.items()
+            if k not in ("file", "dataset")
+        }
         for view, how in theme["inputs"].items()
     ]
     return {

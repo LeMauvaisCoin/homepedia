@@ -8,11 +8,21 @@ file, and every theme also gets `codes`, the commune codes of the COG.
 
 import energy
 import insee
+import lovac
+import ore
 import rents
 import risks
 import sales
 
-THEMES: dict[str, dict] = sales.THEMES | insee.THEMES | rents.THEMES | risks.THEMES | energy.THEMES
+THEMES: dict[str, dict] = (
+    sales.THEMES
+    | insee.THEMES
+    | rents.THEMES
+    | risks.THEMES
+    | energy.THEMES
+    | lovac.THEMES
+    | ore.THEMES
+)
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """
 select year, coalesce(exclusion, 'kept') as reason, count(*) as rows_count

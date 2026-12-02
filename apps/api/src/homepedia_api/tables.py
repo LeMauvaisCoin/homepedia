@@ -98,6 +98,75 @@ t_territories = Table(
     schema='public'
 )
 
+t_business_creations_indicators = Table(
+    'business_creations_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('business_creations', Integer),
+    Column('sole_proprietor_creations', Integer),
+    Column('establishment_creations', Integer),
+    CheckConstraint('business_creations >= 0', name='business_creations_indicators_business_creations_check'),
+    CheckConstraint('establishment_creations >= 0', name='business_creations_indicators_establishment_creations_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='business_creations_indicators_level_check'),
+    CheckConstraint('sole_proprietor_creations >= 0', name='business_creations_indicators_sole_proprietor_creations_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='business_creations_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='business_creations_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='business_creations_indicators_pkey'),
+    schema='public'
+)
+
+t_businesses_indicators = Table(
+    'businesses_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('legal_units', Integer),
+    Column('establishments', Integer),
+    Column('industry', Integer),
+    Column('construction', Integer),
+    Column('trade_transport_hospitality', Integer),
+    Column('information_communication', Integer),
+    Column('finance_insurance', Integer),
+    Column('real_estate', Integer),
+    Column('business_services', Integer),
+    Column('public_education_health', Integer),
+    Column('other_services', Integer),
+    CheckConstraint('establishments >= 0', name='businesses_indicators_establishments_check'),
+    CheckConstraint('legal_units >= 0', name='businesses_indicators_legal_units_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='businesses_indicators_level_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='businesses_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='businesses_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='businesses_indicators_pkey'),
+    schema='public'
+)
+
+t_consumption_indicators = Table(
+    'consumption_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('electricity_sites', Integer),
+    Column('electricity_mwh', Numeric(14, 3)),
+    Column('electricity_withheld_cells', Integer),
+    Column('gas_sites', Integer),
+    Column('gas_mwh', Numeric(14, 3)),
+    Column('gas_withheld_cells', Integer),
+    CheckConstraint('electricity_mwh >= 0::numeric', name='consumption_indicators_electricity_mwh_check'),
+    CheckConstraint('gas_mwh >= 0::numeric', name='consumption_indicators_gas_mwh_check'),
+    CheckConstraint("level = 'commune'::text", name='consumption_indicators_level_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='consumption_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='consumption_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='consumption_indicators_pkey'),
+    schema='public'
+)
+
 t_employment_indicators = Table(
     'employment_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -328,5 +397,25 @@ t_territory_code_aliases = Table(
     CheckConstraint("territory_level = 'commune'::text", name='territory_code_aliases_territory_level_check'),
     ForeignKeyConstraint(['geography_version', 'territory_level', 'territory_code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='territory_code_aliases_geography_version_territory_level_t_fkey'),
     PrimaryKeyConstraint('geography_version', 'alias_code', name='territory_code_aliases_pkey'),
+    schema='public'
+)
+
+t_vacancy_indicators = Table(
+    'vacancy_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('private_dwellings', Integer),
+    Column('vacant_dwellings', Integer),
+    Column('long_vacant_dwellings', Integer),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='vacancy_indicators_level_check'),
+    CheckConstraint('long_vacant_dwellings >= 0', name='vacancy_indicators_long_vacant_dwellings_check'),
+    CheckConstraint('private_dwellings >= 0', name='vacancy_indicators_private_dwellings_check'),
+    CheckConstraint('vacant_dwellings >= 0', name='vacancy_indicators_vacant_dwellings_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='vacancy_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='vacancy_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='vacancy_indicators_pkey'),
     schema='public'
 )

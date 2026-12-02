@@ -1,8 +1,9 @@
-"""LEM-18: INSEE themes read from the Melodi files (Filosofi, census, BPE).
+"""LEM-18: INSEE themes read from the Melodi files (Filosofi, census, BPE, businesses).
 
 Run by `job.py` on Databricks (`run.py income`, `population`, `employment`,
-`housing`, `facilities`). A Melodi file is one observation per row: a
-territory (`GEO`, `GEO_OBJECT`), a year, a few dimensions and a value. INSEE
+`housing`, `facilities`, `businesses`, `business_creations`). A Melodi file is
+one observation per row: a territory (`GEO`, `GEO_OBJECT`), a year, a few
+dimensions and a value. INSEE
 publishes every level itself, so nothing is aggregated here:
 - silver: the rows of our five levels, with a typed value, the same query
   for every file;
@@ -30,7 +31,7 @@ select
   r.*
 from rows r
 left join codes c on c.source_code = r.GEO and c.territory_code = r.GEO
-where r.GEO_OBJECT in ('COM', 'ARM', 'DEP', 'REG') or (r.GEO_OBJECT = 'FRANCE' and r.GEO = 'F')
+where (r.GEO_OBJECT in ('COM', 'ARM', 'DEP', 'REG') or (r.GEO_OBJECT = 'FRANCE' and r.GEO = 'F'))
 """
 
 # A value under statistical secrecy stays null.
@@ -118,12 +119,46 @@ left join counted c on c.level = t.level and c.code = t.code
 group by t.level, t.code, y.year
 """
 
+# `cell` is measure|activity. A count INSEE merged into a neighbouring commune
+# (`OBS_STATUS` K) has no value and stays null. The file starts in 2014: the
+# last five years are published, the silver keeps them all.
+BUSINESSES_GOLD = """
+select level, code, year,
+  cast(max(case when cell = 'LEGAL_UNIT|_T' then value end) as int) as legal_units,
+  cast(max(case when cell = 'UNIT_LOC|_T' then value end) as int) as establishments,
+  cast(max(case when cell = 'UNIT_LOC|BE' then value end) as int) as industry,
+  cast(max(case when cell = 'UNIT_LOC|FZ' then value end) as int) as construction,
+  cast(max(case when cell = 'UNIT_LOC|GI' then value end) as int) as trade_transport_hospitality,
+  cast(max(case when cell = 'UNIT_LOC|JZ' then value end) as int) as information_communication,
+  cast(max(case when cell = 'UNIT_LOC|KZ' then value end) as int) as finance_insurance,
+  cast(max(case when cell = 'UNIT_LOC|LZ' then value end) as int) as real_estate,
+  cast(max(case when cell = 'UNIT_LOC|MN' then value end) as int) as business_services,
+  cast(max(case when cell = 'UNIT_LOC|OQ' then value end) as int) as public_education_health,
+  cast(max(case when cell = 'UNIT_LOC|RU' then value end) as int) as other_services
+from (select *, concat_ws('|', SIDE_MEASURE, ACTIVITY) as cell from silver) cells
+where exclusion is null and year >= 2020
+group by level, code, year
+"""
 
-def melodi(source: str, name: str, gold_sql: str) -> dict:
+# `cell` is measure|legal form, all activities together. Legal form 10 is the
+# sole proprietorship, micro-entrepreneurs included.
+CREATIONS_GOLD = """
+select level, code, year,
+  cast(max(case when cell = 'BURE|_T' then value end) as int) as business_creations,
+  cast(max(case when cell = 'BURE|10' then value end) as int) as sole_proprietor_creations,
+  cast(max(case when cell = 'UNIT_LOC_BURE|_T' then value end) as int) as establishment_creations
+from (select *, concat_ws('|', SIDE_MEASURE, LEGAL_FORM) as cell from silver) cells
+where exclusion is null and ACTIVITY = '_T' and year >= 2021
+group by level, code, year
+"""
+
+
+def melodi(source: str, name: str, gold_sql: str, only: str = "") -> dict:
+    """`only` narrows the silver of a file too large to keep whole."""
     return {
         "source": source,
         "inputs": {"rows": {"member": f"{name}_data.csv", "sep": ";"}},
-        "silver": SILVER_SQL,
+        "silver": SILVER_SQL + only,
         "gold": gold_sql,
     }
 
@@ -134,4 +169,10 @@ THEMES = {
     "employment": melodi("insee-rp-emploi", "DS_RP_EMPLOI_LR_PRINC_2023", EMPLOYMENT_GOLD),
     "housing": melodi("insee-rp-logement", "DS_RP_LOGEMENT_PRINC_2023", HOUSING_GOLD),
     "facilities": melodi("insee-bpe", "DS_BPE_2025", FACILITIES_GOLD),
+    "businesses": melodi("insee-side-stocks", "DS_SIDE_STOCKS_COM_2024", BUSINESSES_GOLD),
+    # 49 million commune rows by activity and legal form: the silver keeps the
+    # rows of all activities together, about a tenth.
+    "business_creations": melodi(
+        "insee-side-crea", "DS_SIDE_CREA_COM_2025", CREATIONS_GOLD, "and r.ACTIVITY = '_T'"
+    ),
 }

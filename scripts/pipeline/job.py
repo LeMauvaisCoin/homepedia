@@ -4,13 +4,13 @@ Runs on Databricks serverless (submitted by `run.py <theme>`), not locally.
 Its only argument is the path of a JSON plan on the volume:
 
     {"inputs":  [{"view": "rows", "keys": ["raw/..."], "member": "x.csv", "sep": ";",
-                  "encoding": "cp1252"}],
+                  "encoding": "cp1252", "multiline": true}],
      "outputs": [{"view": "silver", "sql": "...", "key": "silver/.../silver.parquet"}],
      "exclusions": "select ..."}
 
 1. copy the files of each input from R2 to the volume (`member` names a file to
-   take out of a zip, `encoding` a file to rewrite in UTF-8) and expose them
-   together as a view, every
+   take out of a zip, `encoding` a file to rewrite in UTF-8, `multiline` a
+   file with line breaks inside quoted fields) and expose them together as a view, every
    CSV column as text and every column name reduced to letters, digits and `_`;
 2. run each output query in order, write it as one Parquet file to R2 and
    expose it as a view for the next query;
@@ -84,8 +84,14 @@ def main() -> None:
             frame = spark.read.parquet(*paths)
         else:
             # escape: the files double their quotes (RFC 4180), Spark expects a backslash.
+            # multiLine reads a file on one core: only for the files that need it.
             frame = spark.read.csv(
-                paths, header=True, inferSchema=False, escape='"', sep=source.get("sep", ",")
+                paths,
+                header=True,
+                inferSchema=False,
+                escape='"',
+                sep=source.get("sep", ","),
+                multiLine=source.get("multiline", False),
             )
         frame.toDF(*map(column, frame.columns)).createOrReplaceTempView(source["view"])
 

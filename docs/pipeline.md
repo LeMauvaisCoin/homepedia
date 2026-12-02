@@ -27,7 +27,7 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
 | `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
-| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py`, `insee.py`, `rents.py`, `risks.py` et `energy.py`  |
+| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans un module par source (`sales.py`, `insee.py`, `lovac.py`…)     |
 | `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
 | `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
 | `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
@@ -48,6 +48,20 @@ table `x_indicators`. Les colonnes du gold sont celles de la table.
 | `rents`      | Carte des loyers                    | 2025                | `rents_indicators`      |
 | `risks`      | GASPAR (Géorisques)                 | extrait de 2026     | `risks_indicators`      |
 | `energy`     | DPE des logements existants (ADEME) | juillet 2021 à 2026 | `energy_indicators`     |
+
+Thèmes de la vague P1, sur cinq ans :
+
+| Thème                | Source                                    | Années      | Table                           |
+| -------------------- | ----------------------------------------- | ----------- | ------------------------------- |
+| `businesses`         | Stocks d'établissements (INSEE)           | 2020 à 2024 | `businesses_indicators`         |
+| `business_creations` | Créations d'entreprises (INSEE)           | 2021 à 2025 | `business_creations_indicators` |
+| `vacancy`            | LOVAC, logements vacants du parc privé    | 2022 à 2026 | `vacancy_indicators`            |
+| `consumption`        | Consommation d'électricité et de gaz, ORE | 2021 à 2025 | `consumption_indicators`        |
+
+Une série annuelle est publiée sur ses cinq dernières années, la fenêtre des
+ventes DVF : une ligne par commune et par an pèse environ 170 octets en base,
+et la base gratuite est limitée à 500 Mo. Le silver garde toutes les années ;
+élargir la fenêtre, c'est changer une année dans la requête gold.
 
 Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
 pour sa table et ses lignes de `sources` et `indicators`, un test dans
@@ -141,13 +155,13 @@ millions de lignes rejetées ne tiendraient pas dans l'offre gratuite d'Atlas.
 
 ## Thèmes INSEE (Filosofi, recensement, BPE)
 
-Sources : cinq fichiers Melodi. Une ligne est une observation : un
+Sources : sept fichiers Melodi. Une ligne est une observation : un
 territoire, une année, quelques dimensions et une valeur. L'INSEE publie
 lui-même chaque niveau, donc rien n'est agrégé ici.
 
 ### Silver
 
-La même requête pour les cinq fichiers : elle garde les lignes de nos cinq
+La même requête pour les sept fichiers : elle garde les lignes de nos cinq
 niveaux (`COM`, `ARM`, `DEP`, `REG` et `FRANCE` pour la France entière `F`),
 écarte les autres zonages (EPCI, bassins de vie, unités urbaines) et type la
 valeur. Les fichiers sont déjà en géographie 2025 : aucun code de commune
@@ -159,13 +173,15 @@ serait exclu avec le motif `out_of_cog`.
 Une ligne par territoire et par année, une colonne par indicateur. Chaque
 colonne est la valeur d'une case du fichier, lue telle quelle :
 
-| Thème        | Indicateurs                                                                                         | Case lue                                                  |
-| ------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `income`     | Niveau de vie médian (€/an), taux de pauvreté (%)                                                   | Mesures `MED_SL` et `PR_MD60`                             |
-| `population` | Population, et sept tranches d'âge                                                                  | Les deux sexes, tranches sans recouvrement                |
-| `employment` | 15-64 ans : population, actifs, actifs occupés, chômeurs                                            | Les deux sexes, tous diplômes                             |
-| `housing`    | Logements, résidences principales, secondaires, vacants, maisons, appartements, statut d'occupation | Mesure `DWELLINGS`, toutes les autres dimensions au total |
-| `facilities` | Équipements, et les sept domaines de la BPE                                                         | Totaux de domaine, jamais la somme des types              |
+| Thème                | Indicateurs                                                                                         | Case lue                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `income`             | Niveau de vie médian (€/an), taux de pauvreté (%)                                                   | Mesures `MED_SL` et `PR_MD60`                             |
+| `population`         | Population, et sept tranches d'âge                                                                  | Les deux sexes, tranches sans recouvrement                |
+| `employment`         | 15-64 ans : population, actifs, actifs occupés, chômeurs                                            | Les deux sexes, tous diplômes                             |
+| `housing`            | Logements, résidences principales, secondaires, vacants, maisons, appartements, statut d'occupation | Mesure `DWELLINGS`, toutes les autres dimensions au total |
+| `facilities`         | Équipements, et les sept domaines de la BPE                                                         | Totaux de domaine, jamais la somme des types              |
+| `businesses`         | Unités légales, établissements, et les établissements de neuf secteurs d'activité                   | Mesures `LEGAL_UNIT` et `UNIT_LOC`                        |
+| `business_creations` | Créations d'entreprises, dont entreprises individuelles, et créations d'établissements              | Mesures `BURE` et `UNIT_LOC_BURE`, toutes activités       |
 
 Les définitions et unités sont dans la table `indicators`.
 
@@ -178,7 +194,15 @@ Trois états à ne pas confondre :
   niveau national (son total `FM` est la France métropolitaine) ; ces
   fichiers du recensement n'ont pas Mayotte ;
 - **zéro** : vrai zéro. La BPE ne liste que ce qui existe, donc chaque
-  territoire du COG reçoit sa ligne et un équipement absent vaut `0`.
+  territoire du COG reçoit sa ligne et un équipement absent vaut `0`. Les
+  fichiers d'entreprises listent toutes les communes : `0` y est écrit.
+
+Entreprises : l'INSEE regroupe quelques petites communes avec une voisine
+(`OBS_STATUS` `K`, sept communes par an jusqu'en 2023, quatre en 2024) : leur
+valeur est vide et la voisine porte le total (`W`). Le fichier des créations
+croise activité et forme juridique sur 49 millions de lignes de commune : son
+silver ne garde que les lignes toutes activités confondues. Un nombre
+d'établissements par commune ne localise aucun commerce.
 
 Les effectifs du recensement sont des estimations pondérées, donc non
 entières : les arrondir à l'affichage. Les taux (chômage, vacance, part de
@@ -245,6 +269,61 @@ exposition d'un terrain. Le zonage sismique, les territoires à risque
 d'inondation (TRI) et le retrait-gonflement des argiles viennent de l'API
 Géorisques, pas encore collectée ([bronze.md](bronze.md)).
 
+## Logements vacants (LOVAC)
+
+Source : le fichier communal LOVAC du Cerema, une ligne par commune ou
+arrondissement, trois colonnes par millésime de 2020 à 2026 : logements du
+parc privé, logements vacants, logements vacants depuis plus de deux ans. Le
+millésime N décrit le 1er janvier N−1. Le fichier est en Windows-1252 et en
+géographie 2026.
+
+- Silver : une ligne par territoire et millésime. `s`, le secret statistique,
+  devient une valeur vide ; `0` reste un zéro.
+- Gold : les lignes retenues, plus Paris, Lyon et Marseille, que le fichier
+  ne donne que par arrondissement : la commune est la somme de ses
+  arrondissements, vide si l'un d'eux est secret.
+
+Limites à afficher :
+
+- le secret est fréquent : en 2025, les logements vacants sont vides pour
+  9 395 communes et le parc privé pour 18 321. Aucun niveau au-dessus de la
+  commune : la somme serait trop basse ;
+- le millésime 2026 n'a pas encore de parc privé, donc pas de taux de vacance ;
+- le nombre de logements vacants chute en 2025 (2,3 millions contre 3,6) : la
+  source fiscale a changé, pas le parc ;
+- géographie 2026 : six communes du COG 2025 fusionnées au 1er janvier 2026
+  n'ont pas de ligne (`09304`, `29083`, `29084`, `55050`, `55239`, `55307`),
+  et la commune qui les a absorbées les compte ;
+- `97127` (Saint-Martin) est hors COG : exclue, `out_of_cog`.
+
+## Consommation d'électricité et de gaz (Agence ORE)
+
+Source : un fichier de 2011 à 2025, une ligne par opérateur, énergie, année,
+commune et secteur (3 787 334 lignes).
+
+- Silver : toutes les lignes, typées, la commune résolue dans le COG.
+- Gold : le secteur résidentiel par commune et par an, opérateurs sommés :
+  nombre de sites et MWh, pour l'électricité et pour le gaz.
+
+Règles :
+
+- un opérateur cache une maille qui a trop peu de sites : la ligne n'a pas de
+  valeur et compte les mailles cachées. Le gold somme ce qui est publié et
+  garde ce compte (`*_withheld_cells`) : au-dessus de zéro, la consommation
+  affichée est un minimum ;
+- trois états par énergie : colonnes toutes vides, la commune n'est pas
+  desservie (le gaz dans environ 25 300 communes) ; sites et MWh vides avec des
+  mailles cachées, desservie mais secrète ; sinon la valeur ;
+- avant 2018, Paris, Lyon et Marseille sont donnés par arrondissement et les
+  secteurs sont découpés autrement : seules 2021 à 2025 sont publiées, à la
+  commune. Aucun niveau au-dessus : les mailles cachées manqueraient à la
+  somme ;
+- un ancien code de commune serait compté dans la commune qui le porte en
+  2025 ; il n'y en a aucun depuis 2018.
+
+Une consommation suit la météo de l'année : comparer deux communes la même
+année, pas deux années entre elles sans correction climatique.
+
 ## Énergie (DPE)
 
 Source : DPE des logements existants de l'ADEME, un fichier par région, une
@@ -293,6 +372,7 @@ uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultat
 uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
 uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
 uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
+uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -311,14 +391,18 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 `.cache/pipeline/`) et affiche les lignes présentes d'un seul côté. Runs du
 2 décembre 2026, zéro écart :
 
-| Thème        | Lignes silver | Lignes gold |
-| ------------ | ------------- | ----------- |
-| `sales`      | 7 302 732     | 225 269     |
-| `income`     | 942 948       | 34 924      |
-| `population` | 3 467 079     | 105 063     |
-| `employment` | 14 988 988    | 105 063     |
-| `housing`    | 9 980 985     | 105 063     |
-| `facilities` | 1 349 260     | 35 040      |
-| `rents`      | 139 600       | 139 600     |
-| `risks`      | 474 954       | 34 875      |
-| `energy`     | 16 091 381    | 60 895      |
+| Thème                | Lignes silver | Lignes gold |
+| -------------------- | ------------- | ----------- |
+| `sales`              | 7 302 732     | 225 269     |
+| `income`             | 942 948       | 34 924      |
+| `population`         | 3 467 079     | 105 063     |
+| `employment`         | 14 988 988    | 105 063     |
+| `housing`            | 9 980 985     | 105 063     |
+| `facilities`         | 1 349 260     | 35 040      |
+| `rents`              | 139 600       | 139 600     |
+| `risks`              | 474 954       | 34 875      |
+| `energy`             | 16 091 381    | 60 895      |
+| `businesses`         | 7 708 800     | 175 200     |
+| `business_creations` | 4 905 600     | 175 200     |
+| `vacancy`            | 244 384       | 174 570     |
+| `consumption`        | 3 787 334     | 174 262     |

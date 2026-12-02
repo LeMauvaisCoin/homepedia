@@ -159,6 +159,42 @@ def main() -> None:
         ("arrondissement", "69381", 2025): (0, 0, 0, 0, 0, 0, 0, 0),
         ("region", "84", 2025): (365198, 0, 0, 0, 0, 0, 0, 0),
     }, facilities
+
+    businesses, _ = gold_of(
+        "businesses",
+        "SIDE_MEASURE ACTIVITY",
+        [
+            ("LEGAL_UNIT", "_T", "01001", "COM", "2024", "70.0"),
+            ("UNIT_LOC", "_T", "01001", "COM", "2024", "72.0"),
+            ("UNIT_LOC", "FZ", "01001", "COM", "2024", "12.0"),
+            ("UNIT_LOC", "KZ", "01001", "COM", "2024", "0.0"),
+            # Merged by INSEE into a neighbouring commune: the row exists, without a value.
+            ("UNIT_LOC", "_T", "01002", "COM", "2024", None),
+            # Not counted: legal units of one activity, and a year before the published window.
+            ("LEGAL_UNIT", "FZ", "01001", "COM", "2024", "11.0"),
+            ("UNIT_LOC", "_T", "01001", "COM", "2019", "60.0"),
+        ],
+    )
+    assert businesses == {
+        ("commune", "01001", 2024): (70, 72, None, 12, None, None, 0, None, None, None, None),
+        ("commune", "01002", 2024): (None,) * 11,
+    }, businesses
+
+    creations, reasons = gold_of(
+        "business_creations",
+        "SIDE_MEASURE ACTIVITY LEGAL_FORM",
+        [
+            ("BURE", "_T", "_T", "01001", "COM", "2025", "8.0"),
+            ("BURE", "_T", "10", "01001", "COM", "2025", "6.0"),
+            ("UNIT_LOC_BURE", "_T", "_T", "01001", "COM", "2025", "9.0"),
+            # Not counted: another legal form, and one activity (left out of the silver).
+            ("BURE", "_T", "54", "01001", "COM", "2025", "1.0"),
+            ("BURE", "FZ", "_T", "01001", "COM", "2025", "2.0"),
+            ("BURE", "FZ", "_T", "FM", "FRANCE", "2025", "2.0"),
+        ],
+    )
+    assert creations == {("commune", "01001", 2025): (8, 6, 9)}, creations
+    assert reasons == {"kept": 4}, reasons
     sys.stdout.write("insee ok\n")
 
 
