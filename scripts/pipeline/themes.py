@@ -10,7 +10,6 @@ import ban
 import crime
 import energy
 import fibre
-import finess
 import health
 import insee
 import land
@@ -45,7 +44,6 @@ THEMES: dict[str, dict] = (
     | water.THEMES
     | land.THEMES
     | ban.THEMES
-    | finess.THEMES
 )
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """

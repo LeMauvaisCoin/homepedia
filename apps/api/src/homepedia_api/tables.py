@@ -384,32 +384,6 @@ t_fibre_indicators = Table(
     schema='public'
 )
 
-t_health_facilities_indicators = Table(
-    'health_facilities_indicators', metadata,
-    Column('publication_id', BigInteger, primary_key=True),
-    Column('geography_version', Text, nullable=False),
-    Column('level', Text, primary_key=True),
-    Column('code', Text, primary_key=True),
-    Column('year', Integer, primary_key=True),
-    Column('establishments', Integer, nullable=False),
-    Column('hospitals', Integer, nullable=False),
-    Column('pharmacies', Integer, nullable=False),
-    Column('laboratories', Integer, nullable=False),
-    Column('health_centres', Integer, nullable=False),
-    Column('elderly_homes', Integer, nullable=False),
-    CheckConstraint('elderly_homes >= 0', name='health_facilities_indicators_elderly_homes_check'),
-    CheckConstraint('establishments >= 0', name='health_facilities_indicators_establishments_check'),
-    CheckConstraint('health_centres >= 0', name='health_facilities_indicators_health_centres_check'),
-    CheckConstraint('hospitals >= 0', name='health_facilities_indicators_hospitals_check'),
-    CheckConstraint('laboratories >= 0', name='health_facilities_indicators_laboratories_check'),
-    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='health_facilities_indicators_level_check'),
-    CheckConstraint('pharmacies >= 0', name='health_facilities_indicators_pharmacies_check'),
-    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='health_facilities_indicators_geography_version_level_code_fkey'),
-    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='health_facilities_indicators_publication_id_fkey'),
-    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='health_facilities_indicators_pkey'),
-    schema='public'
-)
-
 t_high_schools_indicators = Table(
     'high_schools_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
