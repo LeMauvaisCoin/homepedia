@@ -61,6 +61,13 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `business_creations_indicators` | Créations d'entreprises et d'établissements par territoire et année         |
 | `vacancy_indicators`            | Logements vacants du parc privé par commune ou arrondissement et millésime  |
 | `consumption_indicators`        | Électricité et gaz du secteur résidentiel par commune et année              |
+| `crime_indicators`              | Faits de délinquance enregistrés par commune, année et indicateur           |
+| `primary_schools_indicators`    | Écoles et leur indice de position sociale par commune et rentrée            |
+| `middle_schools_indicators`     | Collèges et leur indice de position sociale par commune et rentrée          |
+| `medical_access_indicators`     | Accessibilité aux médecins généralistes (APL) par territoire et année       |
+| `fibre_indicators`              | Locaux et locaux raccordables à la fibre par territoire                     |
+| `radon_indicators`              | Classe de potentiel radon par commune ou arrondissement                     |
+| `condominiums_indicators`       | Copropriétés immatriculées et leurs lots par territoire                     |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
