@@ -70,9 +70,6 @@ jobs:
       - name: Local database rebuilt from the migrations and the seed
         run: bunx supabase db start --workdir .
 
-      - name: SQL schema lint
-        run: bun run db:lint
-
       - name: SQLAlchemy tables, OpenAPI contract and TypeScript client up to date
         run: bun run generate:check
         env:

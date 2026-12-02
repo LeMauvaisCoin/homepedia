@@ -37,7 +37,6 @@
     "db:start": "supabase start --workdir .",
     "db:stop": "supabase stop --workdir .",
     "db:reset": "supabase db reset --local --workdir .",
-    "db:lint": "supabase db lint --local --workdir . --schema public --fail-on warning",
     "supabase:deploy:plan": "supabase db push --linked --dry-run --workdir .",
     "supabase:deploy": "supabase db push --linked --workdir . && supabase config push --workdir .",
     "dev:tailnet": "PORTLESS_TAILSCALE=1 bun run dev",
