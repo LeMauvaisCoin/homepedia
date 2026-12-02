@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import boto3
@@ -9,7 +10,7 @@ from botocore.client import BaseClient
 from job import BUCKET, ENDPOINT
 from themes import EXCLUSIONS_SQL, THEMES
 
-__all__ = ["BUCKET", "CODES_KEY", "VINTAGE", "collected", "plan", "r2"]
+__all__ = ["BUCKET", "CODES_KEY", "VINTAGE", "collected", "lineage_key", "plan", "r2"]
 
 VINTAGE = "cog-2025"
 # Every commune code a source may carry, resolved to its territory (geography.py).
@@ -28,14 +29,38 @@ def r2() -> BaseClient:
 
 
 def latest(dataset: str) -> tuple[list[str], str]:
-    """Keys and version of the latest collected version of a dataset."""
+    """Keys and version of the latest collected version of a dataset.
+
+    Stops when that version lacks a file of the one before: a collection resumed
+    on another day without `--day` leaves such a partial version.
+    """
     s3, prefix = r2(), f"raw/{dataset}/"
     listing = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix, Delimiter="/")
-    version = max(p["Prefix"].removeprefix(prefix).strip("/") for p in listing["CommonPrefixes"])
-    pages = s3.get_paginator("list_objects_v2").paginate(
-        Bucket=BUCKET, Prefix=f"{prefix}{version}/"
+    versions = sorted(
+        p["Prefix"].removeprefix(prefix).strip("/") for p in listing["CommonPrefixes"]
     )
-    return [item["Key"] for page in pages for item in page["Contents"]], version
+
+    def files(version: str) -> list[str]:
+        pages = s3.get_paginator("list_objects_v2").paginate(
+            Bucket=BUCKET, Prefix=f"{prefix}{version}/"
+        )
+        return [
+            item["Key"].removeprefix(f"{prefix}{version}/")
+            for page in pages
+            for item in page["Contents"]
+        ]
+
+    version = versions[-1]
+    found = files(version)
+    # shortcut: a first version has nothing to be compared with, and a file the publisher
+    # dropped stops the job; read the run manifests instead if either happens.
+    missing = set(files(versions[-2])) - set(found) if len(versions) > 1 else set()
+    if missing:
+        sys.exit(
+            f"raw/{dataset}/{version} lacks {len(missing)} files of {versions[-2]}"
+            f" (first: {min(missing)}): finish the collection with --day {version}"
+        )
+    return [f"{prefix}{version}/{name}" for name in found], version
 
 
 def bronze(source: str, how: dict) -> tuple[list[str], str]:
@@ -67,6 +92,11 @@ def collected(name: str) -> tuple[str, str]:
     theme = THEMES[name]
     keys, version = bronze(theme["source"], next(iter(theme["inputs"].values())))
     return keys[0], version
+
+
+def lineage_key(gold_key: str) -> str:
+    """Where `run.py` records the bronze key a gold was built from, for `publish.py`."""
+    return gold_key.rsplit("/", 1)[0] + "/bronze.json"
 
 
 def plan(name: str, run: str) -> dict:

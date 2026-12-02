@@ -178,8 +178,16 @@ il n'y a pas de commande globale.
 - **Deux `run.py` du même thème en même temps** se disputent le plan du Job
   dans le volume Databricks : en lancer un seul par thème.
 - **Une collecte partielle** : le Job lit la dernière version du bronze. Une
-  reprise de `paged.py` un autre jour sans `--day` crée une version incomplète,
-  que le Job lirait ([bronze.md](bronze.md)).
+  reprise de `paged.py` un autre jour sans `--day` crée une version incomplète
+  ([bronze.md](bronze.md)). `run.py` s'arrête alors (« lacks N files ») quand
+  il manque à cette version un fichier de la précédente : finir la collecte
+  avec `--day <version>`. Une toute première version n'a rien à quoi être
+  comparée.
+- **Une collecte entre `run.py` et `publish.py`** ne fausse pas la
+  traçabilité : `run.py` note la clé bronze lue dans
+  `gold/<thème>/<run>/bronze.json`, et `publish.py` enregistre cette version.
+  Un gold antérieur à ce fichier est enregistré avec la dernière version du
+  bronze, avec un avertissement.
 
 ## Ventes (DVF)
 
