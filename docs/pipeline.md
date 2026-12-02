@@ -27,7 +27,7 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
 | `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
-| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py`, `insee.py`, `rents.py` et `risks.py`               |
+| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py`, `insee.py`, `rents.py`, `risks.py` et `energy.py`  |
 | `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
 | `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
 | `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
@@ -37,16 +37,17 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 Un thème `x` a une source du bronze, deux requêtes (silver, gold) et une
 table `x_indicators`. Les colonnes du gold sont celles de la table.
 
-| Thème        | Source                          | Années           | Table                   |
-| ------------ | ------------------------------- | ---------------- | ----------------------- |
-| `sales`      | DVF géolocalisée                | 2021 à 2026      | `sales_indicators`      |
-| `income`     | Filosofi (INSEE)                | 2023             | `income_indicators`     |
-| `population` | Recensement, population         | 2012, 2017, 2023 | `population_indicators` |
-| `employment` | Recensement, emploi             | 2012, 2017, 2023 | `employment_indicators` |
-| `housing`    | Recensement, logement           | 2012, 2017, 2023 | `housing_indicators`    |
-| `facilities` | Base permanente des équipements | 2025             | `facilities_indicators` |
-| `rents`      | Carte des loyers                | 2025             | `rents_indicators`      |
-| `risks`      | GASPAR (Géorisques)             | extrait de 2026  | `risks_indicators`      |
+| Thème        | Source                              | Années              | Table                   |
+| ------------ | ----------------------------------- | ------------------- | ----------------------- |
+| `sales`      | DVF géolocalisée                    | 2021 à 2026         | `sales_indicators`      |
+| `income`     | Filosofi (INSEE)                    | 2023                | `income_indicators`     |
+| `population` | Recensement, population             | 2012, 2017, 2023    | `population_indicators` |
+| `employment` | Recensement, emploi                 | 2012, 2017, 2023    | `employment_indicators` |
+| `housing`    | Recensement, logement               | 2012, 2017, 2023    | `housing_indicators`    |
+| `facilities` | Base permanente des équipements     | 2025                | `facilities_indicators` |
+| `rents`      | Carte des loyers                    | 2025                | `rents_indicators`      |
+| `risks`      | GASPAR (Géorisques)                 | extrait de 2026     | `risks_indicators`      |
+| `energy`     | DPE des logements existants (ADEME) | juillet 2021 à 2026 | `energy_indicators`     |
 
 Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
 pour sa table et ses lignes de `sources` et `indicators`, un test dans
@@ -244,6 +245,46 @@ exposition d'un terrain. Le zonage sismique, les territoires à risque
 d'inondation (TRI) et le retrait-gonflement des argiles viennent de l'API
 Géorisques, pas encore collectée ([bronze.md](bronze.md)).
 
+## Énergie (DPE)
+
+Source : DPE des logements existants de l'ADEME, un fichier par région, une
+ligne par diagnostic établi depuis juillet 2021 (16 091 381 lignes).
+
+### Silver : une ligne par diagnostic
+
+Chaque diagnostic reçoit le premier motif d'exclusion qui s'applique, ou
+reste compté :
+
+| Motif             | Règle                                                           | Effectif   |
+| ----------------- | --------------------------------------------------------------- | ---------- |
+| `replaced`        | Un diagnostic plus récent le remplace                           | 114        |
+| `whole_building`  | DPE d'un immeuble entier : ses appartements ont déjà leur ligne | 422 884    |
+| `missing_commune` | Adresse non rattachée à une commune par la BAN                  | 513 624    |
+| `out_of_cog`      | Code de commune absent du COG 2025 et de ses alias              | 64         |
+| retenus           |                                                                 | 15 154 695 |
+
+La BAN écrit une ancienne commune `old 50602` : le préfixe est retiré et le
+code rattaché à la commune qui le porte en 2025. Un diagnostic d'un
+arrondissement est aussi compté dans sa commune.
+
+### Gold
+
+Par territoire et type de logement (`Maison`, `Appartement`) : nombre de
+diagnostics, nombre par étiquette de A à G, et consommation médiane d'énergie
+primaire en kWh/m²/an, publiée à partir de 5 diagnostics. Chaque niveau est
+calculé depuis les diagnostics.
+
+Deux limites à afficher :
+
+- c'est le **parc diagnostiqué**, pas tout le parc : un DPE est fait à la
+  vente ou à la location, donc les logements qui changent de main sont
+  surreprésentés ;
+- un logement diagnostiqué deux fois depuis 2021 compte deux fois, sauf si le
+  second diagnostic déclare remplacer le premier.
+
+`year` vaut l'année de l'extrait : les effectifs cumulent tous les
+diagnostics depuis juillet 2021.
+
 ## Vérifier
 
 ```sh
@@ -251,6 +292,7 @@ uv run scripts/pipeline/tests/test_geography.py   # résolution des anciens code
 uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultats connus
 uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
 uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
+uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -279,3 +321,4 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `facilities` | 1 349 260     | 35 040      |
 | `rents`      | 139 600       | 139 600     |
 | `risks`      | 474 954       | 34 875      |
+| `energy`     | 16 091 381    | 60 895      |

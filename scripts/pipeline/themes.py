@@ -6,12 +6,13 @@ row of `public.sources`. Each input is a view of the job: `rows` is the bronze
 file, and every theme also gets `codes`, the commune codes of the COG.
 """
 
+import energy
 import insee
 import rents
 import risks
 import sales
 
-THEMES: dict[str, dict] = sales.THEMES | insee.THEMES | rents.THEMES | risks.THEMES
+THEMES: dict[str, dict] = sales.THEMES | insee.THEMES | rents.THEMES | risks.THEMES | energy.THEMES
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """
 select year, coalesce(exclusion, 'kept') as reason, count(*) as rows_count
