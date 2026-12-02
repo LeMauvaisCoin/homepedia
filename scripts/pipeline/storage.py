@@ -9,7 +9,7 @@ from botocore.client import BaseClient
 from job import BUCKET, ENDPOINT
 from themes import EXCLUSIONS_SQL, THEMES
 
-__all__ = ["BUCKET", "CODES_KEY", "VINTAGE", "bronze", "plan", "r2"]
+__all__ = ["BUCKET", "CODES_KEY", "VINTAGE", "collected", "plan", "r2"]
 
 VINTAGE = "cog-2025"
 # Every commune code a source may carry, resolved to its territory (geography.py).
@@ -27,17 +27,42 @@ def r2() -> BaseClient:
     )
 
 
-def bronze(source: str) -> tuple[str, str]:
-    """Bronze key and version of a single-file source pinned in the collector."""
-    (entry,) = [s for s in json.loads(SOURCES.read_text()) if s["source"] == source]
-    return f"raw/{entry['dataset']}/{entry['version']}/{entry['filename']}", entry["version"]
+def bronze(source: str, filename: str | None = None) -> tuple[str, str]:
+    """Bronze key and version of a file of the collector; `filename` picks one
+    when the source has several. A source the collector does not pin is read
+    in its latest collected version."""
+    (entry,) = [
+        s
+        for s in json.loads(SOURCES.read_text())
+        if s["source"] == source and filename in (None, s["filename"])
+    ]
+    version = entry.get("version")
+    if version is None:
+        prefix = f"raw/{entry['dataset']}/"
+        listing = r2().list_objects_v2(Bucket=BUCKET, Prefix=prefix, Delimiter="/")
+        version = max(
+            p["Prefix"].removeprefix(prefix).strip("/") for p in listing["CommonPrefixes"]
+        )
+    return f"raw/{entry['dataset']}/{version}/{entry['filename']}", version
+
+
+def collected(name: str) -> tuple[str, str]:
+    """Bronze key and version a theme is read from: those of its first input."""
+    theme = THEMES[name]
+    return bronze(theme["source"], next(iter(theme["inputs"].values())).get("file"))
 
 
 def plan(name: str, run: str) -> dict:
     """What `job.py` does for a theme: inputs, queries and the keys it writes."""
     theme = THEMES[name]
-    raw_key, version = bronze(theme["source"])
-    inputs = [{"view": view, "key": raw_key, **how} for view, how in theme["inputs"].items()]
+    _, version = collected(name)
+    dated = f"{version[:4]}-{version[4:6]}-{version[6:]}"
+    inputs = [
+        {"view": view, "key": bronze(theme["source"], how.get("file"))[0]}
+        # `{date}` in a member name is the version as the publisher writes it: 2026-11-02.
+        | {key: value.format(date=dated) for key, value in how.items() if key != "file"}
+        for view, how in theme["inputs"].items()
+    ]
     return {
         "inputs": [*inputs, {"view": "codes", "key": CODES_KEY}],
         "outputs": [
