@@ -98,6 +98,107 @@ t_territories = Table(
     schema='public'
 )
 
+t_employment_indicators = Table(
+    'employment_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('population_15_64', Numeric(11, 2)),
+    Column('active_15_64', Numeric(11, 2)),
+    Column('employed_15_64', Numeric(11, 2)),
+    Column('unemployed_15_64', Numeric(11, 2)),
+    CheckConstraint('population_15_64 >= 0::numeric', name='employment_indicators_population_15_64_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='employment_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='employment_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='employment_indicators_pkey'),
+    schema='public'
+)
+
+t_facilities_indicators = Table(
+    'facilities_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('facilities', Integer, nullable=False),
+    Column('services', Integer, nullable=False),
+    Column('shops', Integer, nullable=False),
+    Column('education', Integer, nullable=False),
+    Column('health', Integer, nullable=False),
+    Column('transport', Integer, nullable=False),
+    Column('sports_leisure_culture', Integer, nullable=False),
+    Column('tourism', Integer, nullable=False),
+    CheckConstraint('facilities >= 0', name='facilities_indicators_facilities_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='facilities_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='facilities_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='facilities_indicators_pkey'),
+    schema='public'
+)
+
+t_housing_indicators = Table(
+    'housing_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('dwellings', Numeric(11, 2)),
+    Column('main_residences', Numeric(11, 2)),
+    Column('secondary_residences', Numeric(11, 2)),
+    Column('vacant_dwellings', Numeric(11, 2)),
+    Column('houses', Numeric(11, 2)),
+    Column('flats', Numeric(11, 2)),
+    Column('owner_occupied', Numeric(11, 2)),
+    Column('rented', Numeric(11, 2)),
+    Column('social_rented', Numeric(11, 2)),
+    CheckConstraint('dwellings >= 0::numeric', name='housing_indicators_dwellings_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='housing_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='housing_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='housing_indicators_pkey'),
+    schema='public'
+)
+
+t_income_indicators = Table(
+    'income_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('median_living_standard', Numeric(7, 0)),
+    Column('poverty_rate', Numeric(4, 1)),
+    CheckConstraint('poverty_rate >= 0::numeric AND poverty_rate <= 100::numeric', name='income_indicators_poverty_rate_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='income_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='income_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='income_indicators_pkey'),
+    schema='public'
+)
+
+t_population_indicators = Table(
+    'population_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('population', Numeric(11, 2)),
+    Column('population_under_15', Numeric(11, 2)),
+    Column('population_15_24', Numeric(11, 2)),
+    Column('population_25_39', Numeric(11, 2)),
+    Column('population_40_54', Numeric(11, 2)),
+    Column('population_55_64', Numeric(11, 2)),
+    Column('population_65_79', Numeric(11, 2)),
+    Column('population_80_plus', Numeric(11, 2)),
+    CheckConstraint('population >= 0::numeric', name='population_indicators_population_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='population_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='population_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='population_indicators_pkey'),
+    schema='public'
+)
+
 t_publication_datasets = Table(
     'publication_datasets', metadata,
     Column('publication_id', BigInteger, primary_key=True),

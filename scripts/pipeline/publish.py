@@ -2,13 +2,17 @@
 # requires-python = ">=3.13"
 # dependencies = ["boto3==1.40.70", "psycopg[binary]==3.3.5", "pyarrow==22.0.0"]
 # ///
-"""LEM-19: publish the gold sales indicators of a run to the database.
+"""Publish the gold indicators of a run to the database.
 
-Run with `uv run --env-file .env scripts/pipeline/publish.py <gold key>`, the
-key printed by `run.py sales`, with `DATABASE_URL` set. One transaction loads
-the indicators under a new publication, withdraws the published one and
+Run with `uv run --env-file .env scripts/pipeline/publish.py <theme> <gold key>`,
+the key printed by `run.py <theme>`, with `DATABASE_URL` set. The columns of
+the gold file are those of the table `<theme>_indicators`. One transaction
+loads the indicators under a new publication, withdraws the published one and
 publishes the new one: readers see the old release or the new one, never a mix.
 The withdrawn release is kept until the next publication.
+
+A row whose territory is not in the database (a commune without a contour) is
+left out and counted.
 """
 
 import io
@@ -17,69 +21,76 @@ import sys
 
 import psycopg
 import pyarrow.parquet as pq
+from psycopg import sql
 from storage import BUCKET, VINTAGE, bronze, r2
+from themes import THEMES
 
-SCOPE = "sales"
-COLUMNS = (
-    "level",
-    "code",
-    "year",
-    "dwelling_type",
-    "sale_type",
-    "sales_count",
-    "median_price_m2",
-    "q25_price_m2",
-    "q75_price_m2",
-    "median_price",
-    "median_surface",
-)
 DATASET = """
 insert into public.datasets (source_code, version, bronze_prefix, collected_at)
-values ('dvf', %s, %s, %s)
+values (%s, %s, %s, %s)
 on conflict (source_code, version) do update set collected_at = excluded.collected_at
 returning id
 """
-COPY = (
-    "copy public.sales_indicators (publication_id, geography_version, "
-    + ", ".join(COLUMNS)
-    + ") from stdin"
+LOAD = """
+insert into {table} (publication_id, geography_version, {columns})
+select %s, %s, {columns} from gold
+where exists (
+  select 1 from public.territories t
+  where t.geography_version = %s and t.level = gold.level and t.code = gold.code
 )
+"""
 
 
 def main() -> None:
-    (gold_key,) = sys.argv[1:]
+    theme, gold_key = sys.argv[1:]
+    source = THEMES[theme]["source"]
     s3 = r2()
-    raw_key, version = bronze("dvf")
+    raw_key, version = bronze(source)
     collected_at = s3.head_object(Bucket=BUCKET, Key=raw_key)["LastModified"]
-    body = s3.get_object(Bucket=BUCKET, Key=gold_key)["Body"].read()
-    rows = pq.read_table(io.BytesIO(body), columns=list(COLUMNS)).to_pylist()
+    gold = pq.read_table(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=gold_key)["Body"].read()))
+    table = sql.Identifier("public", f"{theme}_indicators")
+    columns = sql.SQL(", ").join(map(sql.Identifier, gold.column_names))
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as database, database.cursor() as cursor:
-        cursor.execute(DATASET, (version, raw_key.rsplit("/", 1)[0] + "/", collected_at))
+        cursor.execute(DATASET, (source, version, raw_key.rsplit("/", 1)[0] + "/", collected_at))
         (dataset,) = cursor.fetchone()
         # Deleting a publication deletes its indicators: only one withdrawn release is kept.
         cursor.execute(
-            "delete from public.publications where scope = %s and status = 'withdrawn'", (SCOPE,)
+            "delete from public.publications where scope = %s and status = 'withdrawn'", (theme,)
         )
         cursor.execute(
             "update public.publications set status = 'withdrawn'"
             " where scope = %s and status = 'published'",
-            (SCOPE,),
+            (theme,),
         )
         cursor.execute(
             "insert into public.publications (scope, geography_version, status, published_at)"
             " values (%s, %s, 'published', now()) returning id",
-            (SCOPE, VINTAGE),
+            (theme, VINTAGE),
         )
         (publication,) = cursor.fetchone()
         cursor.execute(
             "insert into public.publication_datasets (publication_id, dataset_id) values (%s, %s)",
             (publication, dataset),
         )
-        with cursor.copy(COPY) as copy:
-            for row in rows:
-                copy.write_row((publication, VINTAGE, *(row[name] for name in COLUMNS)))
-    sys.stdout.write(f"publication {publication}: {len(rows)} sales indicators published\n")
+        # Through a temporary table: the gold keeps its own types until the insert casts them.
+        cursor.execute(
+            sql.SQL(
+                "create temporary table gold on commit drop as"
+                " select {columns} from {table} with no data"
+            ).format(columns=columns, table=table)
+        )
+        with cursor.copy(sql.SQL("copy gold from stdin")) as copy:
+            for row in gold.to_pylist():
+                copy.write_row(tuple(row.values()))
+        cursor.execute(
+            sql.SQL(LOAD).format(table=table, columns=columns), (publication, VINTAGE, VINTAGE)
+        )
+        loaded = cursor.rowcount
+    sys.stdout.write(
+        f"publication {publication}: {loaded} {theme} indicators published,"
+        f" {gold.num_rows - loaded} left out (territory not in the database)\n"
+    )
 
 
 if __name__ == "__main__":
