@@ -3,12 +3,14 @@
 Runs on Databricks serverless (submitted by `run.py <theme>`), not locally.
 Its only argument is the path of a JSON plan on the volume:
 
-    {"inputs":  [{"view": "rows", "key": "raw/...", "member": "x.csv", "sep": ";"}],
+    {"inputs":  [{"view": "rows", "key": "raw/...", "member": "x.csv", "sep": ";",
+                  "encoding": "cp1252"}],
      "outputs": [{"view": "silver", "sql": "...", "key": "silver/.../silver.parquet"}],
      "exclusions": "select ..."}
 
 1. copy each input from R2 to the volume (`member` names a file to take out of
-   a zip) and expose it as a view, every CSV column as text;
+   a zip, `encoding` a file to rewrite in UTF-8) and expose it as a view, every
+   CSV column as text and every column name reduced to letters, digits and `_`;
 2. run each output query in order, write it as one Parquet file to R2 and
    expose it as a view for the next query;
 3. print a report: rows per output and the result of the `exclusions` query.
@@ -18,6 +20,7 @@ The queries are plain SQL that Spark and DuckDB both run: the self-checks in
 """
 
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -35,19 +38,26 @@ def fetch(s3, source: dict, directory: Path) -> Path:  # noqa: ANN001
     target = directory / (source.get("member") or Path(source["key"]).name)
     directory.mkdir(parents=True, exist_ok=True)
     # Through local disk: a volume refuses the out-of-order writes of a parallel download.
-    with tempfile.NamedTemporaryFile() as local:
-        s3.download_fileobj(BUCKET, source["key"], local)
-        local.flush()
+    with tempfile.TemporaryDirectory() as local:
+        downloaded = Path(local) / "download"
+        s3.download_file(BUCKET, source["key"], str(downloaded))
         if "member" in source:
+            with zipfile.ZipFile(downloaded) as archive:
+                downloaded = Path(archive.extract(source["member"], local))
+        if "encoding" in source:
             with (
-                zipfile.ZipFile(local.name) as archive,
-                archive.open(source["member"]) as member,
-                target.open("wb") as output,
+                downloaded.open(encoding=source["encoding"], newline="") as text,
+                target.open("w", encoding="utf-8", newline="") as output,
             ):
-                shutil.copyfileobj(member, output)
+                shutil.copyfileobj(text, output)
         else:
-            shutil.copyfile(local.name, target)
+            shutil.copyfile(downloaded, target)
     return target
+
+
+def column(name: str) -> str:
+    """A column name both engines read without quoting: `lwr.IPm2` -> `lwr_IPm2`."""
+    return re.sub(r"\W", "_", name)
 
 
 def main() -> None:
@@ -76,7 +86,7 @@ def main() -> None:
             frame = spark.read.csv(
                 path, header=True, inferSchema=False, escape='"', sep=source.get("sep", ",")
             )
-        frame.createOrReplaceTempView(source["view"])
+        frame.toDF(*map(column, frame.columns)).createOrReplaceTempView(source["view"])
 
     report: dict[str, object] = {}
     for output in plan["outputs"]:

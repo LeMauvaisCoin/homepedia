@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import duckdb
-from job import BUCKET, fetch
+from job import BUCKET, column, fetch
 from storage import plan, r2
 
 CACHE = Path(__file__).parents[2] / ".cache" / "pipeline"
@@ -42,7 +42,8 @@ def main() -> None:
                 escapechar='"',
             )
         )
-        reader.create_view(source["view"])
+        renamed = ", ".join(f'"{name}" as {column(name)}' for name in reader.columns)
+        reader.project(renamed).create_view(source["view"])
     for output in steps["outputs"]:
         database.sql(output["sql"]).create(output["view"])
     remote = CACHE / gold_key

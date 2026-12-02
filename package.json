@@ -24,7 +24,7 @@
     "lint:root": "oxlint --deny-warnings",
     "lint:fix:root": "oxlint --fix",
     "lint:scripts": "uv run ruff check scripts",
-    "test:scripts": "uv run scripts/bronze/tests/test_readers.py && uv run scripts/pipeline/tests/test_geography.py && uv run scripts/pipeline/tests/test_sales.py && uv run scripts/pipeline/tests/test_insee.py",
+    "test:scripts": "uv run scripts/bronze/tests/test_readers.py && uv run scripts/pipeline/tests/test_geography.py && uv run scripts/pipeline/tests/test_sales.py && uv run scripts/pipeline/tests/test_insee.py && uv run scripts/pipeline/tests/test_rents_risks.py",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",

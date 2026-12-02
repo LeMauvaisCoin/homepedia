@@ -27,7 +27,7 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
 | `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
-| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py` (DVF) et `insee.py` (Filosofi, recensement, BPE)    |
+| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans `sales.py`, `insee.py`, `rents.py` et `risks.py`               |
 | `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
 | `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
 | `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
@@ -45,6 +45,8 @@ table `x_indicators`. Les colonnes du gold sont celles de la table.
 | `employment` | Recensement, emploi             | 2012, 2017, 2023 | `employment_indicators` |
 | `housing`    | Recensement, logement           | 2012, 2017, 2023 | `housing_indicators`    |
 | `facilities` | Base permanente des équipements | 2025             | `facilities_indicators` |
+| `rents`      | Carte des loyers                | 2025             | `rents_indicators`      |
+| `risks`      | GASPAR (Géorisques)             | extrait de 2026  | `risks_indicators`      |
 
 Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
 pour sa table et ses lignes de `sources` et `indicators`, un test dans
@@ -188,12 +190,67 @@ précédente et publie la nouvelle dans une seule transaction. La publication
 retirée est gardée jusqu'à la suivante, pour revenir en arrière en rebasculant
 les statuts.
 
+## Loyers (carte des loyers 2025)
+
+Source : quatre fichiers, un par segment (appartements, appartements de 1 à
+2 pièces, de 3 pièces et plus, maisons), une ligne par commune ou
+arrondissement. Le loyer est un loyer d'annonce au m², charges comprises,
+prédit par un modèle : pas un loyer signé.
+
+- Silver : les quatre fichiers empilés, virgules décimales converties. Les
+  fichiers sont en Windows-1252 : le Job les réécrit en UTF-8 à la copie.
+- Gold : une ligne par territoire et segment, avec l'intervalle de
+  prédiction, le nombre d'annonces de la commune et `estimated_on`, la zone
+  qui fonde l'estimation (`commune`, `EPCI` ou `maille` de communes
+  voisines). À afficher toujours : 30 029 communes sur 34 900 sont estimées
+  sur une maille pour les appartements.
+
+Un loyer ne se somme pas et ne se moyenne pas : aucun niveau au-dessus de la
+commune, et un ancien code de commune serait exclu (`former_code`) plutôt que
+fondu dans sa commune. Les fichiers de 2025 n'en contiennent aucun. 20
+communes du COG n'ont pas de ligne : non couvertes.
+
+## Risques (GASPAR)
+
+Source : l'extrait national GASPAR de Géorisques, dont quatre tables sont
+lues. Le silver les empile en enregistrements (registre, commune, procédure,
+risque) ; le gold donne une ligne par commune du COG.
+
+| Table       | Contenu                                      | Indicateurs                                                                                                                    |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `catnat`    | Arrêtés de catastrophe naturelle depuis 1982 | Reconnaissances au total, pour inondation, sécheresse, mouvement de terrain ; année de la dernière                             |
+| `pprn`      | Plans de prévention des risques naturels     | Plans opposables, dont inondation                                                                                              |
+| `azi`       | Atlas des zones inondables                   | La commune figure dans un atlas                                                                                                |
+| `ddrm_risq` | Risques majeurs retenus par la préfecture    | Sept risques en oui ou non : inondation, mouvement de terrain, séisme, feu de forêt, industriel, nucléaire, rupture de barrage |
+
+Règles :
+
+- une reconnaissance est un arrêté pour un péril : un arrêté qui couvre
+  inondation et mouvement de terrain compte deux fois, une ligne répétée une
+  seule ;
+- un plan compte s'il est `Opposable` (approuvé ou appliqué par
+  anticipation), pas s'il est seulement prescrit, abrogé ou annulé ;
+- un ancien code de commune est compté dans la commune qui le porte en 2025
+  (582 lignes de `catnat`) ;
+- une commune absente d'une table n'y a aucun enregistrement : vrais zéros.
+
+Exclusions du run du 2 décembre 2026 : 284 plans sans commune
+(`missing_commune`) et 40 lignes de collectivités hors COG
+(`out_of_cog` : Saint-Pierre-et-Miquelon, Saint-Barthélemy, Saint-Martin).
+
+Tout est au niveau de la commune : un arrêté ou un plan nomme une commune,
+jamais un arrondissement ni une parcelle. Ces indicateurs ne valent pas
+exposition d'un terrain. Le zonage sismique, les territoires à risque
+d'inondation (TRI) et le retrait-gonflement des argiles viennent de l'API
+Géorisques, pas encore collectée ([bronze.md](bronze.md)).
+
 ## Vérifier
 
 ```sh
 uv run scripts/pipeline/tests/test_geography.py   # résolution des anciens codes
 uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultats connus
 uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
+uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -220,3 +277,5 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `employment` | 14 988 988    | 105 063     |
 | `housing`    | 9 980 985     | 105 063     |
 | `facilities` | 1 349 260     | 35 040      |
+| `rents`      | 139 600       | 139 600     |
+| `risks`      | 474 954       | 34 875      |

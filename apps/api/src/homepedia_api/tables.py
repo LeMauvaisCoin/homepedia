@@ -209,6 +209,61 @@ t_publication_datasets = Table(
     schema='public'
 )
 
+t_rents_indicators = Table(
+    'rents_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('segment', Text, primary_key=True),
+    Column('rent_m2', Numeric(5, 2), nullable=False),
+    Column('rent_m2_low', Numeric(5, 2), nullable=False),
+    Column('rent_m2_high', Numeric(5, 2), nullable=False),
+    Column('estimated_on', Text, nullable=False),
+    Column('observations', Integer, nullable=False),
+    CheckConstraint("estimated_on = ANY (ARRAY['commune'::text, 'EPCI'::text, 'maille'::text])", name='rents_indicators_estimated_on_check'),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='rents_indicators_level_check'),
+    CheckConstraint('observations >= 0', name='rents_indicators_observations_check'),
+    CheckConstraint('rent_m2 > 0::numeric', name='rents_indicators_rent_m2_check'),
+    CheckConstraint("segment = ANY (ARRAY['flat'::text, 'flat_1_2_rooms'::text, 'flat_3_rooms_plus'::text, 'house'::text])", name='rents_indicators_segment_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='rents_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='rents_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', 'segment', name='rents_indicators_pkey'),
+    schema='public'
+)
+
+t_risks_indicators = Table(
+    'risks_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('disaster_orders', Integer, nullable=False),
+    Column('flood_orders', Integer, nullable=False),
+    Column('drought_orders', Integer, nullable=False),
+    Column('ground_movement_orders', Integer, nullable=False),
+    Column('last_disaster_year', Integer),
+    Column('prevention_plans', Integer, nullable=False),
+    Column('flood_prevention_plans', Integer, nullable=False),
+    Column('in_flood_atlas', Boolean, nullable=False),
+    Column('flood_risk', Boolean, nullable=False),
+    Column('ground_movement_risk', Boolean, nullable=False),
+    Column('earthquake_risk', Boolean, nullable=False),
+    Column('wildfire_risk', Boolean, nullable=False),
+    Column('industrial_risk', Boolean, nullable=False),
+    Column('nuclear_risk', Boolean, nullable=False),
+    Column('dam_failure_risk', Boolean, nullable=False),
+    CheckConstraint('(last_disaster_year IS NULL) = (disaster_orders = 0)', name='risks_indicators_check'),
+    CheckConstraint('disaster_orders >= 0', name='risks_indicators_disaster_orders_check'),
+    CheckConstraint("level = 'commune'::text", name='risks_indicators_level_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='risks_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='risks_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='risks_indicators_pkey'),
+    schema='public'
+)
+
 t_sales_indicators = Table(
     'sales_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),

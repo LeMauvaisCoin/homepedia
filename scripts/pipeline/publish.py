@@ -22,7 +22,7 @@ import sys
 import psycopg
 import pyarrow.parquet as pq
 from psycopg import sql
-from storage import BUCKET, VINTAGE, bronze, r2
+from storage import BUCKET, VINTAGE, collected, r2
 from themes import THEMES
 
 DATASET = """
@@ -45,7 +45,7 @@ def main() -> None:
     theme, gold_key = sys.argv[1:]
     source = THEMES[theme]["source"]
     s3 = r2()
-    raw_key, version = bronze(source)
+    raw_key, version = collected(theme)
     collected_at = s3.head_object(Bucket=BUCKET, Key=raw_key)["LastModified"]
     gold = pq.read_table(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=gold_key)["Body"].read()))
     table = sql.Identifier("public", f"{theme}_indicators")

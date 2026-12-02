@@ -54,6 +54,8 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `employment_indicators`  | Actifs, actifs occupés et chômeurs de 15 à 64 ans par territoire            |
 | `housing_indicators`     | Logements par occupation, type et statut d'occupation par territoire        |
 | `facilities_indicators`  | Nombre d'équipements par domaine de la BPE et par territoire                |
+| `rents_indicators`       | Loyer d'annonce au m² par commune ou arrondissement et par segment          |
+| `risks_indicators`       | Catastrophes naturelles, plans de prévention et risques majeurs par commune |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
