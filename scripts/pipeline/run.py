@@ -103,14 +103,14 @@ def main() -> None:
     client = WorkspaceClient(profile=os.environ.get("DATABRICKS_CONFIG_PROFILE", "homepedia"))
     report = submit(client, theme, plan(theme, run))
     kept = sum(e["rows_count"] for e in report["exclusions"] if e["reason"] == "kept")
-    lines = [
-        f"silver {report['silver']['rows']:>9} rows  {report['silver']['key']}",
-        f"       {kept:>9} kept",
-        f"gold   {report['gold']['rows']:>9} rows  {report['gold']['key']}",
-        f"{record_exclusions(run, source, version, report['exclusions'])} exclusion counts"
-        " copied to MongoDB homepedia.rejects",
-    ]
-    sys.stdout.write("\n".join(lines) + "\n")
+    # The keys first: a MongoDB failure must not hide the files the Job wrote.
+    sys.stdout.write(
+        f"silver {report['silver']['rows']:>9} rows  {report['silver']['key']}\n"
+        f"       {kept:>9} kept\n"
+        f"gold   {report['gold']['rows']:>9} rows  {report['gold']['key']}\n"
+    )
+    copied = record_exclusions(run, source, version, report["exclusions"])
+    sys.stdout.write(f"{copied} exclusion counts copied to MongoDB homepedia.rejects\n")
 
 
 if __name__ == "__main__":

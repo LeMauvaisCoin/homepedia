@@ -43,6 +43,8 @@ where exists (
 
 def main() -> None:
     theme, gold_key = sys.argv[1:]
+    if theme not in THEMES or not gold_key.startswith(f"gold/{theme}/"):
+        sys.exit(f"usage: publish.py <theme> gold/<theme>/<run>/gold.parquet, got {gold_key}")
     source = THEMES[theme]["source"]
     s3 = r2()
     raw_key, version = collected(theme)
@@ -87,6 +89,9 @@ def main() -> None:
             sql.SQL(LOAD).format(table=table, columns=columns), (publication, VINTAGE, VINTAGE)
         )
         loaded = cursor.rowcount
+        if not loaded:
+            # Leaving the block on an error rolls back: the published release stays.
+            sys.exit("nothing published: no row matches a territory, run geography.py first")
     sys.stdout.write(
         f"publication {publication}: {loaded} {theme} indicators published,"
         f" {gold.num_rows - loaded} left out (territory not in the database)\n"

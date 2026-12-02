@@ -8,7 +8,7 @@ Statut : accepté (1er décembre 2026,
 
 Le bronze est dans R2 ([bronze.md](../bronze.md)). Il reste à produire le
 silver (Parquet nettoyé) et le gold (indicateurs), puis à publier le gold dans
-Supabase. Databricks propose deux façons de le faire :
+PostgreSQL. Databricks propose deux façons de le faire :
 
 - un **Job** : un script PySpark soumis à la demande ou planifié ;
 - un **ETL pipeline** (Lakeflow, ex-Delta Live Tables) : des tables
@@ -19,11 +19,11 @@ Supabase. Databricks propose deux façons de le faire :
 Chaque traitement est un Job Databricks en serverless, sur la Free Edition :
 un script PySpark versionné dans le dépôt, soumis par `jobs submit`.
 
-| Étape  | Lit                         | Écrit                                                       |
-| ------ | --------------------------- | ----------------------------------------------------------- |
-| Silver | `raw/<jeu>/<version>/` (R2) | `silver/<jeu>/<version>/` en Parquet (R2)                   |
-| Gold   | `silver/` (R2)              | `gold/<périmètre>/<publication>/` en Parquet (R2)           |
-| Publie | `gold/` (R2)                | Tables d'indicateurs Supabase, rattachées à une publication |
+| Étape  | Lit                         | Écrit                                                         |
+| ------ | --------------------------- | ------------------------------------------------------------- |
+| Silver | `raw/<jeu>/<version>/` (R2) | `silver/<jeu>/<version>/` en Parquet (R2)                     |
+| Gold   | `silver/` (R2)              | `gold/<périmètre>/<publication>/` en Parquet (R2)             |
+| Publie | `gold/` (R2)                | Tables d'indicateurs PostgreSQL, rattachées à une publication |
 
 Les lignes écartées vont dans MongoDB `rejects`
 ([ADR-0003](0003-mongodb-pour-la-tracabilite-et-les-documents.md)). La
@@ -35,8 +35,8 @@ remplace la précédente en une transaction.
 
 - C'est le chemin mesuré dans LEM-13 : job PySpark serverless, lecture et
   écriture hors du catalogue, secrets du scope `homepedia`.
-- Nos sorties vivent dans R2 et Supabase. Un ETL pipeline écrit dans le
-  catalogue Databricks : il faudrait recopier ses tables vers R2 puis Supabase.
+- Nos sorties vivent dans R2 et PostgreSQL. Un ETL pipeline écrit dans le
+  catalogue Databricks : il faudrait recopier ses tables vers R2 puis PostgreSQL.
 - Un script se lit, se teste et se relance seul ; l'ordre des étapes reste
   explicite.
 

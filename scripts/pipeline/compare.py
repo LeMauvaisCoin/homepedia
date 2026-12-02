@@ -16,7 +16,7 @@ from pathlib import Path
 
 import duckdb
 from job import BUCKET, column, fetch, filename
-from storage import plan, r2
+from storage import CODES_KEY, plan, r2
 
 CACHE = Path(__file__).parents[2] / ".cache" / "pipeline"
 
@@ -31,7 +31,8 @@ def main() -> None:
         for key in source["keys"]:
             directory = CACHE / Path(key).parent
             path = directory / filename(key, source)
-            if not path.exists():
+            # The codes are rewritten in place by geography.py: never trust a cached copy.
+            if key == CODES_KEY or not path.exists():
                 fetch(s3, key, source, directory)
             paths.append(str(path))
         reader = (

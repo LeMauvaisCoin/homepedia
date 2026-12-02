@@ -34,7 +34,7 @@
     "format": "oxfmt --write . && uv run ruff format .",
     "format:check": "oxfmt --check . && uv run ruff format --check .",
     "knip": "knip-bun",
-    "db:start": "docker compose up --detach --wait && bun run db:migrate",
+    "db:start": "docker compose up --build --detach --wait && bun run db:migrate",
     "db:stop": "docker compose down",
     "db:reset": "docker compose down --volumes && bun run db:start",
     "db:migrate": "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres uv run scripts/database/migrate.py --seed",
