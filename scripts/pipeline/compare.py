@@ -27,19 +27,18 @@ def main() -> None:
     steps = plan(theme, "local")
     database = duckdb.connect()
     for source in steps["inputs"]:
-        directory = CACHE / Path(source["key"]).parent
-        path = directory / (source.get("member") or Path(source["key"]).name)
-        if not path.exists():
-            fetch(s3, source, directory)
+        paths = []
+        for key in source["keys"]:
+            directory = CACHE / Path(key).parent
+            path = directory / (source.get("member") or Path(key).name)
+            if not path.exists():
+                fetch(s3, key, source, directory)
+            paths.append(str(path))
         reader = (
-            database.read_parquet(str(path))
-            if path.suffix == ".parquet"
+            database.read_parquet(paths)
+            if paths[0].endswith(".parquet")
             else database.read_csv(
-                str(path),
-                all_varchar=True,
-                sep=source.get("sep", ","),
-                quotechar='"',
-                escapechar='"',
+                paths, all_varchar=True, sep=source.get("sep", ","), quotechar='"', escapechar='"'
             )
         )
         renamed = ", ".join(f'"{name}" as {column(name)}' for name in reader.columns)

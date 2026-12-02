@@ -56,6 +56,7 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `facilities_indicators`  | Nombre d'équipements par domaine de la BPE et par territoire                |
 | `rents_indicators`       | Loyer d'annonce au m² par commune ou arrondissement et par segment          |
 | `risks_indicators`       | Catastrophes naturelles, plans de prévention et risques majeurs par commune |
+| `energy_indicators`      | Diagnostics DPE par étiquette et consommation médiane par territoire        |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les

@@ -3,13 +3,14 @@
 Runs on Databricks serverless (submitted by `run.py <theme>`), not locally.
 Its only argument is the path of a JSON plan on the volume:
 
-    {"inputs":  [{"view": "rows", "key": "raw/...", "member": "x.csv", "sep": ";",
+    {"inputs":  [{"view": "rows", "keys": ["raw/..."], "member": "x.csv", "sep": ";",
                   "encoding": "cp1252"}],
      "outputs": [{"view": "silver", "sql": "...", "key": "silver/.../silver.parquet"}],
      "exclusions": "select ..."}
 
-1. copy each input from R2 to the volume (`member` names a file to take out of
-   a zip, `encoding` a file to rewrite in UTF-8) and expose it as a view, every
+1. copy the files of each input from R2 to the volume (`member` names a file to
+   take out of a zip, `encoding` a file to rewrite in UTF-8) and expose them
+   together as a view, every
    CSV column as text and every column name reduced to letters, digits and `_`;
 2. run each output query in order, write it as one Parquet file to R2 and
    expose it as a view for the next query;
@@ -33,14 +34,14 @@ SECRETS = "homepedia"
 REPORT = "PIPELINE_REPORT "
 
 
-def fetch(s3, source: dict, directory: Path) -> Path:  # noqa: ANN001
-    """Copy an input from R2 to `directory`; return the file to read."""
-    target = directory / (source.get("member") or Path(source["key"]).name)
+def fetch(s3, key: str, source: dict, directory: Path) -> Path:  # noqa: ANN001
+    """Copy a file of an input from R2 to `directory`; return the file to read."""
+    target = directory / (source.get("member") or Path(key).name)
     directory.mkdir(parents=True, exist_ok=True)
     # Through local disk: a volume refuses the out-of-order writes of a parallel download.
     with tempfile.TemporaryDirectory() as local:
         downloaded = Path(local) / "download"
-        s3.download_file(BUCKET, source["key"], str(downloaded))
+        s3.download_file(BUCKET, key, str(downloaded))
         if "member" in source:
             with zipfile.ZipFile(downloaded) as archive:
                 downloaded = Path(archive.extract(source["member"], local))
@@ -78,13 +79,13 @@ def main() -> None:
     )
     work = plan_path.parent
     for source in plan["inputs"]:
-        path = str(fetch(s3, source, work / "raw"))
-        if path.endswith(".parquet"):
-            frame = spark.read.parquet(path)
+        paths = [str(fetch(s3, key, source, work / "raw")) for key in source["keys"]]
+        if paths[0].endswith(".parquet"):
+            frame = spark.read.parquet(*paths)
         else:
             # escape: the files double their quotes (RFC 4180), Spark expects a backslash.
             frame = spark.read.csv(
-                path, header=True, inferSchema=False, escape='"', sep=source.get("sep", ",")
+                paths, header=True, inferSchema=False, escape='"', sep=source.get("sep", ",")
             )
         frame.toDF(*map(column, frame.columns)).createOrReplaceTempView(source["view"])
 

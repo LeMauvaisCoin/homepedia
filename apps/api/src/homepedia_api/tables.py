@@ -116,6 +116,33 @@ t_employment_indicators = Table(
     schema='public'
 )
 
+t_energy_indicators = Table(
+    'energy_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('dwelling_type', Text, primary_key=True),
+    Column('diagnoses', Integer, nullable=False),
+    Column('label_a', Integer, nullable=False),
+    Column('label_b', Integer, nullable=False),
+    Column('label_c', Integer, nullable=False),
+    Column('label_d', Integer, nullable=False),
+    Column('label_e', Integer, nullable=False),
+    Column('label_f', Integer, nullable=False),
+    Column('label_g', Integer, nullable=False),
+    Column('median_primary_energy_m2', Numeric(7, 1)),
+    CheckConstraint('(label_a + label_b + label_c + label_d + label_e + label_f + label_g) = diagnoses', name='energy_indicators_check'),
+    CheckConstraint('diagnoses > 0', name='energy_indicators_diagnoses_check'),
+    CheckConstraint("dwelling_type = ANY (ARRAY['Maison'::text, 'Appartement'::text])", name='energy_indicators_dwelling_type_check'),
+    CheckConstraint('median_primary_energy_m2 IS NULL OR diagnoses >= 5', name='energy_indicators_check1'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='energy_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='energy_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', 'dwelling_type', name='energy_indicators_pkey'),
+    schema='public'
+)
+
 t_facilities_indicators = Table(
     'facilities_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
