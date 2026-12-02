@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["boto3==1.40.70", "duckdb==1.4.2"]
+# dependencies = ["boto3==1.40.70", "duckdb==1.4.2", "openpyxl==3.1.5"]
 # ///
 """Replay the job of a theme with DuckDB and compare its gold with the Databricks one.
 
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import duckdb
-from job import BUCKET, column, fetch
+from job import BUCKET, column, fetch, filename
 from storage import plan, r2
 
 CACHE = Path(__file__).parents[2] / ".cache" / "pipeline"
@@ -30,7 +30,7 @@ def main() -> None:
         paths = []
         for key in source["keys"]:
             directory = CACHE / Path(key).parent
-            path = directory / (source.get("member") or Path(key).name)
+            path = directory / filename(key, source)
             if not path.exists():
                 fetch(s3, key, source, directory)
             paths.append(str(path))

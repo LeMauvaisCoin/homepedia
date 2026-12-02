@@ -7,6 +7,11 @@ PostgreSQL. Les traitements lourds tournent en Jobs Databricks
 modèle d'arrivée est décrit dans
 [ADR-0005](architecture/0005-modele-geographique-millesime.md).
 
+Le chemin d'une donnée, de son éditeur jusqu'au site : la collecte
+([bronze.md](bronze.md)) puis les étapes de cette page.
+
+![Flux de données : éditeurs, collecte, R2, Job Databricks, Supabase, API et site, avec la traçabilité dans MongoDB](flux-de-donnees.png)
+
 ## Chaîne
 
 ```
@@ -57,6 +62,13 @@ Thèmes de la vague P1, sur cinq ans :
 | `business_creations` | Créations d'entreprises (INSEE)           | 2021 à 2025 | `business_creations_indicators` |
 | `vacancy`            | LOVAC, logements vacants du parc privé    | 2022 à 2026 | `vacancy_indicators`            |
 | `consumption`        | Consommation d'électricité et de gaz, ORE | 2021 à 2025 | `consumption_indicators`        |
+| `crime`              | Délinquance enregistrée (Intérieur)       | 2021 à 2025 | `crime_indicators`              |
+| `primary_schools`    | IPS des écoles                            | 2022 à 2024 | `primary_schools_indicators`    |
+| `middle_schools`     | IPS des collèges                          | 2023 à 2025 | `middle_schools_indicators`     |
+| `medical_access`     | APL aux médecins généralistes (DREES)     | 2022 à 2024 | `medical_access_indicators`     |
+| `fibre`              | Déploiements de la fibre (Arcep)          | T2 2026     | `fibre_indicators`              |
+| `radon`              | Potentiel radon (IRSN)                    | zonage 2018 | `radon_indicators`              |
+| `condominiums`       | Registre des copropriétés (RNIC)          | nov. 2026   | `condominiums_indicators`       |
 
 Une série annuelle est publiée sur ses cinq dernières années, la fenêtre des
 ventes DVF : une ligne par commune et par an pèse environ 170 octets en base,
@@ -324,6 +336,135 @@ Règles :
 Une consommation suit la météo de l'année : comparer deux communes la même
 année, pas deux années entre elles sans correction climatique.
 
+## Délinquance enregistrée
+
+Source : la base communale du ministère de l'Intérieur, une ligne par commune
+ou arrondissement, année (2016 à 2025) et indicateur : 5 238 000 lignes, 15
+indicateurs. Les faits sont comptés dans la commune où ils ont eu lieu. Aucun
+code hors COG ni ancien code.
+
+- Silver : toutes les lignes, typées.
+- Gold : une ligne par territoire et par an de 2021 à 2025, une colonne par
+  indicateur, plus la population qui sert au taux pour mille habitants,
+  calculé à la lecture.
+
+Trois états : un nombre trop faible n'est pas diffusé (`ndiff`), la valeur est
+vide ; `0` est un vrai zéro ; toutes les communes ont leur ligne. En 2025,
+près de la moitié des valeurs sont vides, et 9 indicateurs sur 15 à Salers.
+Aucun niveau au-dessus de la commune : les valeurs non diffusées manqueraient
+à la somme.
+
+À afficher : ce sont des faits **enregistrés** par la police et la
+gendarmerie, pas la délinquance subie ; les indicateurs n'ont pas la même
+unité (victimes, infractions, véhicules, mis en cause) ; ceux sur les
+stupéfiants mesurent aussi l'activité des services.
+
+## Écoles et collèges (IPS)
+
+Sources : deux fichiers de l'Éducation nationale, une ligne par établissement
+et par rentrée, avec son indice de position sociale (IPS). Écoles : rentrées
+2022 à 2024 ; collèges : 2023 à 2025. Établissements publics et privés sous
+contrat seulement.
+
+- Silver : une ligne par établissement et rentrée. `NS` (non significatif)
+  devient un IPS vide.
+- Gold : par commune ou arrondissement, le nombre d'établissements, dont
+  publics, dont avec IPS, et l'IPS moyen, le plus bas et le plus haut.
+
+Règles : un établissement d'un arrondissement compte aussi dans sa commune ;
+un ancien code de commune est rattaché à la commune qui le porte en 2025 (169
+lignes d'écoles, 11 de collèges) ; les collectivités d'outre-mer hors COG
+sont exclues (`out_of_cog`, 33 lignes d'écoles et 106 de collèges). `year`
+est l'année où la rentrée commence.
+
+Limites à afficher : la moyenne est celle des établissements, sans
+pondération par les effectifs, que les fichiers ne donnent pas ; une commune
+sans ligne n'a aucun établissement dans le fichier, ce qui n'exclut pas une
+école hors contrat. Aucun niveau au-dessus de la commune.
+
+## Accès aux médecins généralistes (APL)
+
+Source : le classeur Excel de la DREES, une feuille par année de 2022 à 2024,
+une ligne par commune ou arrondissement. Le Job convertit chaque feuille en
+CSV. L'APL est un nombre de consultations accessibles par an et par habitant.
+
+- Silver : les trois feuilles empilées, typées.
+- Gold : les communes et arrondissements, puis Paris, Lyon, Marseille, les
+  départements et les régions, calculés par la moyenne que prescrit la
+  DREES : pondérée par la population standardisée.
+
+Règles : un ancien code de commune (81 en 2022, 68 en 2023) est fondu dans la
+commune qui le porte par la même moyenne pondérée ; `0` est un vrai zéro (523
+communes en 2024) ; Mayotte est absente du fichier, donc pas de ligne
+nationale, qui ne serait pas la France.
+
+## Fibre optique (Arcep)
+
+Source : le shapefile des déploiements par commune du 2ᵉ trimestre 2026, dont
+le Job ne lit que la table attributaire (`.dbf`, en Latin-1), convertie en
+CSV. Une ligne par commune ou arrondissement.
+
+- Silver : une ligne par territoire. Deux collectivités hors COG sont
+  exclues (`97701`, `97801`).
+- Gold : locaux et locaux raccordables à la fibre, à tous les niveaux, sommés
+  depuis les communes.
+
+Le taux de couverture se calcule à la lecture : la colonne `couv` du fichier
+est une classe, pas un taux. Le nombre de locaux est une estimation de
+l'Arcep, non entière pour 3 341 communes : la somme est arrondie, pas chaque
+ligne.
+
+## Radon
+
+Source : le zonage de l'IRSN (arrêté du 27 juin 2018), une ligne par commune
+ou arrondissement et sa classe de 1 à 3.
+
+- Silver : une ligne par ligne du fichier, le code de commune complété à
+  cinq caractères (le fichier écrit `9313` pour `09313`).
+- Gold : la classe de chaque territoire retrouvé dans le COG 2025.
+
+Une classe ne se somme pas : un ancien code de commune est exclu
+(`former_code`, 1 014 lignes) plutôt que fondu, et aucun autre niveau n'est
+calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
+territoires ont une classe ; les communes créées depuis sous un nouveau code,
+et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
+
+Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon : le
+fichier donne la classe 1 au 1er arrondissement (`69381`) et la classe 3 au
+9e (`69389`), le seul des neuf. Un rapport fait pour la commune de Lyon
+entière peut donc afficher un potentiel important alors que le 1er est en
+classe 1. C'est une explication probable, non vérifiée auprès de Géorisques.
+
+## Copropriétés (RNIC)
+
+Source : l'extrait quotidien du registre national du 27 novembre 2026, une
+ligne par copropriété immatriculée (658 085 lignes). Il a été collecté une
+fois et n'est pas dans `sources.json` ([bronze.md](bronze.md)) : le thème
+nomme sa clé R2.
+
+Chaque ligne reçoit le premier motif d'exclusion qui s'applique, ou reste
+comptée :
+
+| Motif             | Règle                                   | Effectif |
+| ----------------- | --------------------------------------- | -------- |
+| `duplicate`       | Immatriculation répétée à l'identique   | 8 254    |
+| `missing_commune` | Aucun code de commune                   | 43       |
+| `out_of_cog`      | Code absent du COG 2025 et de ses alias | 463      |
+| retenues          |                                         | 649 325  |
+
+Gold, à tous les niveaux, compté depuis les immatriculations : copropriétés,
+lots d'habitation, copropriétés de 50 logements et plus, construites avant
+1949, sans mandat de syndic en cours. Une commune du COG sans immatriculation
+reçoit sa ligne à zéro (21 526 communes). Un ancien code est compté dans la
+commune qui le porte en 2025, une copropriété d'un arrondissement aussi dans
+sa commune.
+
+Limites à afficher : l'immatriculation est obligatoire mais déclarative,
+donc une copropriété non immatriculée manque ; la période de construction
+n'est pas renseignée pour près d'un quart des lignes ; « sans mandat en
+cours » décrit ce qui est déclaré au registre (277 814 copropriétés), pas
+forcément une copropriété sans syndic.
+
 ## Énergie (DPE)
 
 Source : DPE des logements existants de l'ADEME, un fichier par région, une
@@ -373,6 +514,7 @@ uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases �
 uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
 uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
 uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
+uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -406,3 +548,10 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `business_creations` | 4 905 600     | 175 200     |
 | `vacancy`            | 244 384       | 174 570     |
 | `consumption`        | 3 787 334     | 174 262     |
+| `crime`              | 5 238 000     | 174 600     |
+| `primary_schools`    | 97 080        | 53 722      |
+| `middle_schools`     | 21 061        | 11 476      |
+| `medical_access`     | 104 808       | 105 027     |
+| `fibre`              | 34 919        | 35 040      |
+| `radon`              | 36 093        | 34 911      |
+| `condominiums`       | 658 085       | 35 040      |

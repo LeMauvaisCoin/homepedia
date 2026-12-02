@@ -42,12 +42,15 @@ def bronze(source: str, how: dict) -> tuple[list[str], str]:
     """Bronze keys and version an input is read from.
 
     `dataset` reads every file of the latest version of a dataset the paged
-    collector wrote. Otherwise the file is an entry of the collector, picked by
+    collector wrote, `key` one file collected once and left out of
+    `sources.json`. Otherwise the file is an entry of the collector, picked by
     `file` when the source has several; an entry the collector does not pin is
     read in its latest collected version.
     """
     if "dataset" in how:
         return latest(how["dataset"])
+    if "key" in how:
+        return [how["key"]], how["key"].split("/")[2]
     (entry,) = [
         s
         for s in json.loads(SOURCES.read_text())
@@ -75,7 +78,7 @@ def plan(name: str, run: str) -> dict:
         | {
             k: v.format(date=dated) if isinstance(v, str) else v
             for k, v in how.items()
-            if k not in ("file", "dataset")
+            if k not in ("file", "dataset", "key")
         }
         for view, how in theme["inputs"].items()
     ]

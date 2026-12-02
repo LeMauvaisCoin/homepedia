@@ -145,6 +145,30 @@ t_businesses_indicators = Table(
     schema='public'
 )
 
+t_condominiums_indicators = Table(
+    'condominiums_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('condominiums', Integer, nullable=False),
+    Column('dwelling_lots', Integer, nullable=False),
+    Column('large_condominiums', Integer, nullable=False),
+    Column('built_before_1949', Integer, nullable=False),
+    Column('without_manager', Integer, nullable=False),
+    CheckConstraint('built_before_1949 >= 0 AND built_before_1949 <= condominiums', name='condominiums_indicators_check1'),
+    CheckConstraint('condominiums >= 0', name='condominiums_indicators_condominiums_check'),
+    CheckConstraint('dwelling_lots >= 0', name='condominiums_indicators_dwelling_lots_check'),
+    CheckConstraint('large_condominiums >= 0 AND large_condominiums <= condominiums', name='condominiums_indicators_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='condominiums_indicators_level_check'),
+    CheckConstraint('without_manager >= 0 AND without_manager <= condominiums', name='condominiums_indicators_check2'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='condominiums_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='condominiums_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='condominiums_indicators_pkey'),
+    schema='public'
+)
+
 t_consumption_indicators = Table(
     'consumption_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -164,6 +188,51 @@ t_consumption_indicators = Table(
     ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='consumption_indicators_geography_version_level_code_fkey'),
     ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='consumption_indicators_publication_id_fkey'),
     PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='consumption_indicators_pkey'),
+    schema='public'
+)
+
+t_crime_indicators = Table(
+    'crime_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('population', Integer),
+    Column('domestic_violence', Integer),
+    Column('other_violence', Integer),
+    Column('sexual_violence', Integer),
+    Column('armed_robberies', Integer),
+    Column('violent_thefts', Integer),
+    Column('thefts', Integer),
+    Column('burglaries', Integer),
+    Column('vehicle_thefts', Integer),
+    Column('thefts_from_vehicles', Integer),
+    Column('vehicle_accessory_thefts', Integer),
+    Column('vandalism', Integer),
+    Column('fraud', Integer),
+    Column('drug_trafficking', Integer),
+    Column('drug_use', Integer),
+    Column('drug_use_fines', Integer),
+    CheckConstraint('armed_robberies >= 0', name='crime_indicators_armed_robberies_check'),
+    CheckConstraint('burglaries >= 0', name='crime_indicators_burglaries_check'),
+    CheckConstraint('domestic_violence >= 0', name='crime_indicators_domestic_violence_check'),
+    CheckConstraint('drug_trafficking >= 0', name='crime_indicators_drug_trafficking_check'),
+    CheckConstraint('drug_use >= 0', name='crime_indicators_drug_use_check'),
+    CheckConstraint('drug_use_fines >= 0', name='crime_indicators_drug_use_fines_check'),
+    CheckConstraint('fraud >= 0', name='crime_indicators_fraud_check'),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='crime_indicators_level_check'),
+    CheckConstraint('other_violence >= 0', name='crime_indicators_other_violence_check'),
+    CheckConstraint('sexual_violence >= 0', name='crime_indicators_sexual_violence_check'),
+    CheckConstraint('thefts >= 0', name='crime_indicators_thefts_check'),
+    CheckConstraint('thefts_from_vehicles >= 0', name='crime_indicators_thefts_from_vehicles_check'),
+    CheckConstraint('vandalism >= 0', name='crime_indicators_vandalism_check'),
+    CheckConstraint('vehicle_accessory_thefts >= 0', name='crime_indicators_vehicle_accessory_thefts_check'),
+    CheckConstraint('vehicle_thefts >= 0', name='crime_indicators_vehicle_thefts_check'),
+    CheckConstraint('violent_thefts >= 0', name='crime_indicators_violent_thefts_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='crime_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='crime_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='crime_indicators_pkey'),
     schema='public'
 )
 
@@ -234,6 +303,24 @@ t_facilities_indicators = Table(
     schema='public'
 )
 
+t_fibre_indicators = Table(
+    'fibre_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('premises', Integer, nullable=False),
+    Column('fibre_premises', Integer, nullable=False),
+    CheckConstraint('fibre_premises >= 0', name='fibre_indicators_fibre_premises_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='fibre_indicators_level_check'),
+    CheckConstraint('premises >= 0', name='fibre_indicators_premises_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='fibre_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='fibre_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='fibre_indicators_pkey'),
+    schema='public'
+)
+
 t_housing_indicators = Table(
     'housing_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -273,6 +360,50 @@ t_income_indicators = Table(
     schema='public'
 )
 
+t_medical_access_indicators = Table(
+    'medical_access_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('apl', Numeric(6, 3)),
+    Column('apl_under_65', Numeric(6, 3)),
+    Column('population', Integer, nullable=False),
+    CheckConstraint('apl >= 0::numeric', name='medical_access_indicators_apl_check'),
+    CheckConstraint('apl_under_65 >= 0::numeric', name='medical_access_indicators_apl_under_65_check'),
+    CheckConstraint("level = ANY (ARRAY['region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='medical_access_indicators_level_check'),
+    CheckConstraint('population >= 0', name='medical_access_indicators_population_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='medical_access_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='medical_access_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='medical_access_indicators_pkey'),
+    schema='public'
+)
+
+t_middle_schools_indicators = Table(
+    'middle_schools_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('schools', Integer, nullable=False),
+    Column('public_schools', Integer, nullable=False),
+    Column('schools_with_ips', Integer, nullable=False),
+    Column('mean_ips', Numeric(5, 1)),
+    Column('lowest_ips', Numeric(5, 1)),
+    Column('highest_ips', Numeric(5, 1)),
+    CheckConstraint('(mean_ips IS NULL) = (schools_with_ips = 0)', name='middle_schools_indicators_check2'),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='middle_schools_indicators_level_check'),
+    CheckConstraint('public_schools >= 0 AND public_schools <= schools', name='middle_schools_indicators_check'),
+    CheckConstraint('schools > 0', name='middle_schools_indicators_schools_check'),
+    CheckConstraint('schools_with_ips >= 0 AND schools_with_ips <= schools', name='middle_schools_indicators_check1'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='middle_schools_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='middle_schools_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='middle_schools_indicators_pkey'),
+    schema='public'
+)
+
 t_population_indicators = Table(
     'population_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -295,6 +426,30 @@ t_population_indicators = Table(
     schema='public'
 )
 
+t_primary_schools_indicators = Table(
+    'primary_schools_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('schools', Integer, nullable=False),
+    Column('public_schools', Integer, nullable=False),
+    Column('schools_with_ips', Integer, nullable=False),
+    Column('mean_ips', Numeric(5, 1)),
+    Column('lowest_ips', Numeric(5, 1)),
+    Column('highest_ips', Numeric(5, 1)),
+    CheckConstraint('(mean_ips IS NULL) = (schools_with_ips = 0)', name='primary_schools_indicators_check2'),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='primary_schools_indicators_level_check'),
+    CheckConstraint('public_schools >= 0 AND public_schools <= schools', name='primary_schools_indicators_check'),
+    CheckConstraint('schools > 0', name='primary_schools_indicators_schools_check'),
+    CheckConstraint('schools_with_ips >= 0 AND schools_with_ips <= schools', name='primary_schools_indicators_check1'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='primary_schools_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='primary_schools_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='primary_schools_indicators_pkey'),
+    schema='public'
+)
+
 t_publication_datasets = Table(
     'publication_datasets', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -302,6 +457,22 @@ t_publication_datasets = Table(
     ForeignKeyConstraint(['dataset_id'], ['public.datasets.id'], name='publication_datasets_dataset_id_fkey'),
     ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='publication_datasets_publication_id_fkey'),
     PrimaryKeyConstraint('publication_id', 'dataset_id', name='publication_datasets_pkey'),
+    schema='public'
+)
+
+t_radon_indicators = Table(
+    'radon_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('radon_class', Integer, nullable=False),
+    CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='radon_indicators_level_check'),
+    CheckConstraint('radon_class >= 1 AND radon_class <= 3', name='radon_indicators_radon_class_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='radon_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='radon_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='radon_indicators_pkey'),
     schema='public'
 )
 

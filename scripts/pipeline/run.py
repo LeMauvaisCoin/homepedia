@@ -62,8 +62,11 @@ def submit(client: WorkspaceClient, theme: str, steps: dict) -> dict:
         environment_key="default",
         spark_python_task=jobs.SparkPythonTask(python_file=remote, parameters=[plan_path]),
     )
+    # openpyxl is installed only for the themes that read an Excel sheet.
+    packages = ["openpyxl==3.1.5"] if any("sheet" in i for i in steps["inputs"]) else None
     environment = jobs.JobEnvironment(
-        environment_key="default", spec=compute.Environment(environment_version="3")
+        environment_key="default",
+        spec=compute.Environment(environment_version="3", dependencies=packages),
     )
     run = client.jobs.submit(
         run_name=f"homepedia-{theme}", tasks=[task], environments=[environment]

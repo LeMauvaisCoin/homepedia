@@ -6,13 +6,19 @@ row of `public.sources`. Each input is a view of the job: `rows` is the bronze
 file, and every theme also gets `codes`, the commune codes of the COG.
 """
 
+import crime
 import energy
+import fibre
+import health
 import insee
 import lovac
 import ore
+import radon
 import rents
 import risks
+import rnic
 import sales
+import schools
 
 THEMES: dict[str, dict] = (
     sales.THEMES
@@ -22,6 +28,12 @@ THEMES: dict[str, dict] = (
     | energy.THEMES
     | lovac.THEMES
     | ore.THEMES
+    | crime.THEMES
+    | schools.THEMES
+    | health.THEMES
+    | fibre.THEMES
+    | radon.THEMES
+    | rnic.THEMES
 )
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """
