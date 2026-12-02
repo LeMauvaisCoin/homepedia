@@ -37,19 +37,20 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 Un thème `x` a une source du bronze, deux requêtes (silver, gold) et une
 table `x_indicators`. Les colonnes du gold sont celles de la table.
 
-| Thème                                                                      | Source                          | Années           | Table                   |
-| -------------------------------------------------------------------------- | ------------------------------- | ---------------- | ----------------------- |
-| `sales`                                                                    | DVF géolocalisée                | 2021 à 2026      | `sales_indicators`      |
-| `income`                                                                   | Filosofi (INSEE)                | 2023             | `income_indicators`     |
-| `population`                                                               | Recensement, population         | 2012, 2017, 2023 | `population_indicators` |
-| `employment`                                                               | Recensement, emploi             | 2012, 2017, 2023 | `employment_indicators` |
-| `housing`                                                                  | Recensement, logement           | 2012, 2017, 2023 | `housing_indicators`    |
-| `facilities`                                                               | Base permanente des équipements | 2025             | `facilities_indicators` |
-| `rents`                                                                    | Carte des loyers                | 2025             | `rents_indicators`      |
-| `risks`                                                                    | GASPAR (Géorisques)             | extrait de 2026  | `risks_indicators`      |
-| Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration |
-| pour sa table et ses lignes de `sources` et `indicators`, un test dans     |
-| `scripts/pipeline/tests/`.                                                 |
+| Thème        | Source                          | Années           | Table                   |
+| ------------ | ------------------------------- | ---------------- | ----------------------- |
+| `sales`      | DVF géolocalisée                | 2021 à 2026      | `sales_indicators`      |
+| `income`     | Filosofi (INSEE)                | 2023             | `income_indicators`     |
+| `population` | Recensement, population         | 2012, 2017, 2023 | `population_indicators` |
+| `employment` | Recensement, emploi             | 2012, 2017, 2023 | `employment_indicators` |
+| `housing`    | Recensement, logement           | 2012, 2017, 2023 | `housing_indicators`    |
+| `facilities` | Base permanente des équipements | 2025             | `facilities_indicators` |
+| `rents`      | Carte des loyers                | 2025             | `rents_indicators`      |
+| `risks`      | GASPAR (Géorisques)             | extrait de 2026  | `risks_indicators`      |
+
+Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
+pour sa table et ses lignes de `sources` et `indicators`, un test dans
+`scripts/pipeline/tests/`.
 
 ## Lancer
 
