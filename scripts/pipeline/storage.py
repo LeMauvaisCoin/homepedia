@@ -57,7 +57,9 @@ def bronze(source: str, how: dict) -> tuple[list[str], str]:
         if s["source"] == source and how.get("file") in (None, s["filename"])
     ]
     version = entry.get("version") or latest(entry["dataset"])[1]
-    return [f"raw/{entry['dataset']}/{version}/{entry['filename']}"], version
+    # The collector compresses the entries it marks `gzip`.
+    name = entry["filename"] + (".gz" if entry.get("gzip") else "")
+    return [f"raw/{entry['dataset']}/{version}/{name}"], version
 
 
 def collected(name: str) -> tuple[str, str]:

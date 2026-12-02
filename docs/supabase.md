@@ -68,6 +68,12 @@ lance le lint SQL, les tests d'intégration et les scénarios Playwright.
 | `fibre_indicators`              | Locaux et locaux raccordables à la fibre par territoire                     |
 | `radon_indicators`              | Classe de potentiel radon par commune ou arrondissement                     |
 | `condominiums_indicators`       | Copropriétés immatriculées et leurs lots par territoire                     |
+| `construction_indicators`       | Autorisations et logements autorisés par territoire et année                |
+| `social_housing_indicators`     | Logements sociaux et leurs étiquettes énergie par territoire                |
+| `high_schools_indicators`       | Lycées, taux de réussite et valeur ajoutée par commune et session           |
+| `water_indicators`              | Prélèvements du contrôle sanitaire de l'eau et non-conformités par commune  |
+| `coastline_indicators`          | Communes inscrites au décret sur le recul du trait de côte                  |
+| `land_cover_indicators`         | Hectares par grand poste d'occupation du sol et par territoire              |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les

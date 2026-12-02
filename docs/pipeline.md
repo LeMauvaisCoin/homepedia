@@ -70,6 +70,17 @@ Thèmes de la vague P1, sur cinq ans :
 | `radon`              | Potentiel radon (IRSN)                    | zonage 2018 | `radon_indicators`              |
 | `condominiums`       | Registre des copropriétés (RNIC)          | nov. 2026   | `condominiums_indicators`       |
 
+Thèmes de la vague P2 :
+
+| Thème            | Source                                          | Années           | Table                       |
+| ---------------- | ----------------------------------------------- | ---------------- | --------------------------- |
+| `construction`   | Sitadel, autorisations créant des logements     | 2021 à 2025      | `construction_indicators`   |
+| `social_housing` | RPLS, logements sociaux                         | 1er janvier 2025 | `social_housing_indicators` |
+| `high_schools`   | Résultats des lycées généraux et technologiques | 2021 à 2025      | `high_schools_indicators`   |
+| `water`          | Contrôle sanitaire de l'eau distribuée          | 2025             | `water_indicators`          |
+| `coastline`      | Communes du décret 2026-95 (trait de côte)      | 2026             | `coastline_indicators`      |
+| `land_cover`     | CORINE Land Cover par commune                   | 2018             | `land_cover_indicators`     |
+
 Une série annuelle est publiée sur ses cinq dernières années, la fenêtre des
 ventes DVF : une ligne par commune et par an pèse environ 170 octets en base,
 et la base gratuite est limitée à 500 Mo. Le silver garde toutes les années ;
@@ -429,11 +440,12 @@ calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
 territoires ont une classe ; les communes créées depuis sous un nouveau code,
 et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
 
-Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon : le
-fichier donne la classe 1 au 1er arrondissement (`69381`) et la classe 3 au
-9e (`69389`), le seul des neuf. Un rapport fait pour la commune de Lyon
-entière peut donc afficher un potentiel important alors que le 1er est en
-classe 1. C'est une explication probable, non vérifiée auprès de Géorisques.
+Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon,
+levée le 2 décembre 2026 : l'API Géorisques donne, comme le fichier, la classe
+1 au 1er arrondissement (`69381`) et la classe 3 au 9e (`69389`), le seul des
+neuf. Le rapport de risques, lui, affiche le statut de la commune entière
+(« important »), même demandé pour le 1er : les deux ne se contredisent pas,
+ils ne parlent pas du même territoire.
 
 ## Copropriétés (RNIC)
 
@@ -464,6 +476,116 @@ donc une copropriété non immatriculée manque ; la période de construction
 n'est pas renseignée pour près d'un quart des lignes ; « sans mandat en
 cours » décrit ce qui est déclaré au registre (277 814 copropriétés), pas
 forcément une copropriété sans syndic.
+
+## Permis de construire (Sitadel)
+
+Source : le fichier Sitadel des autorisations d'urbanisme qui créent des
+logements, une ligne par autorisation depuis 2013 (1 950 492 lignes), avec son
+état : 2 autorisée, 4 annulée, 5 commencée, 6 terminée.
+
+- Silver : une ligne par autorisation. Exclusions : `out_of_cog` (38 lignes),
+  puis `cancelled`, les autorisations annulées (111 260).
+- Gold : par commune, département, région et France, et par année
+  d'autorisation de 2021 à 2025 : autorisations, logements autorisés, dont
+  individuels et collectifs, et logements dont le chantier est déclaré
+  commencé ou terminé.
+
+Règles : un ancien code de commune est compté dans la commune qui le porte en
+2025 (15 804 lignes) ; une commune sans autorisation une année reçoit sa
+ligne à zéro, le fichier étant exhaustif ; un même numéro sous deux types
+d'autorisation (permis et déclaration préalable) fait deux autorisations.
+Sitadel ne donne pas l'arrondissement.
+
+Limites à afficher : une autorisation n'est pas un logement construit ; les
+ouvertures de chantier sont déclarées par le titulaire, tard ou jamais, donc
+`started_dwellings` est un minimum, surtout pour les années récentes. La
+surface habitable n'est pas publiée : elle vaut `0` dans beaucoup de lignes
+qui créent pourtant des logements.
+
+## Logements sociaux (RPLS)
+
+Source : le répertoire des logements locatifs des bailleurs sociaux au
+1er janvier 2025, une ligne par logement (5 416 826 lignes). Aucun code hors
+COG ni ancien code.
+
+- Silver : une ligne par logement.
+- Gold, à tous les niveaux : logements sociaux, dont individuels, en quartier
+  prioritaire, construits depuis 2015, avec une étiquette énergie, et classés
+  E, F ou G.
+
+Le répertoire est exhaustif : une commune du COG sans logement social reçoit
+sa ligne à zéro (18 074 communes). Un logement d'un arrondissement compte
+aussi dans sa commune. L'étiquette énergie manque pour 657 670 logements, et
+presque partout à La Réunion : le nombre classé E, F ou G se rapporte aux
+logements avec étiquette, pas au parc. La part du parc social se calcule à la
+lecture avec les logements du recensement.
+
+## Lycées (résultats et valeur ajoutée)
+
+Source : les indicateurs de résultat des lycées généraux et technologiques,
+une ligne par lycée et par session du baccalauréat depuis 2012.
+
+- Silver : une ligne par lycée et session.
+- Gold : par commune ou arrondissement et par session de 2021 à 2025, les
+  lycées, dont publics, les candidats présents, le taux de réussite et sa
+  valeur ajoutée, pondérés par les candidats.
+
+La valeur ajoutée est l'écart entre le taux de réussite et celui attendu
+compte tenu des élèves accueillis : `0` est une vraie valeur, « conforme à
+l'attendu » ; vide, elle n'est pas publiée pour ce lycée. Seules les communes
+qui ont un lycée ont une ligne (1 102 communes en 2025). Un lycée d'un
+arrondissement compte aussi dans sa commune. Aucun niveau au-dessus.
+
+## Eau potable (contrôle sanitaire)
+
+Source : l'archive 2025 du contrôle sanitaire de l'eau distribuée, dont deux
+fichiers sont lus : les prélèvements faits sur chaque réseau de distribution,
+avec leur conclusion, et les réseaux qui desservent chaque commune. Le
+troisième, une ligne par mesure (2 Go), n'est pas lu : une mesure sous la
+limite de détection y vaut `0`, un faux zéro.
+
+- Silver : une ligne par commune, réseau et prélèvement (1 628 018 lignes).
+- Gold : par commune, ses réseaux, leurs prélèvements de l'année, et ceux qui
+  ne respectent pas une limite de qualité bactériologique ou
+  physico-chimique, ou qui relèvent d'une dérogation.
+
+Règles : un prélèvement décrit un réseau, pas une commune. Une commune reçoit
+les prélèvements de tous les réseaux qui la desservent, faits chez elle ou
+ailleurs, et un réseau compte dans chacune de ses communes : aucun niveau
+au-dessus de la commune, la somme compterait un prélèvement plusieurs fois.
+Paris est desservi par quatre réseaux par quartiers, non rattachés aux
+arrondissements. Un ancien code de commune rejoint la commune qui le porte.
+
+Codes de conclusion, d'après la documentation de l'éditeur
+(`eau-distrib-documentation.pdf`) : `C` conforme, `N` non conforme, `D`
+conforme dans le cadre d'une dérogation, `S` sans objet, aucun paramètre de
+ce type n'ayant été mesuré.
+
+## Trait de côte
+
+Source : la liste des communes du décret 2026-95, qui doivent adapter leur
+urbanisme au recul du trait de côte : 371 communes, toutes dans le COG 2025.
+
+Gold : une ligne par commune du COG, inscrite ou non, avec l'année du premier
+décret qui l'a inscrite (2022, 2023, 2024 ou 2026). Une commune non inscrite
+vaut « non » : la liste est fermée. Elle ne mesure pas le recul.
+
+## Occupation du sol (CORINE Land Cover)
+
+Source : les surfaces par commune et par grand poste d'occupation du sol,
+un fichier pour la métropole et un pour les départements d'outre-mer, dans
+les communes de 2010. Dernier millésime : 2018.
+
+- Silver : les lignes de tous les millésimes (1990 à 2018, versions révisées
+  comprises).
+- Gold : 2018, par commune, département, région et France : hectares
+  artificialisés, agricoles, de forêts et milieux semi-naturels, de zones
+  humides et de surfaces en eau.
+
+Une commune de 2010 fusionnée depuis est sommée dans la commune qui la porte
+en 2025 (1 014 codes). Un code hors COG est exclu (`60455`). CORINE ne voit
+pas un objet de moins de 25 ha : le bâti diffus est sous-estimé. Le poste
+« pas de donnée » de l'outre-mer n'est pas publié.
 
 ## Énergie (DPE)
 
@@ -515,6 +637,7 @@ uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anc
 uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
 uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
 uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
+uv run scripts/pipeline/tests/test_supply_environment.py # permis, logement social, lycées, eau, sols
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -555,3 +678,9 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `fibre`              | 34 919        | 35 040      |
 | `radon`              | 36 093        | 34 911      |
 | `condominiums`       | 658 085       | 35 040      |
+| `construction`       | 1 950 492     | 174 975     |
+| `social_housing`     | 5 416 826     | 35 040      |
+| `high_schools`       | 32 485        | 5 663       |
+| `water`              | 1 628 018     | 34 810      |
+| `coastline`          | 371           | 34 875      |
+| `land_cover`         | 286 788       | 34 992      |
