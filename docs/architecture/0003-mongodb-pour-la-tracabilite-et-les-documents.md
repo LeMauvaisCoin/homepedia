@@ -30,7 +30,7 @@ l'API n'y accèdent pas : seuls les scripts et les jobs Databricks y écrivent.
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `manifests`  | chaque run du collecteur (`scripts/bronze`)                                      | un fichier d'un run : source, URL, clé R2, taille, SHA-256, statut, erreur |
 | `rejects`    | les jobs de traitement ([LEM-19](https://linear.app/lemauvaiscoin/issue/LEM-19)) | une ligne écartée : jeu, version, ligne d'origine, motif, run              |
-| `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | un règlement : document GPU, territoire, texte extrait, résultats          |
+| `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | une page de règlement : plan, version GPU, fichier, page, texte            |
 
 `rejects` : au-delà de quelques milliers de lignes écartées, le job y écrit un
 document par run, jeu, période et motif, avec l'effectif ; les lignes
@@ -38,7 +38,12 @@ elles-mêmes restent dans le silver, avec leur motif ([pipeline.md](../pipeline.
 
 `manifests` : `_id` = `<run>/<clé R2>`, champs `run` et `run_at` ajoutés à
 l'entrée du manifeste ; index `(key, run_at desc)` et `(source, status)`. Les
-structures de `rejects` et `plu_corpus` seront fixées par leurs tickets.
+structures de `rejects` et `plu_corpus` sont fixées par leurs tickets.
+
+`plu_corpus` (amendement du 2 décembre 2026) : un document par page et non par
+règlement, `_id` = `<plan>/<version GPU>/<fichier>#<page>`, pour citer une page
+et rester loin de la limite de 16 Mo par document. Index `(plan, file, page)`
+et index plein texte en français sur `text`.
 
 Ce qui n'y va pas :
 

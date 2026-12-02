@@ -89,6 +89,8 @@ lance les tests d'intégration et les scénarios Playwright.
 | `water_indicators`              | Prélèvements du contrôle sanitaire de l'eau et non-conformités par commune  |
 | `coastline_indicators`          | Communes inscrites au décret sur le recul du trait de côte                  |
 | `land_cover_indicators`         | Hectares par grand poste d'occupation du sol et par territoire              |
+| `addresses_indicators`          | Adresses, voies et adresses certifiées de la BAN par territoire             |
+| `urban_zones`                   | Zones des PLU et PLUi : type, libellé et polygone, rattachées à une commune |
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les
