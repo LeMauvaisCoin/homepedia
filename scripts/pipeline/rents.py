@@ -9,7 +9,7 @@ included, predicted from listings.
 
 A rent cannot be summed or averaged: a former commune code is excluded
 (`former_code`) rather than merged into its commune, and no other level is
-computed. The self-check is in `tests/test_rents.py`.
+computed. The self-check is in `tests/test_rents_risks.py`.
 """
 
 SILVER_SQL = """

@@ -44,6 +44,8 @@ Ouvrir l’URL affichée pour `homepedia` (`bun run dev:urls` pour la retrouver)
 | `apps/api`            | API FastAPI/Pydantic, dépendances gérées par uv           |
 | `packages/api-client` | Client TypeScript généré depuis le contrat OpenAPI        |
 | `database`            | Image PostgreSQL/PostGIS, migrations SQL et jeu d’exemple |
+| `scripts/bronze`      | Collecte des sources vers R2                              |
+| `scripts/pipeline`    | Jobs Databricks silver et gold, publication en base       |
 | `tools/oxlint`        | Plugin Oxlint anti-slop vendorisé                         |
 
-Avant de pousser : `bun run check`. Guides : [développement local](docs/local-development.md), [contrat de l’API](docs/api-contract.md), [base de données et migrations](docs/database.md), [qualité, hooks et CI](docs/quality.md). Les consignes pour les agents sont dans [AGENTS.md](AGENTS.md).
+Avant de pousser : `bun run check`. Guides : [développement local](docs/local-development.md), [contrat de l’API](docs/api-contract.md), [base de données et migrations](docs/database.md), [collecte des sources](docs/bronze.md), [pipeline et lancement des Jobs](docs/pipeline.md), [qualité, hooks et CI](docs/quality.md). Les consignes pour les agents sont dans [AGENTS.md](AGENTS.md).

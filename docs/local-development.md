@@ -94,8 +94,9 @@ brutal ne doit être retiré qu’une fois les processus Portless concernés arr
 | `database`            | PostgreSQL 17 + PostGIS                   | `bun run db:start` | base `127.0.0.1:55322`       |
 | `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate` | —                            |
 
-`apps/mcp`, `apps/docs` et `pipelines` arriveront avec leurs tickets : le
-dépôt ne contient pas de package sans consommateur.
+`apps/mcp` et `apps/docs` arriveront avec leurs tickets : le dépôt ne
+contient pas de package sans consommateur. La collecte et les Jobs sont dans
+`scripts/` ([bronze.md](bronze.md), [pipeline.md](pipeline.md)).
 
 Chaque application porte ses propres scripts (`package.json`) ; Turborepo les
 orchestre depuis la racine. `dev` est persistant et jamais mis en cache, tout
@@ -133,8 +134,9 @@ chargé dans une base hébergée.
 
 ## Services externes
 
-Aucun n'est nécessaire pour explorer le jeu d'exemple. Les fonctions
-suivantes en demanderont un lorsqu'elles seront livrées :
+Aucun n'est nécessaire pour explorer le jeu d'exemple. La collecte et les
+Jobs utilisent déjà R2, MongoDB et Databricks ([pipeline.md](pipeline.md)) ;
+les autres fonctions demanderont leur service lorsqu'elles seront livrées :
 
 | Fonction                                     | Service                         | Ticket                                                  |
 | -------------------------------------------- | ------------------------------- | ------------------------------------------------------- |

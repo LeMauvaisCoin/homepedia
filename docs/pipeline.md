@@ -92,26 +92,90 @@ pour sa table et ses lignes de `sources` et `indicators`, un test dans
 
 ## Lancer
 
-Variables : celles du bronze (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-`MONGODB_URI`), un profil Databricks `homepedia` dans `~/.databrickscfg`, et
-`DATABASE_URL` pour les deux scripts qui écrivent en base. Le Job lit R2 avec
-les secrets du scope Databricks `homepedia`.
+### Une fois par poste
+
+1. **Secrets locaux** : `cp .env.example .env` à la racine, puis remplir
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` et `MONGODB_URI`. Bastien les
+   transmet ; ils ne vont jamais dans Git. `bun run setup` ne crée que les
+   `.env` des applications.
+2. **Databricks** : installer la
+   [CLI Databricks](https://docs.databricks.com/aws/fr/dev-tools/cli/install),
+   puis `databricks auth login --host <adresse du workspace> --profile homepedia`.
+   Le jeton OAuth reste dans `~/.databrickscfg`. Le workspace est celui de
+   Bastien (Free Edition) : lui demander l'adresse et une invitation.
+3. **Secrets du Job** : le Job lit R2 avec le scope Databricks `homepedia`,
+   clés `r2-access-key-id` et `r2-secret-access-key`. Il existe déjà dans le
+   workspace partagé. Dans un autre workspace :
+
+   ```sh
+   databricks secrets create-scope homepedia --profile homepedia
+   databricks secrets put-secret homepedia r2-access-key-id --profile homepedia
+   databricks secrets put-secret homepedia r2-secret-access-key --profile homepedia
+   ```
+
+4. **Base locale** : `bun run db:start` ([database.md](database.md)).
+
+### Un thème, de bout en bout
+
+Dans cet ordre, depuis la racine du dépôt :
 
 ```sh
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
-uv run --env-file .env scripts/pipeline/geography.py
-uv run --env-file .env scripts/pipeline/run.py sales          # affiche la clé gold
-uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.parquet
+uv run --env-file .env scripts/pipeline/geography.py                          # 1. territoires
+uv run --env-file .env scripts/pipeline/run.py sales                          # 2. Job, affiche la clé gold
+uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.parquet    # 3. contrôle
+uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.parquet    # 4. base
 ```
+
+1. `geography.py` charge les territoires dans la base désignée par
+   `DATABASE_URL` et écrit les codes de commune dans R2. À faire une fois par
+   base, et après un changement de millésime. Sans lui, `publish.py` ne trouve
+   aucun territoire et s'arrête sans rien publier.
+2. `run.py <thème>` soumet le Job et attend sa fin, 60 minutes au plus. Sans
+   argument, il liste les thèmes. Il affiche quatre lignes : les lignes du
+   silver et sa clé, celles qui sont gardées, les lignes du gold et sa clé, et
+   le nombre d'effectifs d'exclusion copiés dans MongoDB (`homepedia.rejects`).
+   Le run se suit dans Databricks, « Job runs », sous le nom
+   `homepedia-<thème>`.
+3. `compare.py` rejoue le thème avec DuckDB et doit afficher zéro écart
+   ([Vérifier](#vérifier)). Il télécharge le bronze du thème dans
+   `.cache/pipeline/`. À faire après tout changement de requête ; inutile pour
+   une simple relance.
+4. `publish.py` charge le gold dans `<thème>_indicators` et bascule la
+   publication. Il refuse une clé gold d'un autre thème.
 
 `DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
 dans une base hébergée est une décision humaine, comme y appliquer les
 migrations ([database.md](database.md)).
 
-Chaque étape se relance sans effet de bord : `geography.py` met à jour les
-territoires en place, le Job réécrit ses fichiers, `publish.py` crée une
-nouvelle publication. Lancer les Jobs l'un après l'autre : deux `run.py`
-simultanés se disputent le dépôt de `job.py`.
+Pour tous les thèmes, enchaîner `run.py` puis `publish.py` thème par thème :
+il n'y a pas de commande globale.
+
+### Quand ça échoue
+
+- **Le Job échoue ou dépasse 60 minutes** : lire l'erreur dans Databricks
+  (« Job runs »), corriger, relancer `run.py`. Chaque étape se relance sans
+  effet de bord : `geography.py` met à jour les territoires en place, le Job
+  réécrit ses fichiers, `publish.py` crée une nouvelle publication.
+- **MongoDB ne répond pas** : `run.py` a déjà affiché les clés silver et gold,
+  le gold est utilisable. Seule la copie des effectifs exclus manque ;
+  relancer `run.py` pour la refaire.
+- **`compare.py` affiche des écarts** : ne pas publier. Les deux moteurs ne
+  lisent pas la requête de la même façon : corriger la requête, relancer le
+  Job, comparer à nouveau.
+- **Deux `run.py` du même thème en même temps** se disputent le plan du Job
+  dans le volume Databricks : en lancer un seul par thème.
+- **Une collecte partielle** : le Job lit la dernière version du bronze. Une
+  reprise de `paged.py` un autre jour sans `--day` crée une version incomplète
+  ([bronze.md](bronze.md)). `run.py` s'arrête alors (« lacks N files ») quand
+  il manque à cette version un fichier de la précédente : finir la collecte
+  avec `--day <version>`. Une toute première version n'a rien à quoi être
+  comparée.
+- **Une collecte entre `run.py` et `publish.py`** ne fausse pas la
+  traçabilité : `run.py` note la clé bronze lue dans
+  `gold/<thème>/<run>/bronze.json`, et `publish.py` enregistre cette version.
+  Un gold antérieur à ce fichier est enregistré avec la dernière version du
+  bronze, avec un avertissement.
 
 ## Ventes (DVF)
 
@@ -235,8 +299,18 @@ propriétaires) se calculent à la lecture depuis les effectifs.
 
 `publish.py` charge les indicateurs d'un thème sous une nouvelle publication, retire la
 précédente et publie la nouvelle dans une seule transaction. La publication
-retirée est gardée jusqu'à la suivante, pour revenir en arrière en rebasculant
-les statuts.
+retirée est gardée jusqu'à la suivante. Pour revenir en arrière, rebasculer
+les statuts dans une seule transaction (une seule publication `published`
+par thème) :
+
+```sql
+begin;
+update public.publications set status = 'withdrawn'
+  where scope = 'sales' and status = 'published';
+update public.publications set status = 'published'
+  where id = <identifiant de la publication retirée>;
+commit;
+```
 
 ## Loyers (carte des loyers 2025)
 
