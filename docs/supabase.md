@@ -14,8 +14,8 @@ jamais : voir [ADR-0001](architecture/0001-supabase-reserve-a-l-api.md).
 ```sh
 bunx supabase migration new <nom_en_snake_case> --workdir .
 # éditer supabase/migrations/<horodatage>_<nom>.sql
-bun run supabase:reset        # rejoue tout depuis zéro, seed compris
-bun run supabase:lint         # plpgsql_check sur le schéma public
+bun run db:reset        # rejoue tout depuis zéro, seed compris
+bun run db:lint         # plpgsql_check sur le schéma public
 bun run generate              # régénère tables.py depuis la base migrée
 bun run test:integration
 ```
@@ -25,7 +25,7 @@ Règles :
 - une migration fusionnée ne se modifie plus : corriger par une nouvelle ;
 - toute nouvelle table active la RLS sans policy (ADR-0001) ;
 - les codes géographiques sont des `text`, jamais des entiers ;
-- après `bun run supabase:reset`, lancer `bun run generate` et committer
+- après `bun run db:reset`, lancer `bun run generate` et committer
   `apps/api/src/homepedia_api/tables.py` avec la migration
   ([ADR-0002](architecture/0002-requetes-sqlalchemy-core.md)) ;
 - rester compatible avec la version précédente de l'API le temps d'un

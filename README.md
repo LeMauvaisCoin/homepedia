@@ -31,7 +31,7 @@ Prérequis : [Bun](https://bun.sh) 1.4.0, Node.js 24, [uv](https://docs.astral.s
 ```sh
 bun install              # dépendances JavaScript et hooks Git
 bun run setup            # fichiers .env locaux et environnement Python
-bun run supabase:start   # PostgreSQL/PostGIS local : migrations + jeu d’exemple
+bun run db:start   # PostgreSQL/PostGIS local : migrations + jeu d’exemple
 bun run dev              # URL HTTPS locales et ports libres avec Portless
 bun run dev:tailnet      # accès depuis le Mac via Tailscale
 ```

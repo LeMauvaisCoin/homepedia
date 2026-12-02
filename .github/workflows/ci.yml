@@ -71,7 +71,7 @@ jobs:
         run: bunx supabase db start --workdir .
 
       - name: SQL schema lint
-        run: bun run supabase:lint
+        run: bun run db:lint
 
       - name: SQLAlchemy tables, OpenAPI contract and TypeScript client up to date
         run: bun run generate:check
@@ -112,4 +112,4 @@ jobs:
 
       - name: Stop the local database
         if: always()
-        run: bun run supabase:stop
+        run: bun run db:stop

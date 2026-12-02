@@ -35,7 +35,7 @@ Before changing:
 - `bun run format`, `bun run knip`.
 - `bun run generate`, `bun run generate:check`, `bun run test:integration` and
   `bun run test:e2e` need the local database:
-  `bun run supabase:start`.
+  `bun run db:start`.
 
 ## Conventions
 

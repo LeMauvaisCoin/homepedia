@@ -21,7 +21,7 @@ La CLI Supabase, Turborepo, Oxlint et Playwright sont installés par
 ```sh
 bun install              # dépendances JavaScript et hooks Git
 bun run setup            # apps/*/.env depuis .env.example, puis uv sync
-bun run supabase:start   # PostgreSQL local : migrations + jeu d'exemple
+bun run db:start   # PostgreSQL local : migrations + jeu d'exemple
 bun run dev              # API et frontend via Portless, avec rechargement
 ```
 
@@ -87,12 +87,12 @@ brutal ne doit être retiré qu’une fois les processus Portless concernés arr
 
 ## Applications
 
-| Chemin                | Application                               | Démarrage seul           | Adresse locale                                          |
-| --------------------- | ----------------------------------------- | ------------------------ | ------------------------------------------------------- |
-| `apps/web`            | Frontend React/Vite (SPA)                 | `bun run dev:web`        | URL Portless `homepedia`                                |
-| `apps/api`            | API FastAPI                               | `bun run dev:api`        | URL Portless `api.homepedia`                            |
-| `supabase`            | PostgreSQL 17 + PostGIS, Studio           | `bun run supabase:start` | base `127.0.0.1:55322`, Studio <http://127.0.0.1:55323> |
-| `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate`       | —                                                       |
+| Chemin                | Application                               | Démarrage seul     | Adresse locale                                          |
+| --------------------- | ----------------------------------------- | ------------------ | ------------------------------------------------------- |
+| `apps/web`            | Frontend React/Vite (SPA)                 | `bun run dev:web`  | URL Portless `homepedia`                                |
+| `apps/api`            | API FastAPI                               | `bun run dev:api`  | URL Portless `api.homepedia`                            |
+| `supabase`            | PostgreSQL 17 + PostGIS, Studio           | `bun run db:start` | base `127.0.0.1:55322`, Studio <http://127.0.0.1:55323> |
+| `packages/api-client` | Client TypeScript généré (pas de serveur) | `bun run generate` | —                                                       |
 
 `apps/mcp`, `apps/docs` et `pipelines` arriveront avec leurs tickets : le
 dépôt ne contient pas de package sans consommateur.
@@ -111,8 +111,8 @@ comme les tâches qui touchent la base (`test:integration`, `test:e2e`).
 | `bun run test:integration` | Tests de l'API contre la base locale                                |
 | `bun run test:e2e`         | Scénarios Playwright : build du frontend, API et base locale        |
 | `bun run generate`         | Tables SQLAlchemy (base locale), contrat OpenAPI, client TypeScript |
-| `bun run supabase:reset`   | Reconstruit la base depuis les migrations et le seed                |
-| `bun run supabase:stop`    | Arrête la pile locale                                               |
+| `bun run db:reset`         | Reconstruit la base depuis les migrations et le seed                |
+| `bun run db:stop`          | Arrête la pile locale                                               |
 
 Première exécution des scénarios : `bunx playwright install chromium` depuis
 `apps/web`. Ils utilisent leurs propres ports (API 8100, frontend 4173) et ne
@@ -162,4 +162,4 @@ OpenAPI ne lit aucune variable et fonctionne hors ligne.
 - **Port 5532x occupé** : une autre pile Supabase utilise les mêmes ports ;
   les ports de Homepedia sont fixés dans `supabase/config.toml`.
 - **`connection refused` sur `/health/ready`** : la base n'est pas démarrée
-  (`bun run supabase:start`). `/health` répond sans base.
+  (`bun run db:start`). `/health` répond sans base.
