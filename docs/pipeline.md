@@ -435,8 +435,13 @@ code hors COG ni ancien code.
 
 - Silver : toutes les lignes, typées.
 - Gold : une ligne par territoire et par an de 2021 à 2025, une colonne par
-  indicateur, plus la population qui sert au taux pour mille habitants,
-  calculé à la lecture.
+  indicateur, plus la population et le nombre de logements qui servent aux
+  taux, calculés à la lecture.
+
+Le ministère rapporte les cambriolages de logement au nombre de logements
+(`dwellings`), pas à la population : à Ambérieu-en-Bugey en 2025, 4,14 pour
+mille logements, contre 2,07 pour mille habitants. Les autres indicateurs se
+rapportent à la population.
 
 Trois états : un nombre trop faible n'est pas diffusé (`ndiff`), la valeur est
 vide ; `0` est un vrai zéro ; toutes les communes ont leur ligne. En 2025,
@@ -515,9 +520,12 @@ ou arrondissement et sa classe de 1 à 3.
 
 Une classe ne se somme pas : un ancien code de commune est exclu
 (`former_code`, 1 014 lignes) plutôt que fondu, et aucun autre niveau n'est
-calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
+calculé. 167 lignes de collectivités hors COG sont exclues. 34 912
 territoires ont une classe ; les communes créées depuis sous un nouveau code,
 et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
+
+Le fichier donne à Sada (Mayotte) le code de sa voisine Chiconi, `97605` :
+le silver lui rend le sien, `97616`, sinon Sada n'aurait aucune ligne.
 
 Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon,
 levée le 2 décembre 2026 : l'API Géorisques donne, comme le fichier, la classe
@@ -838,7 +846,7 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `middle_schools`     | 21 061        | 11 476      |
 | `medical_access`     | 104 808       | 105 027     |
 | `fibre`              | 34 919        | 35 040      |
-| `radon`              | 36 093        | 34 911      |
+| `radon`              | 36 093        | 34 912      |
 | `condominiums`       | 658 085       | 35 040      |
 | `construction`       | 1 950 492     | 174 975     |
 | `social_housing`     | 5 416 826     | 35 040      |

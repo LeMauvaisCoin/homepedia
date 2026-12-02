@@ -18,16 +18,23 @@ select
   c.territory_code as code,
   2019 as year,
   try_cast(r.classe_potentiel as int) as radon_class,
-  lpad(r.insee_com, 5, '0') as source_code,
+  r.source_code,
   case
     when c.source_code is null then 'out_of_cog'
-    when c.territory_code <> lpad(r.insee_com, 5, '0') then 'former_code'
+    when c.territory_code <> r.source_code then 'former_code'
   end as exclusion
-from rows r
-left join codes c on c.source_code = lpad(r.insee_com, 5, '0')
+from (
+  -- The file gives Sada the code of its neighbour Chiconi (97605): Sada is 97616.
+  select *,
+    case when insee_com = '97605' and lower(nom_comm) = 'sada' then '97616'
+      else lpad(insee_com, 5, '0')
+    end as source_code
+  from rows
+) r
+left join codes c on c.source_code = r.source_code
 """
 
-# A code given twice (Mayotte) keeps its highest class.
+# A code given twice (Saint-Pierre-et-Miquelon, outside the COG) keeps its highest class.
 GOLD_SQL = """
 select level, code, year, max(radon_class) as radon_class
 from silver

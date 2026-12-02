@@ -63,14 +63,33 @@ def check_crime() -> None:
         "crime",
         {
             "rows": (
-                "CODGEO_2026 annee indicateur unite_de_compte nombre est_diffuse insee_pop",
+                "CODGEO_2026 annee indicateur unite_de_compte nombre est_diffuse insee_pop"
+                " insee_log",
                 [
-                    ("01001", "2025", "Cambriolages de logement", "Infraction", "4", "diff", "767"),
+                    (
+                        "01001",
+                        "2025",
+                        "Cambriolages de logement",
+                        "Infraction",
+                        "4",
+                        "diff",
+                        "767",
+                        "350",
+                    ),
                     # A true zero, and a count the ministry does not publish.
-                    ("01001", "2025", "Vols avec armes", "Infraction", "0", "diff", "767"),
-                    ("01001", "2025", "Violences sexuelles", "Victime", "NA", "ndiff", "767"),
+                    ("01001", "2025", "Vols avec armes", "Infraction", "0", "diff", "767", "350"),
+                    (
+                        "01001",
+                        "2025",
+                        "Violences sexuelles",
+                        "Victime",
+                        "NA",
+                        "ndiff",
+                        "767",
+                        "350",
+                    ),
                     # An accent, an apostrophe, and two indicators that start alike.
-                    ("01001", "2025", "Vols de véhicule", "Véhicule", "2", "diff", "767"),
+                    ("01001", "2025", "Vols de véhicule", "Véhicule", "2", "diff", "767", "350"),
                     (
                         "01001",
                         "2025",
@@ -79,8 +98,18 @@ def check_crime() -> None:
                         "3",
                         "diff",
                         "767",
+                        "350",
                     ),
-                    ("01001", "2025", "Usage de stupéfiants", "Mis en cause", "7", "diff", "767"),
+                    (
+                        "01001",
+                        "2025",
+                        "Usage de stupéfiants",
+                        "Mis en cause",
+                        "7",
+                        "diff",
+                        "767",
+                        "350",
+                    ),
                     (
                         "01001",
                         "2025",
@@ -89,17 +118,36 @@ def check_crime() -> None:
                         "5",
                         "diff",
                         "767",
+                        "350",
                     ),
                     # Not published: a year before the window, and an unknown commune.
-                    ("01001", "2020", "Cambriolages de logement", "Infraction", "9", "diff", "760"),
-                    ("99999", "2025", "Cambriolages de logement", "Infraction", "1", "diff", "10"),
+                    (
+                        "01001",
+                        "2020",
+                        "Cambriolages de logement",
+                        "Infraction",
+                        "9",
+                        "diff",
+                        "760",
+                        "349",
+                    ),
+                    (
+                        "99999",
+                        "2025",
+                        "Cambriolages de logement",
+                        "Infraction",
+                        "1",
+                        "diff",
+                        "10",
+                        "5",
+                    ),
                 ],
             )
         },
     )
     assert gold == {
         ("commune", "01001", 2025): (
-            *(767, None, None, None, 0, None, None, 4, 2, None, 3),
+            *(767, 350, None, None, None, 0, None, None, 4, 2, None, 3),
             *(None, None, None, 7, 5),
         )
     }, gold
@@ -219,22 +267,32 @@ def check_fibre() -> None:
 
 
 def check_radon() -> None:
+    # Two communes of Mayotte, for this check only: other themes give every commune a row.
+    CODES.extend(
+        [
+            ("97605", "commune", "97605", "97605", "976", "06"),
+            ("97616", "commune", "97616", "97616", "976", "06"),
+        ]
+    )
     gold, reasons = run(
         "radon",
         {
             "rows": (
-                "insee_com classe_potentiel",
+                "insee_com classe_potentiel nom_comm",
                 [
                     # The file drops the leading zero.
-                    ("1001", "1"),
+                    ("1001", "1", "a"),
                     # A code given twice keeps its highest class.
-                    ("01002", "2"),
-                    ("01002", "3"),
-                    ("69381", "1"),
+                    ("01002", "2", "b"),
+                    ("01002", "3", "b"),
+                    ("69381", "1", "c"),
                     # A class is not merged: the former code is excluded, its commune keeps its own.
-                    ("49069", "3"),
-                    ("49126", "1"),
-                    ("98735", "1"),
+                    ("49069", "3", "d"),
+                    ("49126", "1", "e"),
+                    ("98735", "1", "f"),
+                    # The file gives Sada the code of Chiconi: each keeps its own row.
+                    ("97605", "3", "chiconi"),
+                    ("97605", "3", "sada"),
                 ],
             )
         },
@@ -244,8 +302,11 @@ def check_radon() -> None:
         ("commune", "01002", 2019): (3,),
         ("arrondissement", "69381", 2019): (1,),
         ("commune", "49126", 2019): (1,),
+        ("commune", "97605", 2019): (3,),
+        ("commune", "97616", 2019): (3,),
     }, gold
-    assert reasons == {"kept": 5, "former_code": 1, "out_of_cog": 1}, reasons
+    assert reasons == {"kept": 7, "former_code": 1, "out_of_cog": 1}, reasons
+    del CODES[-2:]
 
 
 def check_condominiums() -> None:
