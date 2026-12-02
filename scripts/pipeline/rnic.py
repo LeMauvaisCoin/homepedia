@@ -47,13 +47,13 @@ left join codes c on c.source_code = n.source_code
 
 # Registration is mandatory: a commune of the COG without a registration gets
 # its row, with true zeros. The register writes a construction period in two ways (`Avant 1949`,
-# `AVANT_1949`). Without a manager: no mandate, or one that expired without a
-# declared successor.
+# `AVANT_1949`). Without a current mandate: none declared, or an expired one,
+# whether or not a successor is declared (its mandate has not started).
 GOLD_SQL = """
 with kept as (
   select *,
     case when upper(built) like 'AVANT_1949' then 1 else 0 end as old,
-    case when mandate like 'Pas de mandat%' or mandate like '%sans successeur%' then 1 else 0 end
+    case when mandate like 'Pas de mandat%' or mandate like 'Mandat expir%' then 1 else 0 end
       as unmanaged
   from silver where exclusion is null
 ),

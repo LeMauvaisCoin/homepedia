@@ -352,7 +352,17 @@ def check_condominiums() -> None:
                         "Mandat expiré sans successeur déclaré",
                     ),
                     # `commune` fills a missing official code; a former code joins its commune.
-                    ("A4", None, "49069", "3", "2", None, None, "Mandat en cours"),
+                    # An expired mandate is not a current one, even with a declared successor.
+                    (
+                        "A4",
+                        None,
+                        "49069",
+                        "3",
+                        "2",
+                        None,
+                        None,
+                        "Mandat expiré avec successeur déclaré",
+                    ),
                     ("A5", None, None, "3", "2", None, None, "Mandat en cours"),
                     ("A6", "98735", "98735", "3", "2", None, None, "Mandat en cours"),
                 ],
@@ -366,13 +376,13 @@ def check_condominiums() -> None:
         ("arrondissement", "69381", 2026): (1, 10, 0, 0, 1),
         ("arrondissement", "69382", 2026): (0, 0, 0, 0, 0),
         ("commune", "69123", 2026): (1, 10, 0, 0, 1),
-        ("commune", "49126", 2026): (1, 2, 0, 0, 0),
+        ("commune", "49126", 2026): (1, 2, 0, 0, 1),
         ("departement", "01", 2026): (2, 64, 1, 2, 1),
         ("departement", "69", 2026): (1, 10, 0, 0, 1),
-        ("departement", "49", 2026): (1, 2, 0, 0, 0),
+        ("departement", "49", 2026): (1, 2, 0, 0, 1),
         ("region", "84", 2026): (3, 74, 1, 2, 2),
-        ("region", "52", 2026): (1, 2, 0, 0, 0),
-        ("national", "FR", 2026): (4, 76, 1, 2, 2),
+        ("region", "52", 2026): (1, 2, 0, 0, 1),
+        ("national", "FR", 2026): (4, 76, 1, 2, 3),
     }, gold
     assert reasons == {"kept": 4, "duplicate": 1, "missing_commune": 1, "out_of_cog": 1}, reasons
 
