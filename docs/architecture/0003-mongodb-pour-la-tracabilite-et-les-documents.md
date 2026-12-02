@@ -23,8 +23,10 @@ R2 suffit à stocker ces objets, mais pas à les interroger (« tous les
 
 ## Décision
 
-MongoDB Atlas, offre Free (512 Mo), AWS Paris, base `homepedia`. Le front et
-l'API n'y accèdent pas : seuls les scripts et les jobs Databricks y écrivent.
+MongoDB Atlas, offre Free (512 Mo), AWS Paris, base `homepedia`. Les scripts et les jobs Databricks y écrivent. Depuis
+[LEM-32](https://linear.app/lemauvaiscoin/issue/LEM-32), FastAPI lit les
+manifestes et rejets pour son tableau de bord administrateur avec un compte
+en lecture seule. Le frontend passe par l’API.
 
 | Collection   | Rempli par                                                                       | Document                                                                   |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |

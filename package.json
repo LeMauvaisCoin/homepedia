@@ -31,6 +31,8 @@
     "test:e2e": "turbo run test:e2e",
     "generate": "turbo run generate",
     "generate:check": "turbo run generate && git diff --exit-code -- apps/api/src/homepedia_api/tables.py apps/api/openapi.json packages/api-client && test -z \"$(git status --porcelain -- apps/api/src/homepedia_api/tables.py apps/api/openapi.json packages/api-client)\"",
+    "docs:generate": "uv run --package homepedia-api python apps/api/scripts/generate_docs.py",
+    "docs:check": "uv run --package homepedia-api python apps/api/scripts/generate_docs.py --check",
     "format": "oxfmt --write . && uv run ruff format .",
     "format:check": "oxfmt --check . && uv run ruff format --check .",
     "knip": "knip-bun",

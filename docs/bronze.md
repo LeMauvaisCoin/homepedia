@@ -22,6 +22,9 @@ Une nouvelle publication crée donc une nouvelle clé sans écraser l'ancienne.
 
 ## Lancer une collecte
 
+Le [tableau de bord administrateur](administration-collectes.md) donne accès
+au suivi des collectes et aux relances par source.
+
 Variables dans le `.env` à la racine du dépôt (ignoré par Git ; le créer avec
 `cp .env.example .env`, Bastien transmet les valeurs) : `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token R2
 `homepedia-collecteur`) et `MONGODB_URI`.

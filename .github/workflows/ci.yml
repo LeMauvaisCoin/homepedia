@@ -75,6 +75,9 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
 
+      - name: Generated Mintlify references up to date
+        run: bun run docs:check
+
       - name: API integration tests
         run: bun run test:integration
         env:

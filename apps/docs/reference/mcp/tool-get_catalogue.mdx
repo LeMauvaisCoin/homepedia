@@ -1,0 +1,207 @@
+---
+title: "get_catalogue"
+---
+
+List indicator definitions, sources, current publication coverage, methods and limits.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {},
+  "name": "get_catalogue"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "List indicator definitions, sources, current publication coverage, methods and limits.",
+  "inputSchema": {
+    "properties": {},
+    "title": "get_catalogueArguments",
+    "type": "object"
+  },
+  "name": "get_catalogue",
+  "outputSchema": {
+    "$defs": {
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "code",
+          "label",
+          "unit",
+          "definition",
+          "source"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "SalesPublication": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with sales observations, newest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "years",
+          "datasets"
+        ],
+        "title": "SalesPublication",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "homepage_url": {
+            "title": "Homepage Url",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "publisher",
+          "license",
+          "homepage_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "indicators": {
+        "items": {
+          "$ref": "#/$defs/IndicatorDefinition"
+        },
+        "title": "Indicators",
+        "type": "array"
+      },
+      "limits": {
+        "title": "Limits",
+        "type": "string"
+      },
+      "method": {
+        "title": "Method",
+        "type": "string"
+      },
+      "sales_publication": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SalesPublication"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "indicators",
+      "sales_publication",
+      "method",
+      "limits"
+    ],
+    "title": "Catalogue",
+    "type": "object"
+  }
+}
+```

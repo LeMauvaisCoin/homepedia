@@ -6,7 +6,8 @@ by hand. Change the schema in `database/migrations`, then run
 """
 
 from geoalchemy2.types import Geometry
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, MetaData, Numeric, PrimaryKeyConstraint, Table, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, MetaData, Numeric, PrimaryKeyConstraint, Table, Text, UniqueConstraint, Uuid, text
+from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
 
@@ -19,6 +20,20 @@ t_geography_versions = Table(
     Column('is_current', Boolean, nullable=False, server_default=text('false')),
     PrimaryKeyConstraint('code', name='geography_versions_pkey'),
     Index('geography_versions_current_idx', 'is_current', postgresql_where='is_current', unique=True),
+    schema='public'
+)
+
+t_saved_selections = Table(
+    'saved_selections', metadata,
+    Column('id', Uuid, primary_key=True, server_default=text('gen_random_uuid()')),
+    Column('owner_subject', Text, nullable=False),
+    Column('name', Text, nullable=False),
+    Column('selection', JSONB, nullable=False),
+    Column('created_at', DateTime(True), nullable=False, server_default=text('now()')),
+    CheckConstraint('char_length(name) >= 1 AND char_length(name) <= 100', name='saved_selections_name_check'),
+    CheckConstraint("jsonb_typeof(selection) = 'object'::text", name='saved_selections_selection_check'),
+    PrimaryKeyConstraint('id', name='saved_selections_pkey'),
+    Index('saved_selections_owner_created_at_idx', 'owner_subject', 'created_at', 'id'),
     schema='public'
 )
 

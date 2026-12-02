@@ -55,6 +55,7 @@ lance les tests d'intégration et les scénarios Playwright.
 
 | Table                           | Contenu                                                                     |
 | ------------------------------- | --------------------------------------------------------------------------- |
+| `saved_selections`              | Recherches et comparaisons sauvegardées par compte Clerk                    |
 | `geography_versions`            | Millésimes du COG ; un seul courant                                         |
 | `territories`                   | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
 | `territory_code_aliases`        | Anciens codes de commune rattachés à la commune courante                    |
@@ -91,6 +92,8 @@ lance les tests d'intégration et les scénarios Playwright.
 | `land_cover_indicators`         | Hectares par grand poste d'occupation du sol et par territoire              |
 | `addresses_indicators`          | Adresses, voies et adresses certifiées de la BAN par territoire             |
 | `urban_zones`                   | Zones des PLU et PLUi : type, libellé et polygone, rattachées à une commune |
+
+Le schéma privé `collection_queue` contient la file Procrastinate et l’historique des [collectes administrées](administration-collectes.md).
 
 Relations, règles et raisons :
 [ADR-0005](architecture/0005-modele-geographique-millesime.md). Les

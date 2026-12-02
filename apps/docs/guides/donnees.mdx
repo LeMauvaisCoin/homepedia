@@ -1,0 +1,28 @@
+---
+title: Données d’exemple
+---
+
+Le jeu local contient les 12 préfectures d’Auvergne-Rhône-Alpes. Le fichier
+`database/seeds/example_territories.sql` contient un relevé du 18 septembre 2026
+de l’[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif/communes)
+(INSEE/IGN, Licence Ouverte 2.0).
+
+## Dictionnaire
+
+| Champ                            | Définition                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `code`                           | Code géographique officiel. Conservez-le sous forme de chaîne, par exemple `"01053"`. |
+| `level`                          | Niveau géographique. Le jeu d’exemple contient des communes.                          |
+| `name`                           | Nom officiel du territoire.                                                           |
+| `department_code`, `region_code` | Codes officiels du département et de la région.                                       |
+| `population`                     | Population municipale. Une valeur nulle signale une donnée manquante.                 |
+| `longitude`, `latitude`          | Coordonnées du centre en degrés.                                                      |
+
+## Méthodes et limites
+
+L’échantillon sert à vérifier la recherche et la pagination. Les communes
+retenues sont des préfectures. La couverture se limite à une région.
+Pour les indicateurs immobiliers, consultez la méthode, la période, le
+millésime géographique et la couverture de chaque publication dans le catalogue
+de l’API. Les données de ventes et les résultats d’analyse de documents
+d’urbanisme sont absents du jeu d’exemple.

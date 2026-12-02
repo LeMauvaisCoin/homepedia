@@ -6,6 +6,8 @@
     "dist",
     "**/routeTree.gen.ts",
     "apps/api/openapi.json",
+    "apps/docs/docs.json",
+    "apps/docs/reference/**",
     "packages/api-client/src/generated/**",
     "tools/oxlint/anti-slop/**",
     "test-results/**",
