@@ -77,11 +77,15 @@ runners hébergés par GitHub :
 | `check` | Conventional Commits de la PR, formatage, lint typé, typecheck, tests unitaires, build                                                                                        |
 | `e2e`   | Base locale (migrations + seed), tables, contrat et client régénérés sans différence, tests d'intégration de l'API, scénarios Playwright ; rapport en artefact en cas d'échec |
 
+Le job `e2e` vérifie aussi la copie OpenAPI et les pages MCP de Mintlify
+avec `bun run docs:check`. Après avoir changé le contrat ou les outils,
+relancer `bun run docs:generate` et versionner les références obtenues.
+
 Les trois jobs sont à rendre obligatoires dans la protection de `main` et
 `staging`. La CI ne déploie rien et n'applique aucune migration distante.
 
 Le lint SQL (`plpgsql_check`) a disparu avec la CLI Supabase, qui le
 fournissait (amendement de l'[ADR-0001](architecture/0001-supabase-reserve-a-l-api.md)).
-Le schéma ne compte qu'une fonction PL/pgSQL, `reject_active_code_alias`. Le
-remettre demande le paquet `postgresql-17-plpgsql-check` dans
+La fonction `reject_active_code_alias` appartient au schéma public. Les fonctions de
+Procrastinate se trouvent dans le schéma privé `collection_queue`. Rétablir le lint demande le paquet `postgresql-17-plpgsql-check` dans
 `database/Dockerfile`.

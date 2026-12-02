@@ -1,0 +1,299 @@
+---
+title: "list_territories"
+---
+
+Search territories by name or code, with filters and pagination.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "filters": {
+      "q": "lyon"
+    },
+    "limit": 2
+  },
+  "name": "list_territories"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "Search territories by name or code, with filters and pagination.",
+  "inputSchema": {
+    "$defs": {
+      "TerritoryFilters": {
+        "properties": {
+          "department_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Department Code"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "national",
+                  "region",
+                  "departement",
+                  "commune",
+                  "arrondissement"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Territorial level.",
+            "title": "Level"
+          },
+          "order": {
+            "default": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Case-insensitive match on the name or prefix of the code.",
+            "examples": [
+              "lyon"
+            ],
+            "title": "Q"
+          },
+          "region_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Region Code"
+          },
+          "sort": {
+            "default": "name",
+            "enum": [
+              "name",
+              "code",
+              "population"
+            ],
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "title": "TerritoryFilters",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "filters": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TerritoryFilters"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Offset",
+        "type": "integer"
+      }
+    },
+    "title": "list_territoriesArguments",
+    "type": "object"
+  },
+  "name": "list_territories",
+  "outputSchema": {
+    "$defs": {
+      "Territory": {
+        "properties": {
+          "code": {
+            "description": "Official geographic code, kept as a string (leading zeros).",
+            "examples": [
+              "01053"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "01"
+            ],
+            "title": "Department Code"
+          },
+          "geography_version": {
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "latitude": {
+            "examples": [
+              46.2027
+            ],
+            "title": "Latitude",
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "longitude": {
+            "examples": [
+              5.2469
+            ],
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "examples": [
+              "Bourg-en-Bresse"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Municipal population.",
+            "examples": [
+              42372
+            ],
+            "title": "Population"
+          },
+          "region_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "84"
+            ],
+            "title": "Region Code"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "name",
+          "department_code",
+          "region_code",
+          "population",
+          "longitude",
+          "latitude",
+          "geography_version"
+        ],
+        "title": "Territory",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/Territory"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "limit": {
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "title": "Offset",
+        "type": "integer"
+      },
+      "total": {
+        "description": "Number of territories matching the filters.",
+        "title": "Total",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "items",
+      "total",
+      "limit",
+      "offset"
+    ],
+    "title": "TerritoryPage",
+    "type": "object"
+  }
+}
+```

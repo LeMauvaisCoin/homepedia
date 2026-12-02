@@ -53,3 +53,69 @@ compilateur. `@hey-api/openapi-ts` en a besoin : `packages/api-client` épingle
 donc `typescript@6.0.2` pour le seul générateur. Ne pas le remplacer par un
 alias `npm:@typescript/typescript6` : Bun 1.4.0 échoue à résoudre le lockfile
 avec cet alias.
+
+## Exploration publique
+
+| Opération             | Paramètres                                                                                                               | Résultat                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/catalogue`   | Aucun                                                                                                                    | Indicateurs, unités, définitions, sources, méthode, limites de couverture, publication de ventes courante et versions des jeux utilisés |
+| `GET /v1/territories` | `q`, `level`, `department_code`, `region_code`, `sort`, `order`, `limit`, `offset`                                       | Territoires et centroïdes WGS 84 du millésime géographique courant                                                                      |
+| `GET /v1/indicators`  | `level`, `code`, `codes` (paramètre répétable), `year`, `dwelling_type`, `sale_type`, `sort`, `order`, `limit`, `offset` | Observations de ventes paginées, effectifs, définitions et références de la publication                                                 |
+| `GET /v1/comparison`  | Deux à quatre `codes` de commune distincts (paramètre répétable), `year`, `dwelling_type`, `sale_type`                   | Observations des communes dans l’ordre demandé, pour les mêmes critères                                                                 |
+
+La recherche territoriale ignore la casse. Elle cherche une partie du nom,
+un préfixe du code ou l’ancien code exact d’une commune. Le tri est croissant
+par nom par défaut. Les autres clés autorisées sont `code` et `population`.
+Les observations sont triées par année décroissante par défaut. Les autres
+clés autorisées sont `code`, `sales_count` et `median_price_m2`. Dans les
+deux listes, `order` accepte `asc` ou `desc`, et les valeurs nulles sont
+placées en fin de résultat. Les filtres s’appliquent avant le tri et la
+pagination. Chaque page contient de 1 à 100 lignes (20 par défaut). Le total
+correspond à toute la sélection filtrée. Le filtre `codes` accepte jusqu’à
+100 codes par demande.
+
+Exemple de comparaison : `/v1/comparison?codes=01053&codes=69123&year=2025`.
+Par défaut, elle compare les ventes (`Vente`) d’appartements (`Appartement`)
+pour la dernière année publiée. `VEFA` et `Maison` permettent de changer
+la sélection. Une commune inconnue renvoie une erreur 404. Chaque ligne a
+une observation `available`, `low_count` si les quartiles sont masqués
+(moins de 15 ventes), ou `missing` en l’absence d’observation pour les
+critères communs. Les médianes sont masquées sous 5 ventes. On ne remplace
+jamais les valeurs absentes par zéro ni par une valeur d’une autre année.
+
+Le jeu local fournit des communes mais aucune publication de ventes.
+Les listes d’observations sont alors vides, et l’information de
+publication vaut `null`. Les sources, la méthode et les définitions
+restent accessibles. Voir [le pipeline DVF](pipeline.md#ventes-dvf)
+pour la couverture et les règles de publication.
+
+La géométrie des listes se limite à deux coordonnées par territoire.
+Le contrat n’impose aucun objectif de durée mesuré sur l’échantillon local.
+Les mesures de volume et de durée sur des données représentatives sont
+suivies dans [LEM-38](https://linear.app/lemauvaiscoin/issue/LEM-38).
+
+## Exports CSV
+
+Un jeton de session Clerk est requis pour les deux téléchargements. Le bouton
+de l’explorateur transmet les filtres actifs et le tri. En mode comparaison,
+il transmet les codes dans l’ordre choisi.
+
+| Opération                     | Contenu du fichier                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/exports/territories` | Toutes les communes qui correspondent à la recherche et aux filtres géographiques, y compris celles sans observation de vente. |
+| `GET /v1/exports/comparison`  | Une ligne par commune parmi les deux à quatre codes sélectionnés, avec les mêmes valeurs que la comparaison publique.          |
+
+Le fichier utilise UTF-8, la virgule comme séparateur et le point pour les
+décimales. Dans un tableur, importer `code_insee` et les codes administratifs
+en texte pour conserver les zéros initiaux. Une cellule vide indique une
+valeur absente ou sous le seuil de publication. Les en-têtes donnent les
+unités. Chaque ligne conserve l’année, le type de logement, le type de vente,
+le millésime géographique, les filtres JSON et les informations de méthode.
+Lorsqu’une publication existe, la ligne contient aussi sa date, son
+identifiant et les versions des jeux sources.
+
+Avec le jeu local, une recherche sur `01053` renvoie une ligne pour
+Bourg-en-Bresse. Ses colonnes de prix sont vides en l’absence de publication.
+Un résultat vide contient uniquement les en-têtes. Au-delà de 5 000 communes,
+l’API renvoie HTTP 413 et invite à préciser les filtres. Un délai de dix
+secondes interrompt la lecture synchrone. Voir les [mesures locales](validation.md).

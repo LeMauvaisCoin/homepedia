@@ -25,3 +25,21 @@ test("treats an empty API URL as missing", () => {
     "Invalid environment variables",
   );
 });
+
+test("allows public exploration without Clerk configuration", () => {
+  const env = parseClientEnv({
+    VITE_API_URL: "/api",
+    VITE_CLERK_PUBLISHABLE_KEY: "",
+  });
+
+  expect(env.VITE_CLERK_PUBLISHABLE_KEY).toBeUndefined();
+});
+
+test("accepts a Clerk publishable key", () => {
+  const env = parseClientEnv({
+    VITE_API_URL: "/api",
+    VITE_CLERK_PUBLISHABLE_KEY: "pk_test_ZXhhbXBsZS50ZXN0JA==",
+  });
+
+  expect(env.VITE_CLERK_PUBLISHABLE_KEY).toBe("pk_test_ZXhhbXBsZS50ZXN0JA==");
+});

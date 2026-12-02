@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, PostgresDsn, Secret
+from pydantic import BeforeValidator, Field, PostgresDsn, Secret, SecretStr
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import URL, make_url
 
@@ -21,8 +21,15 @@ class Settings(BaseSettings):
     environment: Literal["local", "test", "production"] = "local"
     # `Secret` masks the password in `repr(settings)`, hence in logs and tracebacks.
     database_url: Secret[PostgresDsn]
+    mongodb_uri: SecretStr | None = None
     cors_allowed_origins: Annotated[list[str], NoDecode, BeforeValidator(_split_origins)] = Field(
         default_factory=list
+    )
+
+    clerk_jwt_key: str = ""
+    clerk_issuer: str = ""
+    clerk_authorized_parties: Annotated[list[str], NoDecode, BeforeValidator(_split_origins)] = (
+        Field(default_factory=list)
     )
 
     @property
