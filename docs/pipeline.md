@@ -440,11 +440,12 @@ calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
 territoires ont une classe ; les communes créées depuis sous un nouveau code,
 et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
 
-Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon : le
-fichier donne la classe 1 au 1er arrondissement (`69381`) et la classe 3 au
-9e (`69389`), le seul des neuf. Un rapport fait pour la commune de Lyon
-entière peut donc afficher un potentiel important alors que le 1er est en
-classe 1. C'est une explication probable, non vérifiée auprès de Géorisques.
+Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon,
+levée le 2 décembre 2026 : l'API Géorisques donne, comme le fichier, la classe
+1 au 1er arrondissement (`69381`) et la classe 3 au 9e (`69389`), le seul des
+neuf. Le rapport de risques, lui, affiche le statut de la commune entière
+(« important »), même demandé pour le 1er : les deux ne se contredisent pas,
+ils ne parlent pas du même territoire.
 
 ## Copropriétés (RNIC)
 
@@ -555,9 +556,10 @@ au-dessus de la commune, la somme compterait un prélèvement plusieurs fois.
 Paris est desservi par quatre réseaux par quartiers, non rattachés aux
 arrondissements. Un ancien code de commune rejoint la commune qui le porte.
 
-Lecture des codes de conclusion : `C` conforme, `N` non conforme, `D` sous
-dérogation, `S` non mesuré. Cette lecture n'a pas été vérifiée dans la
-documentation de l'éditeur.
+Codes de conclusion, d'après la documentation de l'éditeur
+(`eau-distrib-documentation.pdf`) : `C` conforme, `N` non conforme, `D`
+conforme dans le cadre d'une dérogation, `S` sans objet, aucun paramètre de
+ce type n'ayant été mesuré.
 
 ## Trait de côte
 
