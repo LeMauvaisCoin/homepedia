@@ -6,7 +6,7 @@ Remplace, pour l'hébergement, la cible Vercel et Railway de
 
 ## Contexte
 
-L'[ADR-0001](0001-supabase-reserve-a-l-api.md) a placé la base sur un VPS
+L'[ADR-0001](0001-base-reservee-a-l-api.md) a placé la base sur un VPS
 Oracle. L'API n'était déployée nulle part, le frontend visait Vercel, et le
 pipeline remplissait la base locale de chaque poste : publier dans une base
 hébergée demandait une décision humaine à chaque fois.

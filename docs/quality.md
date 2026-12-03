@@ -84,8 +84,7 @@ relancer `bun run docs:generate` et versionner les références obtenues.
 Les trois jobs sont à rendre obligatoires dans la protection de `main` et
 `staging`. La CI ne déploie rien et n'applique aucune migration distante.
 
-Le lint SQL (`plpgsql_check`) a disparu avec la CLI Supabase, qui le
-fournissait (amendement de l'[ADR-0001](architecture/0001-supabase-reserve-a-l-api.md)).
+Le lint SQL (`plpgsql_check`) n'est pas installé.
 La fonction `reject_active_code_alias` appartient au schéma public. Les fonctions de
 Procrastinate se trouvent dans le schéma privé `collection_queue`. Rétablir le lint demande le paquet `postgresql-17-plpgsql-check` dans
 `database/Dockerfile`.

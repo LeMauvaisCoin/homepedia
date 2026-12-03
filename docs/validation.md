@@ -18,7 +18,7 @@ volumes : 12, 1 000 et 5 000 communes, avec 20 observations par commune
 répartition spatiale sont synthétiques. Le volume maximal représente
 100 000 observations. Cet essai ne mesure pas une publication nationale.
 
-L’essai du 1er décembre 2026 a utilisé PostgreSQL 17 sur Supabase local,
+L’essai du 1er décembre 2026 a utilisé PostgreSQL 17 local,
 Python 3.13, un AMD Ryzen 7 7800X3D avec 16 processeurs logiques et 29 Gio de
 mémoire visible. Chaque scénario a une requête de chauffe, 15 mesures en série
 et une requête séparée avec suivi des allocations Python. Le chronomètre
