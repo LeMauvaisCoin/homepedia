@@ -74,3 +74,12 @@ Ce qui change :
 
 Non vérifié : le prix et l'offre PostGIS de Railway ou d'un VPS, et les
 migrations sur un autre PostgreSQL que l'image locale.
+
+## Amendement du 3 décembre 2026 : la base sur un VPS Oracle
+
+L'hébergeur de la base est choisi : un PostgreSQL 17 avec PostGIS,
+auto-hébergé sur un VPS Oracle. Railway n'est plus envisagé pour la base.
+L'installation reste à faire ([database.md](../database.md#production)).
+
+Non vérifié : le coût du VPS, les sauvegardes et les migrations sur ce
+PostgreSQL.
