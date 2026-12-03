@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { compareCommunes, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, type Options, queueCollectionRun } from '../sdk.gen';
-import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
+import { compareCommunes, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, getUrbanPlanningCoverage, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, listUrbanPlanningPassages, type Options, queueCollectionRun } from '../sdk.gen';
+import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -547,6 +547,76 @@ export const listTerritoriesInfiniteOptions = (options?: Options<ListTerritories
             return data;
         },
         queryKey: listTerritoriesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const getUrbanPlanningCoverageQueryKey = (options?: Options<GetUrbanPlanningCoverageData>) => createQueryKey('getUrbanPlanningCoverage', options);
+
+/**
+ * Get the coverage of the published PLU regulations
+ */
+export const getUrbanPlanningCoverageOptions = (options?: Options<GetUrbanPlanningCoverageData>) => queryOptions<GetUrbanPlanningCoverageResponse, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ReturnType<typeof getUrbanPlanningCoverageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getUrbanPlanningCoverage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getUrbanPlanningCoverageQueryKey(options)
+});
+
+export const listUrbanPlanningPassagesQueryKey = (options: Options<ListUrbanPlanningPassagesData>) => createQueryKey('listUrbanPlanningPassages', options);
+
+/**
+ * Search the passages of the PLU regulations that apply to a commune
+ *
+ * Passages of the written regulations, split by zone and theme, quoted as written with their page. Themes come from keyword rules and OCR text may hold reading errors: the PDF page stays the reference. A commune without a published regulation returns an empty page.
+ */
+export const listUrbanPlanningPassagesOptions = (options: Options<ListUrbanPlanningPassagesData>) => queryOptions<ListUrbanPlanningPassagesResponse, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, ReturnType<typeof listUrbanPlanningPassagesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listUrbanPlanningPassages({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listUrbanPlanningPassagesQueryKey(options)
+});
+
+export const listUrbanPlanningPassagesInfiniteQueryKey = (options: Options<ListUrbanPlanningPassagesData>): QueryKey<Options<ListUrbanPlanningPassagesData>> => createQueryKey('listUrbanPlanningPassages', options, true);
+
+/**
+ * Search the passages of the PLU regulations that apply to a commune
+ *
+ * Passages of the written regulations, split by zone and theme, quoted as written with their page. Themes come from keyword rules and OCR text may hold reading errors: the PDF page stays the reference. A commune without a published regulation returns an empty page.
+ */
+export const listUrbanPlanningPassagesInfiniteOptions = (options: Options<ListUrbanPlanningPassagesData>) => {
+    const opts = infiniteQueryOptions<ListUrbanPlanningPassagesResponse, ListUrbanPlanningPassagesError, InfiniteData<ListUrbanPlanningPassagesResponse>, QueryKey<Options<ListUrbanPlanningPassagesData>>, number | Pick<QueryKey<Options<ListUrbanPlanningPassagesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListUrbanPlanningPassagesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listUrbanPlanningPassages({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listUrbanPlanningPassagesInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
 };
