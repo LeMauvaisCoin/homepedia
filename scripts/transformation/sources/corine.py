@@ -3,11 +3,12 @@
 Run by `spark_job.py` on Databricks (`submit_job.py land_cover`).
 
 Hectares per commune and land cover class, one file for mainland France and
-one for the overseas departments, in the communes of 2010. The last vintage
-is 2018.
+one for the overseas departments, in the communes of 1 January 2016. The
+last vintage is 2018.
 - silver: the rows of every vintage, the commune resolved in the COG;
-- gold: 2018, every level summed from the communes. A commune of 2010 since
-  merged is counted in the commune that now holds it.
+- gold: 2018, every level summed from the communes. A commune merged since
+  is counted in the commune that now holds it; one restored since (76601,
+  85165, 85212) has no row, its land is in the commune it left.
 
 The overseas file has a class 9, land with no data (most of French Guiana).
 A commune with land in it is excluded as `not_covered`, not published as

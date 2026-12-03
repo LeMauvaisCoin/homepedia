@@ -36,17 +36,22 @@ CODES_COLUMNS = (
     "commune_code",
     "departement_code",
     "region_code",
+    "restored_on",
 )
 Row = dict[str, str]
 Aliases = dict[str, tuple[str, str]]
 
 
-def resolve_aliases(active: set[str], movements: list[Row]) -> Aliases:
+def resolve_aliases(
+    active: set[str], movements: list[Row], parents: dict[str, str] | None = None
+) -> Aliases:
     """Former commune code -> (current commune, date of its last movement).
 
     Movements are replayed in chronological order. A code still active is never
     an alias, and a code split into several communes on one day stays
-    unresolved rather than assigned to one of them.
+    unresolved rather than assigned to one of them, unless `parents` settles
+    it: the commune the COG gives a delegated or associated commune today
+    (60455 went to 60054, which was split in 2024: the COG says 60694).
     """
     by_date: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for row in movements:
@@ -77,11 +82,33 @@ def resolve_aliases(active: set[str], movements: list[Row]) -> Aliases:
                 targets[code] = (folded[target], date)
         targets |= {source: (target, date) for source, target in folded.items()}
 
+    for code, (target, date) in list(targets.items()):
+        if target not in active and code in (parents or {}):
+            targets[code] = (parents[code], date)
     return {
         code: (target, date)
         for code, (target, date) in targets.items()
         if code not in active and target in active
     }
+
+
+def restorations(active: set[str], movements: list[Row]) -> dict[str, str]:
+    """Active commune -> date it was last restored out of another (movement 21).
+
+    Before that date it was part of the other commune: a source that lists it
+    for an earlier year has nothing to say about it.
+    """
+    restored: dict[str, str] = {}
+    for row in movements:
+        code = row["COM_AP"]
+        if (
+            row["MOD"] == "21"
+            and row["TYPECOM_AV"] == row["TYPECOM_AP"] == "COM"
+            and code != row["COM_AV"]
+            and code in active
+        ):
+            restored[code] = max(row["DATE_EFF"], restored.get(code, ""))
+    return restored
 
 
 def rows_of(s3: BaseClient, name: str) -> list[Row]:
@@ -96,18 +123,25 @@ def contours_of(s3: BaseClient, name: str) -> dict[str, str]:
     return {f["properties"]["code"]: json.dumps(f["geometry"]) for f in features}
 
 
-def write_codes(s3: BaseClient, communes: dict[str, Row], aliases: Aliases) -> int:
+def write_codes(
+    s3: BaseClient, communes: dict[str, Row], aliases: Aliases, restored: dict[str, str]
+) -> int:
     """One row per code a source may carry, resolved to its territory."""
-    codes = []
+    codes: list[tuple[str | None, ...]] = []
     for code, row in communes.items():
         commune = communes[row["COMPARENT"]] if row["TYPECOM"] == "ARM" else row
         level = "arrondissement" if row["TYPECOM"] == "ARM" else "commune"
-        codes.append((code, level, code, commune["COM"], commune["DEP"], commune["REG"]))
+        codes.append(
+            (code, level, code, commune["COM"], commune["DEP"], commune["REG"], restored.get(code))
+        )
     for code, (target, _) in aliases.items():
         commune = communes[target]
-        codes.append((code, "commune", target, target, commune["DEP"], commune["REG"]))
+        codes.append((code, "commune", target, target, commune["DEP"], commune["REG"], None))
     buffer = io.BytesIO()
-    columns = dict(zip(CODES_COLUMNS, zip(*codes, strict=True), strict=True))
+    columns = {
+        name: pa.array(values, pa.string())
+        for name, values in zip(CODES_COLUMNS, zip(*codes, strict=True), strict=True)
+    }
     pq.write_table(pa.table(columns), buffer)
     s3.put_object(Bucket=BUCKET, Key=CODES_KEY, Body=buffer.getvalue())
     return len(codes)
@@ -181,12 +215,15 @@ def load(s3: BaseClient, url: str, communes: dict[str, Row], aliases: Aliases) -
 
 def main() -> None:
     s3 = r2()
-    communes = {
-        row["COM"]: row for row in rows_of(s3, "v_commune_2025") if row["TYPECOM"] in ("COM", "ARM")
-    }
+    rows = rows_of(s3, "v_commune_2025")
+    communes = {row["COM"]: row for row in rows if row["TYPECOM"] in ("COM", "ARM")}
     active = {code for code, row in communes.items() if row["TYPECOM"] == "COM"}
-    aliases = resolve_aliases(active, rows_of(s3, "v_mvt_commune_2025"))
-    lines = [f"{write_codes(s3, communes, aliases)} codes written to {CODES_KEY}"]
+    # A delegated commune may keep the code of the commune that holds it: only the others.
+    parents = {row["COM"]: row["COMPARENT"] for row in rows if row["TYPECOM"] in ("COMD", "COMA")}
+    movements = rows_of(s3, "v_mvt_commune_2025")
+    aliases = resolve_aliases(active, movements, parents)
+    restored = restorations(active, movements)
+    lines = [f"{write_codes(s3, communes, aliases, restored)} codes written to {CODES_KEY}"]
     url = os.environ.get("DATABASE_URL")
     if url:
         missing = load(s3, url, communes, aliases)
