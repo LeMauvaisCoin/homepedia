@@ -36,6 +36,8 @@ R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
 | `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
 | `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
 | `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
+| `scripts/pipeline/zoning.py`    | Poste local  | Charge les polygones du zonage d'urbanisme dans `urban_zones` (PostGIS)                                    |
+| `scripts/pipeline/plu.py`       | Poste local  | Extrait le texte des règlements PLU, page par page, vers MongoDB `plu_corpus`                              |
 
 ## Thèmes
 
@@ -80,6 +82,16 @@ Thèmes de la vague P2 :
 | `water`          | Contrôle sanitaire de l'eau distribuée          | 2025             | `water_indicators`          |
 | `coastline`      | Communes du décret 2026-95 (trait de côte)      | 2026             | `coastline_indicators`      |
 | `land_cover`     | CORINE Land Cover par commune                   | 2018             | `land_cover_indicators`     |
+
+Sources restantes :
+
+| Thème       | Source                       | Années        | Table                  |
+| ----------- | ---------------------------- | ------------- | ---------------------- |
+| `addresses` | Base Adresse Nationale (BAN) | décembre 2026 | `addresses_indicators` |
+
+Deux sources ne sont pas des indicateurs et ne passent pas par le Job : le
+[zonage d'urbanisme](#zonage-durbanisme-gpu) (polygones, dans PostGIS) et les
+[règlements PLU](#règlements-plu-texte) (texte, dans MongoDB).
 
 Une série annuelle est publiée sur ses cinq dernières années, la fenêtre des
 ventes DVF : une ligne par commune et par an pèse environ 170 octets en base,
@@ -401,6 +413,9 @@ commune et secteur (3 787 334 lignes).
 - Silver : toutes les lignes, typées, la commune résolue dans le COG.
 - Gold : le secteur résidentiel par commune et par an, opérateurs sommés :
   nombre de sites et MWh, pour l'électricité et pour le gaz.
+  Le résidentiel est la catégorie de consommation `RES`, pas le grand
+  secteur : une ligne de gaz (Saint-Pierre-en-Auge, 2022) a la catégorie `RES`
+  et un secteur inconnu.
 
 Règles :
 
@@ -430,8 +445,13 @@ code hors COG ni ancien code.
 
 - Silver : toutes les lignes, typées.
 - Gold : une ligne par territoire et par an de 2021 à 2025, une colonne par
-  indicateur, plus la population qui sert au taux pour mille habitants,
-  calculé à la lecture.
+  indicateur, plus la population et le nombre de logements qui servent aux
+  taux, calculés à la lecture.
+
+Le ministère rapporte les cambriolages de logement au nombre de logements
+(`dwellings`), pas à la population : à Ambérieu-en-Bugey en 2025, 4,14 pour
+mille logements, contre 2,07 pour mille habitants. Les autres indicateurs se
+rapportent à la population.
 
 Trois états : un nombre trop faible n'est pas diffusé (`ndiff`), la valeur est
 vide ; `0` est un vrai zéro ; toutes les communes ont leur ligne. En 2025,
@@ -510,9 +530,12 @@ ou arrondissement et sa classe de 1 à 3.
 
 Une classe ne se somme pas : un ancien code de commune est exclu
 (`former_code`, 1 014 lignes) plutôt que fondu, et aucun autre niveau n'est
-calculé. 167 lignes de collectivités hors COG sont exclues. 34 911
+calculé. 167 lignes de collectivités hors COG sont exclues. 34 912
 territoires ont une classe ; les communes créées depuis sous un nouveau code,
 et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
+
+Le fichier donne à Sada (Mayotte) le code de sa voisine Chiconi, `97605` :
+le silver lui rend le sien, `97616`, sinon Sada n'aurait aucune ligne.
 
 Contradiction relevée par [LEM-12](trials/lem-12-synthese.md) sur Lyon,
 levée le 2 décembre 2026 : l'API Géorisques donne, comme le fichier, la classe
@@ -540,7 +563,9 @@ comptée :
 
 Gold, à tous les niveaux, compté depuis les immatriculations : copropriétés,
 lots d'habitation, copropriétés de 50 logements et plus, construites avant
-1949, sans mandat de syndic en cours. Une commune du COG sans immatriculation
+1949, sans mandat de syndic en cours (« Pas de mandat en cours » ou un mandat
+expiré, même avec un successeur déclaré : dans les deux cas aucun syndic n'a
+de mandat valide au registre). Une commune du COG sans immatriculation
 reçoit sa ligne à zéro (21 526 communes). Un ancien code est compté dans la
 commune qui le porte en 2025, une copropriété d'un arrondissement aussi dans
 sa commune.
@@ -548,7 +573,7 @@ sa commune.
 Limites à afficher : l'immatriculation est obligatoire mais déclarative,
 donc une copropriété non immatriculée manque ; la période de construction
 n'est pas renseignée pour près d'un quart des lignes ; « sans mandat en
-cours » décrit ce qui est déclaré au registre (277 814 copropriétés), pas
+cours » décrit ce qui est déclaré au registre (278 228 copropriétés), pas
 forcément une copropriété sans syndic.
 
 ## Permis de construire (Sitadel)
@@ -671,6 +696,66 @@ Guyane, ni sa région, ni la France. Ses sommes omettraient la surface sans
 donnée. Un poste 9 négatif (`97405` en 2018) est une erreur de la source :
 la commune est gardée.
 
+## Adresses (BAN)
+
+Source : le fichier national de la Base Adresse Nationale, une ligne par
+position d'adresse : 26 127 247 lignes, dont 30 369 adresses données deux fois.
+
+- Silver : une ligne par voie d'une commune (2 201 926), ses adresses comptées
+  une fois et celles que la commune a certifiées. Quinze collectivités hors COG
+  sont exclues (4 504 voies).
+- Gold : adresses, voies et adresses certifiées à tous les niveaux, sommées
+  depuis les communes.
+
+Une voie n'a pas d'identifiant propre dans un cinquième des lignes
+(`id_fantoir` vide) : elle est lue dans l'identifiant de l'adresse,
+`<commune>_<voie>_<numéro>`. Une voie à cheval sur deux arrondissements de
+Paris, Lyon ou Marseille compte dans chacun, donc deux fois dans sa commune.
+La part d'adresses certifiées (75 % en France) se calcule à la lecture.
+
+## Zonage d'urbanisme (GPU)
+
+Source : la couche `zone_urba` du Géoportail de l'urbanisme, un fichier
+GeoJSON par plan. Périmètre du bronze : les 104 PLU et PLUi des préfectures et
+de l'échantillon LEM-5, soit 1 820 communes.
+
+```sh
+uv run --env-file .env scripts/pipeline/zoning.py   # avec DATABASE_URL, après geography.py
+```
+
+`zoning.py` charge une ligne par zone dans `urban_zones` : plan, libellé,
+type (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`), date de validation et
+polygone. Ce ne sont pas des indicateurs : pas de Job Databricks, pas de
+silver ni de gold. PostGIS répare les polygones invalides et rattache chaque
+zone à la commune qui contient un de ses points.
+
+Chargement du 2 décembre 2026 : 106 160 zones, 7 écartées (sans surface),
+191 sans commune (en mer ou hors contour). La table pèse 305 Mo. Une
+transaction remplace le zonage publié ; l'ancien est supprimé, pas gardé, à
+cause de sa taille.
+
+## Règlements PLU (texte)
+
+Source : les 206 PDF de règlement écrit des mêmes 104 plans
+(`raw/gpu-reglements/`). Premier incrément de
+[LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22).
+
+```sh
+uv run --env-file .env scripts/pipeline/plu.py   # avec MONGODB_URI
+```
+
+`plu.py` écrit un document par page dans MongoDB `homepedia.plu_corpus` : plan,
+version GPU, fichier, numéro de page et texte de la couche texte (PyMuPDF, la
+méthode retenue par LEM-5). Un index plein texte en français permet la
+recherche. Le script se relance sans effet de bord : un fichier dont toutes
+les pages sont là est sauté.
+
+Chargement du 2 décembre 2026 : 41 239 pages, dont 2 831 sans couche texte
+(scans), gardées avec un texte vide et `scanned: true`. Pas encore fait :
+l'OCR de ces pages, et le découpage en passages par zone et par thème.
+La collection occupe 326 Mo des 512 Mo de l'offre gratuite, dont 276 pour
+l'index plein texte.
+
 ## Énergie (DPE)
 
 Source : DPE des logements existants de l'ADEME, un fichier par région, une
@@ -722,6 +807,7 @@ uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
 uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
 uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
 uv run scripts/pipeline/tests/test_supply_environment.py # permis, logement social, lycées, eau, sols
+uv run scripts/pipeline/tests/test_remaining.py   # adresses
 ```
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
@@ -760,7 +846,7 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `middle_schools`     | 21 061        | 11 476      |
 | `medical_access`     | 104 808       | 105 027     |
 | `fibre`              | 34 919        | 35 040      |
-| `radon`              | 36 093        | 34 911      |
+| `radon`              | 36 093        | 34 912      |
 | `condominiums`       | 658 085       | 35 040      |
 | `construction`       | 1 950 492     | 174 975     |
 | `social_housing`     | 5 416 826     | 35 040      |
@@ -768,3 +854,4 @@ uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.p
 | `water`              | 1 628 018     | 34 810      |
 | `coastline`          | 371           | 34 875      |
 | `land_cover`         | 286 788       | 34 992      |
+| `addresses`          | 2 201 926     | 35 006      |

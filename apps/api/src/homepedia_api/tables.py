@@ -113,6 +113,26 @@ t_territories = Table(
     schema='public'
 )
 
+t_addresses_indicators = Table(
+    'addresses_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('addresses', Integer, nullable=False),
+    Column('streets', Integer, nullable=False),
+    Column('certified_addresses', Integer, nullable=False),
+    CheckConstraint('addresses >= 0', name='addresses_indicators_addresses_check'),
+    CheckConstraint('certified_addresses >= 0', name='addresses_indicators_certified_addresses_check'),
+    CheckConstraint("level = ANY (ARRAY['national'::text, 'region'::text, 'departement'::text, 'commune'::text, 'arrondissement'::text])", name='addresses_indicators_level_check'),
+    CheckConstraint('streets >= 0', name='addresses_indicators_streets_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='addresses_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='addresses_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='addresses_indicators_pkey'),
+    schema='public'
+)
+
 t_business_creations_indicators = Table(
     'business_creations_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -270,12 +290,14 @@ t_crime_indicators = Table(
     Column('drug_trafficking', Integer),
     Column('drug_use', Integer),
     Column('drug_use_fines', Integer),
+    Column('dwellings', Integer),
     CheckConstraint('armed_robberies >= 0', name='crime_indicators_armed_robberies_check'),
     CheckConstraint('burglaries >= 0', name='crime_indicators_burglaries_check'),
     CheckConstraint('domestic_violence >= 0', name='crime_indicators_domestic_violence_check'),
     CheckConstraint('drug_trafficking >= 0', name='crime_indicators_drug_trafficking_check'),
     CheckConstraint('drug_use >= 0', name='crime_indicators_drug_use_check'),
     CheckConstraint('drug_use_fines >= 0', name='crime_indicators_drug_use_fines_check'),
+    CheckConstraint('dwellings >= 0', name='crime_indicators_dwellings_check'),
     CheckConstraint('fraud >= 0', name='crime_indicators_fraud_check'),
     CheckConstraint("level = ANY (ARRAY['commune'::text, 'arrondissement'::text])", name='crime_indicators_level_check'),
     CheckConstraint('other_violence >= 0', name='crime_indicators_other_violence_check'),
@@ -696,6 +718,29 @@ t_territory_code_aliases = Table(
     CheckConstraint("territory_level = 'commune'::text", name='territory_code_aliases_territory_level_check'),
     ForeignKeyConstraint(['geography_version', 'territory_level', 'territory_code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='territory_code_aliases_geography_version_territory_level_t_fkey'),
     PrimaryKeyConstraint('geography_version', 'alias_code', name='territory_code_aliases_pkey'),
+    schema='public'
+)
+
+t_urban_zones = Table(
+    'urban_zones', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('gid', BigInteger, primary_key=True),
+    Column('plan', Text, nullable=False),
+    Column('geography_version', Text),
+    Column('level', Text),
+    Column('commune_code', Text),
+    Column('label', Text, nullable=False),
+    Column('description', Text),
+    Column('zone_type', Text, nullable=False),
+    Column('validated_on', Date),
+    Column('geometry', Geometry('MULTIPOLYGON', 4326, 2, from_text='ST_GeomFromEWKT', name='geometry', nullable=False), nullable=False),
+    CheckConstraint("level = 'commune'::text", name='urban_zones_level_check'),
+    CheckConstraint("zone_type = ANY (ARRAY['U'::text, 'AUc'::text, 'AUs'::text, 'A'::text, 'Ah'::text, 'N'::text, 'Nh'::text])", name='urban_zones_zone_type_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'commune_code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='urban_zones_geography_version_level_commune_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='urban_zones_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'gid', name='urban_zones_pkey'),
+    Index('urban_zones_commune_idx', 'publication_id', 'commune_code'),
+    Index('urban_zones_geometry_idx', 'geometry', postgresql_using='gist'),
     schema='public'
 )
 

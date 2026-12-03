@@ -21,6 +21,7 @@ select
   try_cast(r.nombre as int) as recorded,
   r.est_diffuse = 'diff' as published,
   try_cast(r.insee_pop as int) as population,
+  try_cast(r.insee_log as int) as dwellings,
   r.CODGEO_2026 as source_code,
   case when c.source_code is null then 'out_of_cog' end as exclusion
 from rows r
@@ -34,13 +35,15 @@ GOLD_SQL = """
 with counted as (
   select level, code, year, indicator,
     case when count(*) = count(recorded) then sum(recorded) end as recorded,
-    sum(population) as population
+    sum(population) as population,
+    sum(dwellings) as dwellings
   from silver
   where exclusion is null and year >= 2021
   group by level, code, year, indicator
 )
 select level, code, year,
   cast(max(population) as int) as population,
+  cast(max(dwellings) as int) as dwellings,
   cast(max(case when indicator = 'Violences physiques intrafamiliales' then recorded end) as int)
     as domestic_violence,
   cast(max(case when indicator = 'Violences physiques hors cadre familial' then recorded end)

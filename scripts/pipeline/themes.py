@@ -6,6 +6,7 @@ row of `public.sources`. Each input is a view of the job: `rows` is the bronze
 file, and every theme also gets `codes`, the commune codes of the COG.
 """
 
+import ban
 import crime
 import energy
 import fibre
@@ -42,6 +43,7 @@ THEMES: dict[str, dict] = (
     | rpls.THEMES
     | water.THEMES
     | land.THEMES
+    | ban.THEMES
 )
 # Rows per year and exclusion reason; `kept` when the row is counted.
 EXCLUSIONS_SQL = """

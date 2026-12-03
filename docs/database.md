@@ -90,6 +90,8 @@ lance les tests d'intégration et les scénarios Playwright.
 | `water_indicators`              | Prélèvements du contrôle sanitaire de l'eau et non-conformités par commune  |
 | `coastline_indicators`          | Communes inscrites au décret sur le recul du trait de côte                  |
 | `land_cover_indicators`         | Hectares par grand poste d'occupation du sol et par territoire              |
+| `addresses_indicators`          | Adresses, voies et adresses certifiées de la BAN par territoire             |
+| `urban_zones`                   | Zones des PLU et PLUi : type, libellé et polygone, rattachées à une commune |
 
 Le schéma privé `collection_queue` contient la file Procrastinate et l’historique des [collectes administrées](administration-collectes.md).
 

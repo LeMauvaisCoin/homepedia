@@ -113,7 +113,8 @@ def check_consumption() -> None:
             ("Enedis", "Electricité", "2025", "01001", *home, "274.6", "908.035", "0.0"),
             ("Régie", "Electricité", "2025", "01001", *home, "0.6", "0.2", "0.0"),
             ("Régie", "Electricité", "2025", "01001", *home, None, None, "1.0"),
-            ("GRDF", "Gaz", "2025", "01001", *home, "10.0", "120.5", "0.0"),
+            # Residential by its category, even when the sector is unknown.
+            ("GRDF", "Gaz", "2025", "01001", "RES", "INCONNU", None, "10.0", "120.5", "0.0"),
             # Not residential, and a year before the published window.
             ("Enedis", "Electricité", "2025", "01001", "ENT", "TERTIAIRE", "55", "3.0", "9", "0.0"),
             ("Enedis", "Electricité", "2020", "01001", *home, "270.0", "900.0", "0.0"),
