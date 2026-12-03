@@ -60,7 +60,8 @@ async def list_passages(
         passage["zone"] = query.zone
     if query.theme is not None:
         passage["theme"] = query.theme
-    pages: dict[str, Any] = {"plan": {"$in": plans}}
+    # An annex (risk prevention plan, advertising, water...) is kept but has no passage.
+    pages: dict[str, Any] = {"plan": {"$in": plans}, "kind": "plu"}
     if passage:
         pages["passages"] = {"$elemMatch": passage}
     order: dict[str, Any] = {"plan": 1, "file": 1, "page": 1, "passages.start": 1}
@@ -124,9 +125,9 @@ async def coverage(
         {"$match": pages},
         {
             "$group": {
-                "_id": None,
+                "_id": "$kind",
                 "plans": {"$addToSet": "$plan"},
-                "regulations": {"$addToSet": "$key"},
+                "files": {"$addToSet": "$key"},
                 "pages": {"$sum": 1},
                 "scanned_pages": {"$sum": {"$cond": ["$scanned", 1, 0]}},
                 "ocr_pages": {"$sum": {"$cond": [{"$ifNull": ["$method.ocr", False]}, 1, 0]}},
@@ -137,20 +138,20 @@ async def coverage(
             }
         },
     ]
-    rows = await (await _corpus(mongo).aggregate(pipeline)).to_list()
-    empty = {"plans": [], "regulations": [], "passage_methods": []}
-    row: dict[str, Any] = rows[0] if rows else empty
-    published = set(row["plans"])
+    kinds = {row["_id"]: row for row in await (await _corpus(mongo).aggregate(pipeline)).to_list()}
+    row: dict[str, Any] = kinds.get("plu", {})
+    published = set(row.get("plans", []))
     return UrbanPlanningCoverage(
         commune=commune,
         communes=len(
             set().union(*(codes for plan, codes in communes.items() if plan in published))
         ),
         plans=len(published),
-        regulations=len(row["regulations"]),
+        regulations=len(row.get("files", [])),
+        annexes=len(kinds.get("annex", {}).get("files", [])),
         pages=row.get("pages", 0),
         scanned_pages=row.get("scanned_pages", 0),
         ocr_pages=row.get("ocr_pages", 0),
         split_pages=row.get("split_pages", 0),
-        passage_methods=sorted(row["passage_methods"]),
+        passage_methods=sorted(row.get("passage_methods", [])),
     )

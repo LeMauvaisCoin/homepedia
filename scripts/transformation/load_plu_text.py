@@ -1,21 +1,28 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["boto3==1.40.70", "pymongo[srv]==4.15.3", "pymupdf==2.2"]
+# dependencies = [
+#   "boto3==1.40.70",
+#   "psycopg[binary]==3.3.5",
+#   "pymongo[srv]==4.15.3",
+#   "pymupdf==2.2",
+# ]
 # ///
 """LEM-22: the text of the PLU regulations, page by page, and its passages, in MongoDB.
 
 Run with `uv run --env-file .env scripts/transformation/load_plu_text.py`, with
-`MONGODB_URI` set, Tesseract installed (`brew install tesseract`) and its French and
-orientation models in `.cache/tessdata` (docs/pipeline.md, "Règlements PLU"). Three steps,
-each safe to run again:
+`MONGODB_URI` and `DATABASE_URL` set, Tesseract installed (`brew install tesseract`) and
+its French and orientation models in `.cache/tessdata` (docs/pipeline.md, "Règlements PLU").
+Three steps, each safe to run again:
 
 1. Text layer: every PDF under `raw/gpu-reglements/` of the bronze becomes one document per
    page in `homepedia.plu_corpus` (PyMuPDF, the method kept by LEM-5). A file whose pages
    are all there is skipped.
 2. OCR: a page without a text layer (`scanned: true`) is read by Tesseract in French, at
    300 dpi, the orientation detected by Tesseract. A page already read is skipped.
-3. Passages: each regulation is split into passages by zone and theme (`plu_passages.py`).
-   A file already split by the current rules is skipped.
+3. Passages: each PLU regulation is split into passages by zone and theme
+   (`plu_passages.py`), its zones checked against the published zoning of its plan. An
+   annex (`kind: annex`: risk prevention plan, heritage area, advertising, water...) keeps
+   its text and gets no passage. A file already split by the current rules is skipped.
 
 Each page records the method that produced its text and its passages (`method`).
 """
@@ -30,6 +37,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import plu_passages
+import psycopg
 import pymupdf
 from botocore.client import BaseClient
 from pymongo import ASCENDING, TEXT, MongoClient, ReplaceOne, UpdateOne
@@ -57,6 +65,7 @@ def pages_of(key: str, path: str) -> list[dict]:
             "plan": plan,
             "version": version,
             "file": file,
+            "kind": plu_passages.document_kind(file),
             "key": key,
             "page": number,
             "pages": len(texts),
@@ -146,11 +155,38 @@ def load_ocr(corpus: Collection, s3: BaseClient) -> None:
     sys.stdout.write(f"ocr: {done} scanned pages read\n")
 
 
+def zoning_labels() -> dict[str, set[str]]:
+    """The zone labels of the published zoning, by Géoportail partition."""
+    labels: dict[str, set[str]] = defaultdict(set)
+    with psycopg.connect(os.environ["DATABASE_URL"]) as database:
+        rows = database.execute(
+            "select distinct z.plan, z.label from public.urban_zones z"
+            " join public.publications p on p.id = z.publication_id"
+            " where p.scope = 'zoning' and p.status = 'published'"
+        )
+        for plan, label in rows:
+            labels[plu_passages.document_plan(plan)].add(label)
+    return labels
+
+
 def load_passages(corpus: Collection) -> None:
+    # Pages loaded before the kind was recorded.
+    for file in corpus.distinct("file", {"kind": None}):
+        corpus.update_many({"file": file}, {"$set": {"kind": plu_passages.document_kind(file)}})
+    labels = zoning_labels()
     files = corpus.distinct("key", {"method.passages": {"$ne": plu_passages.VERSION}})
+    unzoned = 0
     for key in files:
-        pages = list(corpus.find({"key": key}, {"text": 1}).sort("page", ASCENDING))
-        split = plu_passages.split([page["text"] for page in pages])
+        pages = list(
+            corpus.find({"key": key}, {"text": 1, "plan": 1, "kind": 1}).sort("page", ASCENDING)
+        )
+        if pages[0]["kind"] == plu_passages.PLU:
+            split = plu_passages.split(
+                [page["text"] for page in pages], labels.get(pages[0]["plan"])
+            )
+            unzoned += pages[0]["plan"] not in labels
+        else:
+            split = [[] for _ in pages]
         corpus.bulk_write(
             [
                 UpdateOne(
@@ -160,7 +196,10 @@ def load_passages(corpus: Collection) -> None:
                 for page, passages in zip(pages, split, strict=True)
             ]
         )
-    sys.stdout.write(f"passages: {len(files)} regulations split ({plu_passages.VERSION})\n")
+    sys.stdout.write(
+        f"passages: {len(files)} files split ({plu_passages.VERSION}),"
+        f" {unzoned} regulations without a published zoning\n"
+    )
 
 
 def main() -> None:
@@ -174,6 +213,8 @@ def main() -> None:
         corpus.create_index(
             [("plan", ASCENDING), ("passages.zone", ASCENDING), ("passages.theme", ASCENDING)]
         )
+        # Every step reads and writes a regulation by its key.
+        corpus.create_index([("key", ASCENDING), ("page", ASCENDING)])
         load_text_layer(corpus, s3, keys)
         load_ocr(corpus, s3)
         load_passages(corpus)

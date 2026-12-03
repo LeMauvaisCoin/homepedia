@@ -957,6 +957,7 @@
             "type": "string"
           },
           "zone": {
+            "description": "A zone the zoning of the plan knows, found from the headings of the regulation. `general` when the passage is outside a zone chapter, or when the layout of the regulation was not read.",
             "examples": [
               "UA"
             ],
@@ -1554,6 +1555,11 @@
       "UrbanPlanningCoverage": {
         "description": "What the published regulations cover, for France or for one commune.",
         "properties": {
+          "annexes": {
+            "description": "Other regulations filed with the plans (risk prevention, heritage, advertising, water...): kept, not split into passages, left out of the page counts.",
+            "title": "Annexes",
+            "type": "integer"
+          },
           "commune": {
             "anyOf": [
               {
@@ -1593,7 +1599,7 @@
             "type": "integer"
           },
           "regulations": {
-            "description": "Regulation PDF files.",
+            "description": "Written regulations of the plans, as PDF files.",
             "title": "Regulations",
             "type": "integer"
           },
@@ -1613,6 +1619,7 @@
           "communes",
           "plans",
           "regulations",
+          "annexes",
           "pages",
           "scanned_pages",
           "ocr_pages",
@@ -3834,7 +3841,7 @@
             }
           },
           {
-            "description": "Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.",
+            "description": "Zone label of the zoning of the plan, or the zone its sectors belong to (`UA` for `UA1`), exact match. `general` holds the rules common to all zones.",
             "in": "query",
             "name": "zone",
             "required": false,
@@ -3849,7 +3856,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.",
+              "description": "Zone label of the zoning of the plan, or the zone its sectors belong to (`UA` for `UA1`), exact match. `general` holds the rules common to all zones.",
               "examples": [
                 "UA"
               ],

@@ -98,3 +98,51 @@ def test_rejects_an_unknown_theme(app: FastAPI) -> None:
     )
 
     assert response.status_code == 422
+
+
+class _Corpus:
+    """Stands for the MongoDB collection: records the pipeline, answers the given rows."""
+
+    def __init__(self, rows: list[dict]) -> None:
+        self.rows = rows
+        self.pipelines: list[list[dict]] = []
+
+    async def aggregate(self, pipeline: list[dict]) -> "_Corpus":
+        self.pipelines.append(pipeline)
+        return self
+
+    async def to_list(self) -> list[dict]:
+        return self.rows
+
+
+async def _zoned(*_args: object) -> dict[str, set[str]]:
+    return {"DU_01053": {"01053"}}
+
+
+def test_counts_the_annexes_apart_from_the_regulations(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpus = _Corpus(
+        [
+            {"_id": "plu", "plans": ["DU_01053"], "files": ["a", "b"], "pages": 350},
+            {"_id": "annex", "plans": ["DU_01053"], "files": ["c"], "pages": 52},
+        ]
+    )
+    monkeypatch.setattr(urban_planning, "zoned_communes", _zoned)
+    monkeypatch.setattr(urban_planning, "_corpus", lambda _mongo: corpus)
+
+    coverage = TestClient(app).get("/v1/urban-planning/coverage?commune=01053").json()
+
+    assert (coverage["communes"], coverage["regulations"], coverage["annexes"]) == (1, 2, 1)
+    assert coverage["pages"] == 350
+
+
+def test_searches_the_regulations_only(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    corpus = _Corpus([{"items": [], "total": []}])
+    monkeypatch.setattr(urban_planning, "zoned_communes", _zoned)
+    monkeypatch.setattr(urban_planning, "_corpus", lambda _mongo: corpus)
+
+    response = TestClient(app).get("/v1/urban-planning/passages?commune=01053")
+
+    assert response.json()["total"] == 0
+    assert corpus.pipelines[0][0]["$match"]["kind"] == "plu"

@@ -9,7 +9,10 @@ Run with `uv run --env-file .env scripts/transformation/evaluate_plu_passages.py
 the score is the one of the published output.
 
 - Passages: the LEM-5 sample (`scripts/exploration/urban_planning_annotations.csv`, rows
-  `passage`), one line drawn at random with its expected zone and theme.
+  `passage`), one line drawn at random with its expected zone and theme. The sample covers
+  six regulations, so a zone found in a sector of the expected zone (`UB6` for `UB`) counts.
+- Zones over the corpus: the share of PLU regulations where no zone was found. The sample
+  cannot see a regulation whose layout the rules do not read.
 - OCR: `plu_ocr_annotations.csv`, one line per scanned page, transcribed from the image.
 
 Prints Markdown tables and exits with 1 when the `test` split falls under a publication
@@ -23,7 +26,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from plu_passages import THEME_NAMES, normalize, passage_at
+from plu_passages import GENERAL_ZONE, PLU, THEME_NAMES, normalize, passage_at, squeeze
 from pymongo import MongoClient
 from pymongo.collection import Collection
 
@@ -35,6 +38,9 @@ MIN_ZONE_ACCURACY = 0.90
 MIN_THEME_PRECISION = 0.75
 MIN_THEME_RECALL = 0.75
 MIN_OCR_WORD_RECALL = 0.80
+# A regulation of a few pages is a cover or a notice: it has no zone chapter to find.
+MIN_PAGES = 20
+MAX_UNZONED_REGULATIONS = 0.10
 
 
 def table(title: str, columns: list[str], rows: list[list[object]]) -> None:
@@ -75,9 +81,10 @@ def score_passages(corpus: Collection, split: str) -> dict[str, float]:
             sys.exit(f"{ref['file']} page {ref['page']} is not split: run load_plu_text.py")
         found = passage_at(page["passages"], page["text"], ref["passage"])
         zone, theme = (found["zone"], found["theme"]) if found else ("not found", "not found")
-        zones += zone == ref["zone"]
+        same_zone = squeeze(zone).lower().startswith(squeeze(ref["zone"]).lower())
+        zones += same_zone
         pairs.append((ref["label"], theme))
-        if (zone, theme) != (ref["zone"], ref["label"]):
+        if not same_zone or theme != ref["label"]:
             errors.append(
                 [
                     ref["file"],
@@ -111,6 +118,48 @@ def score_passages(corpus: Collection, split: str) -> dict[str, float]:
     return result
 
 
+def score_zones(corpus: Collection) -> float:
+    """Share of the PLU regulations of `MIN_PAGES` pages or more where no zone was found."""
+    files = list(
+        corpus.aggregate(
+            [
+                {"$match": {"kind": PLU}},
+                {"$unwind": "$passages"},
+                {
+                    "$group": {
+                        "_id": "$key",
+                        "pages": {"$max": "$pages"},
+                        "passages": {"$sum": 1},
+                        "zoned": {
+                            "$sum": {"$cond": [{"$ne": ["$passages.zone", GENERAL_ZONE]}, 1, 0]}
+                        },
+                    }
+                },
+                {"$match": {"pages": {"$gte": MIN_PAGES}}},
+                {"$sort": {"_id": 1}},
+            ]
+        )
+    )
+    unzoned = [file for file in files if not file["zoned"]]
+    passages = sum(file["passages"] for file in files)
+    table(
+        f"Zones over the corpus ({len(files)} PLU regulations of {MIN_PAGES} pages or more)",
+        ["measure", "value"],
+        [
+            [
+                "regulations without a zone",
+                f"{len(unzoned)} ({ratio(len(unzoned), len(files)):.0%})",
+            ],
+            [
+                "passages outside a zone",
+                f"{ratio(passages - sum(file['zoned'] for file in files), passages):.0%}",
+            ],
+            *[["without a zone", file["_id"].rsplit("/", 1)[-1]] for file in unzoned],
+        ],
+    )
+    return ratio(len(unzoned), len(files))
+
+
 def score_ocr(corpus: Collection) -> float:
     with OCR.open() as file:
         rows = list(csv.DictReader(file))
@@ -130,6 +179,7 @@ def main() -> None:
     with MongoClient(os.environ["MONGODB_URI"]) as mongo:
         corpus = mongo["homepedia"]["plu_corpus"]
         scores = {split: score_passages(corpus, split) for split in ("dev", "test")}
+        unzoned = score_zones(corpus)
         ocr = score_ocr(corpus)
     table(
         "Summary",
@@ -142,7 +192,10 @@ def main() -> None:
                 ("theme recall", MIN_THEME_RECALL),
             ]
         ]
-        + [["OCR word recall (mean)", "", f"{ocr:.0%}", f"{MIN_OCR_WORD_RECALL:.0%}"]],
+        + [
+            ["regulations without a zone", "", f"{unzoned:.0%}", f"{MAX_UNZONED_REGULATIONS:.0%}"],
+            ["OCR word recall (mean)", "", f"{ocr:.0%}", f"{MIN_OCR_WORD_RECALL:.0%}"],
+        ],
     )
     failed = [
         name
@@ -154,6 +207,8 @@ def main() -> None:
         ]
         if value < floor
     ]
+    if unzoned > MAX_UNZONED_REGULATIONS:
+        failed.append("regulations without a zone")
     if failed:
         sys.exit(f"under the publication threshold: {', '.join(failed)}")
 
