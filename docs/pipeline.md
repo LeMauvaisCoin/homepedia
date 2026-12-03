@@ -763,8 +763,8 @@ cause de sa taille.
 
 ## Règlements PLU (texte)
 
-Source : les 206 PDF de règlement écrit des mêmes 104 plans
-(`raw/gpu-reglements/`). Méthode et niveau de détail retenus par
+Source : les 206 PDF des mêmes 104 plans dont le nom contient « reglement »
+(`raw/gpu-reglements/`) : 117 règlements écrits de PLU et 89 annexes. Méthode et niveau de détail retenus par
 [LEM-5](trials/lem-5-urbanisme.md) et [LEM-12](trials/lem-12-synthese.md) ;
 publication par [LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22).
 
@@ -774,7 +774,7 @@ mkdir -p .cache/tessdata && for model in fra osd; do
   curl -sSfL -o .cache/tessdata/$model.traineddata \
     https://github.com/tesseract-ocr/tessdata_best/raw/main/$model.traineddata
 done
-uv run --env-file .env scripts/transformation/load_plu_text.py          # avec MONGODB_URI
+uv run --env-file .env scripts/transformation/load_plu_text.py          # MONGODB_URI et DATABASE_URL
 uv run --env-file .env scripts/transformation/evaluate_plu_passages.py  # avant d'annoncer
 ```
 
@@ -789,10 +789,27 @@ bord :
 2. **OCR** : chaque page scannée est lue par Tesseract en français
    (`tessdata_best`), à 300 dpi, en `--psm 1` : Tesseract détecte et corrige
    l'orientation quand il en est sûr. Une page déjà lue est sautée.
-3. **Passages** : chaque règlement est découpé, dans l'ordre des pages, selon
-   les règles de LEM-5 (`plu_passages.py`) : la zone vient des titres
-   d'article et des en-têtes (`ARTICLE UA 10`, `Zone URm 1`, `UG.3.2`), le
-   thème des mots-clés des titres. Une page de sommaire n'a pas de passage.
+3. **Passages** : chaque règlement de PLU est découpé, dans l'ordre des
+   pages (`plu_passages.py`). Le thème vient des mots-clés des titres (règles
+   de LEM-5). La zone vient des titres d'article et des en-têtes
+   (`ARTICLE UA 10`, `Zone URm 1`, `UG.3.2`, `Règlement zone Uj`, un code seul
+   en en-tête de page). Une page de sommaire n'a pas de passage.
+
+**Règlement ou annexe.** Le règlement écrit d'un PLU suit le nom du standard
+CNIG, `<code>_reglement[_<partie>]_<date>[_<secteur>].pdf` : `kind: "plu"`.
+Tout autre fichier est une annexe, `kind: "annex"` : règlement de plan de
+prévention des risques, d'aire patrimoniale (AVAP, PSMV), de publicité, d'eau,
+d'assainissement, de déchets ou de voirie. Une annexe garde son texte et sa
+lecture OCR, mais n'est pas découpée : elle n'a pas la structure en zones d'un
+PLU, et l'API ne la sert pas comme passage de règlement.
+
+**Zones validées par le zonage.** Un code lu dans un titre n'est une zone que
+si le zonage publié du plan (`urban_zones`, d'où `DATABASE_URL`) la connaît :
+un libellé (`UA1`), ou la zone dont il est un secteur (`UA`, `U`). La zone
+prend l'écriture du zonage (`IAUX.zaa` pour `IAUXZAA` dans le texte). Une
+phrase qui cite une zone (« Dans la zone UA… ») et un titre qui en liste
+plusieurs (« zone UB1, UB2 ») ne changent pas la zone en cours. Sans zonage
+publié pour le plan, tout code de la forme d'une zone est gardé.
 
 ### Structure publiée
 
@@ -804,14 +821,16 @@ la page. Le texte n'est stocké qu'une fois, dans la page.
 | ----------------- | --------------------------------------------------------------------------- |
 | `plan`, `version` | Partition et identifiant du document sur le Géoportail de l'Urbanisme       |
 | `file`, `page`    | Fichier PDF et numéro de page (à partir de 1) : la citation                 |
+| `kind`            | `plu` pour le règlement écrit du plan, `annex` pour un autre règlement      |
 | `text`, `scanned` | Texte de la page ; `scanned` si elle n'a pas de couche texte                |
-| `passages`        | Passages de la page                                                         |
+| `passages`        | Passages de la page ; vide pour une annexe                                  |
 | `method.text`     | Version de PyMuPDF                                                          |
 | `method.ocr`      | Version de Tesseract, modèle, résolution et mode, pour une page lue par OCR |
 | `method.passages` | Version des règles de découpage (`VERSION` dans `plu_passages.py`)          |
 
-Zones : le code écrit dans le règlement (`UA`, `UCe1`), ou `general` pour les
-dispositions communes. Thèmes : `stationnement`, `emprise`, `hauteur`,
+Zones : un libellé du zonage du plan ou la zone de ses secteurs (`UA`,
+`UCe1`), ou `general` pour les dispositions communes et pour un règlement dont
+la mise en page n'a pas été lue. Thèmes : `stationnement`, `emprise`, `hauteur`,
 `implantation`, `destination`, `paysage`, `aspect`, `desserte`, `autre`.
 Modifier les règles demande d'incrémenter `VERSION` : le script redécoupe
 alors chaque règlement.
@@ -826,36 +845,58 @@ découpage :
 
 - **passages** : l'échantillon annoté de LEM-5 (`dev` et `test`, une ligne
   tirée au hasard avec sa zone et son thème attendus), sur les six règlements
-  annotés, tous présents dans le corpus ;
+  annotés, tous présents dans le corpus. Une zone trouvée dans un secteur de
+  la zone attendue (`UB6` pour `UB`) compte comme juste ;
+- **zones sur tout le corpus** : la part des règlements de PLU de 20 pages ou
+  plus où aucune zone n'a été trouvée. L'échantillon ne couvre que six
+  règlements : il ne voit pas un règlement dont les titres ne sont pas lus ;
 - **OCR** : `scripts/transformation/plu_ocr_annotations.csv`, une phrase par
   page scannée, transcrite depuis l'image de la page. Dix pages de dix
   fichiers différents, tirées au hasard (graine 22) parmi celles qui portent
   du texte. Annotées par un agent, comme celles de LEM-5.
 
-| Mesure (`test`)               | Résultat | Seuil de publication |
-| ----------------------------- | -------- | -------------------- |
-| Zone juste                    | 34/35    | 90 %                 |
-| Thème, précision (macro)      | 83 %     | 75 %                 |
-| Thème, rappel (macro)         | 81 %     | 75 %                 |
-| OCR, mots retrouvés (moyenne) | 99 %     | 80 %                 |
+| Mesure (`test`)               | Résultat    | Seuil de publication |
+| ----------------------------- | ----------- | -------------------- |
+| Zone juste                    | 34/35       | 90 % au moins        |
+| Thème, précision (macro)      | 83 %        | 75 % au moins        |
+| Thème, rappel (macro)         | 81 %        | 75 % au moins        |
+| Règlements sans aucune zone   | 2/107 (2 %) | 10 % au plus         |
+| OCR, mots retrouvés (moyenne) | 99 %        | 80 % au moins        |
+
+Avec les seules règles de LEM-5 (`lem-5-rules-1`), 30 règlements sur 119
+n'avaient presque aucune zone et 26 % des passages étaient hors zone, sans que
+l'échantillon le montre ; des mots étaient pris pour des zones (`URBAINES`,
+`NATURELLE`). Avec le zonage (`lem-22-rules-2`) : 8 % des passages hors zone,
+aucune zone inconnue du zonage. Restent sans zone le PSMV de Nancy
+(`245400676_reglement_20221122.pdf`, pas de zones) et
+`247200132_reglement_20260528.pdf`, dont le zonage écrit ses libellés avec des
+espaces (`1 AU ECO 1`).
 
 Le script sort en erreur sous un seuil : un changement de règles ou de modèle
 ne se publie pas tant qu'il ne passe pas. Ce que l'API montre en conséquence :
 
 - le thème est indicatif, bon pour chercher, pas pour décider ;
+- la zone est juste quand elle est donnée, mais un passage `general` peut
+  appartenir à une zone que les titres n'ont pas permis de lire ;
 - un passage lu par OCR porte `text_source: "ocr"` : relire la page du PDF
   avant de le citer ;
 - chaque passage renvoie à la page du PDF sur le Géoportail de l'Urbanisme.
 
 ### Couverture
 
-Au 3 décembre 2026 : 104 plans, 206 règlements, 41 239 pages, dont 2 831
-scannées, toutes lues par OCR (300 restent vides : planches de plans ou pages
-blanches). Toutes les pages sont découpées (`lem-5-rules-1`), en 79 489
-passages. `plu_corpus` occupe 92 Mo de données et 265 Mo d'index, soit environ
-357 Mo sur les 512 Mo de l'offre gratuite Atlas : l'index texte en prend
-l'essentiel. `GET /v1/urban-planning/coverage` donne ces chiffres à jour, pour
-la France ou pour une commune.
+Au 3 décembre 2026 : 104 plans, chacun avec au moins un règlement de PLU.
+
+| Type      | Fichiers | Pages  | dont scannées, lues par OCR |
+| --------- | -------- | ------ | --------------------------- |
+| Règlement | 117      | 37 284 | 1 161                       |
+| Annexe    | 89       | 3 955  | 1 670                       |
+
+Les règlements sont découpés en 74 334 passages (`lem-22-rules-2`). 300 pages
+scannées restent vides après OCR : planches de plans ou pages blanches.
+`plu_corpus` occupe 101 Mo de données et 265 Mo d'index, soit environ 366 Mo
+sur les 512 Mo de l'offre gratuite Atlas : l'index texte en prend l'essentiel.
+`GET /v1/urban-planning/coverage` donne ces chiffres à jour, pour la France ou
+pour une commune.
 
 ### Interroger
 

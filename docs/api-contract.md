@@ -103,11 +103,15 @@ Les règlements écrits des PLU, publiés par
 | Opération                         | Paramètres                                                       | Résultat                                                                                                      |
 | --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `GET /v1/urban-planning/passages` | `commune` (obligatoire), `zone`, `theme`, `q`, `limit`, `offset` | Passages cités : plan, version, fichier, page, zone, thème, texte, origine du texte, lien vers la page du PDF |
-| `GET /v1/urban-planning/coverage` | `commune` (facultatif)                                           | Communes, plans, règlements, pages, pages scannées, pages lues par OCR, pages découpées                       |
+| `GET /v1/urban-planning/coverage` | `commune` (facultatif)                                           | Communes, plans, règlements, annexes, pages, pages scannées, pages lues par OCR, pages découpées              |
 
 Une commune reçoit les passages des plans qui la zonent dans le zonage publié.
-Sans règlement publié, la page est vide. `zone` est le code écrit dans le
-règlement, comparé exactement ; `general` regroupe les dispositions communes.
+Sans règlement publié, la page est vide. Seul le règlement écrit du PLU est
+servi : les annexes (plans de prévention des risques, publicité, eau…) sont
+comptées dans `annexes` et laissées hors des autres compteurs. `zone` est un
+libellé du zonage du plan ou la zone de ses secteurs (`UA` pour `UA1`),
+comparé exactement ; `general` regroupe les dispositions communes et les
+passages dont la zone n'a pas pu être lue.
 `q` sélectionne les pages par recherche plein texte en français, les plus
 pertinentes d'abord, puis leurs passages qui respectent les autres filtres.
 Sans `q`, l'ordre est plan, fichier, page, position dans la page.
