@@ -94,6 +94,29 @@ Le contrat n’impose aucun objectif de durée mesuré sur l’échantillon loca
 Les mesures de volume et de durée sur des données représentatives sont
 suivies dans [LEM-38](https://linear.app/lemauvaiscoin/issue/LEM-38).
 
+## Urbanisme
+
+Les règlements écrits des PLU, publiés par
+[LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22) dans MongoDB
+([pipeline.md](pipeline.md#règlements-plu-texte)).
+
+| Opération                         | Paramètres                                                       | Résultat                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/urban-planning/passages` | `commune` (obligatoire), `zone`, `theme`, `q`, `limit`, `offset` | Passages cités : plan, version, fichier, page, zone, thème, texte, origine du texte, lien vers la page du PDF |
+| `GET /v1/urban-planning/coverage` | `commune` (facultatif)                                           | Communes, plans, règlements, pages, pages scannées, pages lues par OCR, pages découpées                       |
+
+Une commune reçoit les passages des plans qui la zonent dans le zonage publié.
+Sans règlement publié, la page est vide. `zone` est le code écrit dans le
+règlement, comparé exactement ; `general` regroupe les dispositions communes.
+`q` sélectionne les pages par recherche plein texte en français, les plus
+pertinentes d'abord, puis leurs passages qui respectent les autres filtres.
+Sans `q`, l'ordre est plan, fichier, page, position dans la page.
+
+Le thème vient de règles par mots-clés (précision 83 %, rappel 81 % sur
+l'échantillon `test`) : il aide à chercher, pas à décider. Un passage
+`text_source: "ocr"` vient d'une page scannée : relire la page du PDF avant de
+le citer. Sans `MONGODB_URI`, les deux routes renvoient 503.
+
 ## Exports CSV
 
 Un jeton de session Clerk est requis pour les deux téléchargements. Le bouton

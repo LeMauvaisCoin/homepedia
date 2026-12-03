@@ -93,6 +93,8 @@ def test_contract_exports_offline_with_stable_operation_ids() -> None:
         "listCollectionManifests",
         "listCollectionRejections",
         "listCollectionPublications",
+        "listUrbanPlanningPassages",
+        "getUrbanPlanningCoverage",
     } == operation_ids
 
 

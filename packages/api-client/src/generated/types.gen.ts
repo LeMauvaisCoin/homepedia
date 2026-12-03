@@ -477,6 +477,84 @@ export type ManifestPage = {
 };
 
 /**
+ * Passage
+ *
+ * A run of lines of one page under the same zone and theme, quoted as written.
+ */
+export type Passage = {
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Page
+     *
+     * Page of the PDF, counted from 1.
+     */
+    page: number;
+    /**
+     * Plan
+     *
+     * Géoportail de l'Urbanisme partition.
+     */
+    plan: string;
+    /**
+     * Source Url
+     *
+     * The PDF on the Géoportail de l'Urbanisme, at the page.
+     */
+    source_url: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Text Source
+     *
+     * `ocr` for a scanned page read by Tesseract: check the PDF before quoting.
+     */
+    text_source: 'text_layer' | 'ocr';
+    /**
+     * Theme
+     *
+     * Assigned by keyword rules: 83 % precision and 81 % recall on the annotated test sample. Fit to search, not to decide.
+     */
+    theme: 'stationnement' | 'emprise' | 'hauteur' | 'implantation' | 'destination' | 'paysage' | 'aspect' | 'desserte' | 'autre';
+    /**
+     * Version
+     *
+     * Géoportail de l'Urbanisme document identifier: changes with each upload.
+     */
+    version: string;
+    /**
+     * Zone
+     */
+    zone: string;
+};
+
+/**
+ * PassagePage
+ */
+export type PassagePage = {
+    /**
+     * Items
+     */
+    items: Array<Passage>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * Problem
  *
  * Structured error, in the RFC 9457 format.
@@ -781,6 +859,64 @@ export type TerritoryPage = {
      * Number of territories matching the filters.
      */
     total: number;
+};
+
+/**
+ * UrbanPlanningCoverage
+ *
+ * What the published regulations cover, for France or for one commune.
+ */
+export type UrbanPlanningCoverage = {
+    /**
+     * Commune
+     *
+     * The commune asked for, or null for France.
+     */
+    commune: string | null;
+    /**
+     * Communes
+     *
+     * Communes zoned by a plan whose regulation is published.
+     */
+    communes: number;
+    /**
+     * Ocr Pages
+     *
+     * Scanned pages read by OCR.
+     */
+    ocr_pages: number;
+    /**
+     * Pages
+     */
+    pages: number;
+    /**
+     * Passage Methods
+     *
+     * Versions of the splitting rules in use.
+     */
+    passage_methods: Array<string>;
+    /**
+     * Plans
+     */
+    plans: number;
+    /**
+     * Regulations
+     *
+     * Regulation PDF files.
+     */
+    regulations: number;
+    /**
+     * Scanned Pages
+     *
+     * Pages without a text layer.
+     */
+    scanned_pages: number;
+    /**
+     * Split Pages
+     *
+     * Pages split into passages.
+     */
+    split_pages: number;
 };
 
 /**
@@ -1680,3 +1816,107 @@ export type ListTerritoriesResponses = {
 };
 
 export type ListTerritoriesResponse = ListTerritoriesResponses[keyof ListTerritoriesResponses];
+
+export type GetUrbanPlanningCoverageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Commune
+         */
+        commune?: string | null;
+    };
+    url: '/v1/urban-planning/coverage';
+};
+
+export type GetUrbanPlanningCoverageErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type GetUrbanPlanningCoverageError = GetUrbanPlanningCoverageErrors[keyof GetUrbanPlanningCoverageErrors];
+
+export type GetUrbanPlanningCoverageResponses = {
+    /**
+     * Successful Response
+     */
+    200: UrbanPlanningCoverage;
+};
+
+export type GetUrbanPlanningCoverageResponse = GetUrbanPlanningCoverageResponses[keyof GetUrbanPlanningCoverageResponses];
+
+export type ListUrbanPlanningPassagesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Commune
+         *
+         * Commune code. The passages come from every plan zoning part of it.
+         */
+        commune: string;
+        /**
+         * Zone
+         *
+         * Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.
+         */
+        zone?: string | null;
+        /**
+         * Theme
+         *
+         * Theme of the passage.
+         */
+        theme?: 'stationnement' | 'emprise' | 'hauteur' | 'implantation' | 'destination' | 'paysage' | 'aspect' | 'desserte' | 'autre' | null;
+        /**
+         * Q
+         *
+         * French full-text search. Selects the pages that match, most relevant first, then their passages that meet the other filters.
+         */
+        q?: string | null;
+    };
+    url: '/v1/urban-planning/passages';
+};
+
+export type ListUrbanPlanningPassagesErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListUrbanPlanningPassagesError = ListUrbanPlanningPassagesErrors[keyof ListUrbanPlanningPassagesErrors];
+
+export type ListUrbanPlanningPassagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PassagePage;
+};
+
+export type ListUrbanPlanningPassagesResponse = ListUrbanPlanningPassagesResponses[keyof ListUrbanPlanningPassagesResponses];

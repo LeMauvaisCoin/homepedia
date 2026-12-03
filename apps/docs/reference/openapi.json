@@ -888,6 +888,127 @@
         "title": "ManifestPage",
         "type": "object"
       },
+      "Passage": {
+        "description": "A run of lines of one page under the same zone and theme, quoted as written.",
+        "properties": {
+          "file": {
+            "examples": [
+              "01053_reglement_20250623.pdf"
+            ],
+            "title": "File",
+            "type": "string"
+          },
+          "page": {
+            "description": "Page of the PDF, counted from 1.",
+            "examples": [
+              42
+            ],
+            "title": "Page",
+            "type": "integer"
+          },
+          "plan": {
+            "description": "Géoportail de l'Urbanisme partition.",
+            "examples": [
+              "DU_01053"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "source_url": {
+            "description": "The PDF on the Géoportail de l'Urbanisme, at the page.",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "text_source": {
+            "description": "`ocr` for a scanned page read by Tesseract: check the PDF before quoting.",
+            "enum": [
+              "text_layer",
+              "ocr"
+            ],
+            "title": "Text Source",
+            "type": "string"
+          },
+          "theme": {
+            "description": "Assigned by keyword rules: 83 % precision and 81 % recall on the annotated test sample. Fit to search, not to decide.",
+            "enum": [
+              "stationnement",
+              "emprise",
+              "hauteur",
+              "implantation",
+              "destination",
+              "paysage",
+              "aspect",
+              "desserte",
+              "autre"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "version": {
+            "description": "Géoportail de l'Urbanisme document identifier: changes with each upload.",
+            "examples": [
+              "9870e7bae1193284fea8e27a2b64dbf6"
+            ],
+            "title": "Version",
+            "type": "string"
+          },
+          "zone": {
+            "examples": [
+              "UA"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "version",
+          "file",
+          "page",
+          "zone",
+          "theme",
+          "text",
+          "text_source",
+          "source_url"
+        ],
+        "title": "Passage",
+        "type": "object"
+      },
+      "PassagePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Passage"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PassagePage",
+        "type": "object"
+      },
       "Problem": {
         "description": "Structured error, in the RFC 9457 format.",
         "properties": {
@@ -1428,6 +1549,77 @@
           "offset"
         ],
         "title": "TerritoryPage",
+        "type": "object"
+      },
+      "UrbanPlanningCoverage": {
+        "description": "What the published regulations cover, for France or for one commune.",
+        "properties": {
+          "commune": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The commune asked for, or null for France.",
+            "title": "Commune"
+          },
+          "communes": {
+            "description": "Communes zoned by a plan whose regulation is published.",
+            "title": "Communes",
+            "type": "integer"
+          },
+          "ocr_pages": {
+            "description": "Scanned pages read by OCR.",
+            "title": "Ocr Pages",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "passage_methods": {
+            "description": "Versions of the splitting rules in use.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Passage Methods",
+            "type": "array"
+          },
+          "plans": {
+            "title": "Plans",
+            "type": "integer"
+          },
+          "regulations": {
+            "description": "Regulation PDF files.",
+            "title": "Regulations",
+            "type": "integer"
+          },
+          "scanned_pages": {
+            "description": "Pages without a text layer.",
+            "title": "Scanned Pages",
+            "type": "integer"
+          },
+          "split_pages": {
+            "description": "Pages split into passages.",
+            "title": "Split Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commune",
+          "communes",
+          "plans",
+          "regulations",
+          "pages",
+          "scanned_pages",
+          "ocr_pages",
+          "split_pages",
+          "passage_methods"
+        ],
+        "title": "UrbanPlanningCoverage",
         "type": "object"
       },
       "ValidationError": {
@@ -3519,6 +3711,252 @@
         "summary": "List territories",
         "tags": [
           "territories"
+        ]
+      }
+    },
+    "/v1/urban-planning/coverage": {
+      "get": {
+        "operationId": "getUrbanPlanningCoverage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "commune",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(?:\\d{5}|2[AB]\\d{3})$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "01053"
+              ],
+              "title": "Commune"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanPlanningCoverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get the coverage of the published PLU regulations",
+        "tags": [
+          "urban planning"
+        ]
+      }
+    },
+    "/v1/urban-planning/passages": {
+      "get": {
+        "description": "Passages of the written regulations, split by zone and theme, quoted as written with their page. Themes come from keyword rules and OCR text may hold reading errors: the PDF page stays the reference. A commune without a published regulation returns an empty page.",
+        "operationId": "listUrbanPlanningPassages",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Commune code. The passages come from every plan zoning part of it.",
+            "in": "query",
+            "name": "commune",
+            "required": true,
+            "schema": {
+              "description": "Commune code. The passages come from every plan zoning part of it.",
+              "examples": [
+                "01053"
+              ],
+              "pattern": "^(?:\\d{5}|2[AB]\\d{3})$",
+              "title": "Commune",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.",
+              "examples": [
+                "UA"
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "description": "Theme of the passage.",
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "stationnement",
+                    "emprise",
+                    "hauteur",
+                    "implantation",
+                    "destination",
+                    "paysage",
+                    "aspect",
+                    "desserte",
+                    "autre"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Theme of the passage.",
+              "title": "Theme"
+            }
+          },
+          {
+            "description": "French full-text search. Selects the pages that match, most relevant first, then their passages that meet the other filters.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "French full-text search. Selects the pages that match, most relevant first, then their passages that meet the other filters.",
+              "examples": [
+                "piscine"
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Search the passages of the PLU regulations that apply to a commune",
+        "tags": [
+          "urban planning"
         ]
       }
     }
