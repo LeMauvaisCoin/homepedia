@@ -11,7 +11,7 @@ SQL as the Databricks job.
 
 import sys
 
-from helpers import run
+from helpers import CODES, run
 
 
 def check_vacancy() -> None:
@@ -42,9 +42,13 @@ def check_vacancy() -> None:
                     commune("69381", {25: ("100", "10", "4"), 26: ("", "12", "s")}),
                     commune("69382", {25: ("200", "30", "6"), 26: ("", "8", "3")}),
                     commune("97127", {25: ("13991", "0", "0")}),
+                    # Restored on 1 January 2024: no count before the 2025 vintage, and a
+                    # count the file does give for an earlier one is kept.
+                    commune("85165", {23: ("s", "16", "s"), 25: ("548", "33", "18")}),
                 ],
             )
         },
+        [*CODES, ("85165", "commune", "85165", "85165", "85", "52", "2024-01-01")],
     )
     recent = {key: value for key, value in gold.items() if key[2] >= 2025}
     assert recent == {
@@ -56,11 +60,15 @@ def check_vacancy() -> None:
         ("arrondissement", "69382", 2026): (None, 8, 3),
         ("commune", "69123", 2025): (300, 40, 10),
         ("commune", "69123", 2026): (None, 20, None),
+        ("commune", "85165", 2025): (548, 33, 18),
+        ("commune", "85165", 2026): (None, 0, 0),
     }, recent
+    assert gold["commune", "85165", 2024] == (None, None, None), gold
+    assert gold["commune", "85165", 2023] == (None, 16, None), gold
     # A true zero stays a zero, and only the last five vintages are published.
     assert gold["commune", "01001", 2024] == (0, 0, 0), gold
     assert min(year for _, _, year in gold) == 2022, gold
-    assert reasons == {"kept": 21, "out_of_cog": 7}, reasons
+    assert reasons == {"kept": 28, "out_of_cog": 7}, reasons
 
 
 def main() -> None:

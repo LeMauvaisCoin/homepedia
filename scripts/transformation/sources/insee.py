@@ -120,22 +120,27 @@ group by t.level, t.code, y.year
 """
 
 # `cell` is measure|activity. A count INSEE merged into a neighbouring commune
-# (`OBS_STATUS` K) has no value and stays null. The file starts in 2014: the
-# last five years are published, the silver keeps them all.
+# (`OBS_STATUS` K) has no value and stays null, and the neighbour (`W`) holds
+# the total of both: not its own count, so null too. The file starts in 2014:
+# the last five years are published, the silver keeps them all.
 BUSINESSES_GOLD = """
 select level, code, year,
-  cast(max(case when cell = 'LEGAL_UNIT|_T' then value end) as int) as legal_units,
-  cast(max(case when cell = 'UNIT_LOC|_T' then value end) as int) as establishments,
-  cast(max(case when cell = 'UNIT_LOC|BE' then value end) as int) as industry,
-  cast(max(case when cell = 'UNIT_LOC|FZ' then value end) as int) as construction,
-  cast(max(case when cell = 'UNIT_LOC|GI' then value end) as int) as trade_transport_hospitality,
-  cast(max(case when cell = 'UNIT_LOC|JZ' then value end) as int) as information_communication,
-  cast(max(case when cell = 'UNIT_LOC|KZ' then value end) as int) as finance_insurance,
-  cast(max(case when cell = 'UNIT_LOC|LZ' then value end) as int) as real_estate,
-  cast(max(case when cell = 'UNIT_LOC|MN' then value end) as int) as business_services,
-  cast(max(case when cell = 'UNIT_LOC|OQ' then value end) as int) as public_education_health,
-  cast(max(case when cell = 'UNIT_LOC|RU' then value end) as int) as other_services
-from (select *, concat_ws('|', SIDE_MEASURE, ACTIVITY) as cell from silver) cells
+  cast(max(case when cell = 'LEGAL_UNIT|_T' then counted end) as int) as legal_units,
+  cast(max(case when cell = 'UNIT_LOC|_T' then counted end) as int) as establishments,
+  cast(max(case when cell = 'UNIT_LOC|BE' then counted end) as int) as industry,
+  cast(max(case when cell = 'UNIT_LOC|FZ' then counted end) as int) as construction,
+  cast(max(case when cell = 'UNIT_LOC|GI' then counted end) as int) as trade_transport_hospitality,
+  cast(max(case when cell = 'UNIT_LOC|JZ' then counted end) as int) as information_communication,
+  cast(max(case when cell = 'UNIT_LOC|KZ' then counted end) as int) as finance_insurance,
+  cast(max(case when cell = 'UNIT_LOC|LZ' then counted end) as int) as real_estate,
+  cast(max(case when cell = 'UNIT_LOC|MN' then counted end) as int) as business_services,
+  cast(max(case when cell = 'UNIT_LOC|OQ' then counted end) as int) as public_education_health,
+  cast(max(case when cell = 'UNIT_LOC|RU' then counted end) as int) as other_services
+from (
+  select *, concat_ws('|', SIDE_MEASURE, ACTIVITY) as cell,
+    case when OBS_STATUS = 'W' then null else value end as counted
+  from silver
+) cells
 where exclusion is null and year >= 2020
 group by level, code, year
 """
@@ -144,10 +149,14 @@ group by level, code, year
 # sole proprietorship, micro-entrepreneurs included.
 CREATIONS_GOLD = """
 select level, code, year,
-  cast(max(case when cell = 'BURE|_T' then value end) as int) as business_creations,
-  cast(max(case when cell = 'BURE|10' then value end) as int) as sole_proprietor_creations,
-  cast(max(case when cell = 'UNIT_LOC_BURE|_T' then value end) as int) as establishment_creations
-from (select *, concat_ws('|', SIDE_MEASURE, LEGAL_FORM) as cell from silver) cells
+  cast(max(case when cell = 'BURE|_T' then counted end) as int) as business_creations,
+  cast(max(case when cell = 'BURE|10' then counted end) as int) as sole_proprietor_creations,
+  cast(max(case when cell = 'UNIT_LOC_BURE|_T' then counted end) as int) as establishment_creations
+from (
+  select *, concat_ws('|', SIDE_MEASURE, LEGAL_FORM) as cell,
+    case when OBS_STATUS = 'W' then null else value end as counted
+  from silver
+) cells
 where exclusion is null and ACTIVITY = '_T' and year >= 2021
 group by level, code, year
 """

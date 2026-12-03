@@ -306,7 +306,9 @@ Trois états à ne pas confondre :
 
 Entreprises : l'INSEE regroupe quelques petites communes avec une voisine
 (`OBS_STATUS` `K`, sept communes par an jusqu'en 2023, quatre en 2024) : leur
-valeur est vide et la voisine porte le total (`W`). Le fichier des créations
+valeur est vide. La voisine porte le total des deux (`W` : `15141`, `85084`
+et `60054` jusqu'en 2023, `15141` seule en 2024) : ce n'est pas son propre
+compte, donc sa valeur est vide aussi. Le fichier des créations
 croise activité et forme juridique sur 49 millions de lignes de commune : son
 silver ne garde que les lignes toutes activités confondues. Un nombre
 d'établissements par commune ne localise aucun commerce.
@@ -395,7 +397,8 @@ millésime N décrit le 1er janvier N−1. Le fichier est en Windows-1252 et en
 géographie 2026.
 
 - Silver : une ligne par territoire et millésime. `s`, le secret statistique,
-  devient une valeur vide ; `0` reste un zéro.
+  devient une valeur vide ; `0` reste un zéro, sauf pour une commune rétablie
+  après la date que décrit le millésime (ci-dessous).
 - Gold : les lignes retenues, plus Paris, Lyon et Marseille, que le fichier
   ne donne que par arrondissement : la commune est la somme de ses
   arrondissements, vide si l'un d'eux est secret.
@@ -411,7 +414,11 @@ Limites à afficher :
 - géographie 2026 : six communes du COG 2025 fusionnées au 1er janvier 2026
   n'ont pas de ligne (`09304`, `29083`, `29084`, `55050`, `55239`, `55307`),
   et la commune qui les a absorbées les compte ;
-- `97127` (Saint-Martin) est hors COG : exclue, `out_of_cog`.
+- `97127` (Saint-Martin) est hors COG : exclue, `out_of_cog` ;
+- une commune rétablie n'existait pas aux millésimes d'avant : le fichier lui
+  donne alors trois zéros, publiés vides. Sept communes : `60694`, `85165`,
+  `85212` (rétablies en 2024), `15031`, `15035`, `15047`, `15171` (en 2025).
+  La date vient des mouvements du COG (`restored_on` dans `codes.parquet`).
 
 ## Consommation d'électricité et de gaz (Agence ORE)
 
@@ -511,6 +518,15 @@ commune qui le porte par la même moyenne pondérée ; `0` est un vrai zéro (52
 communes en 2024) ; Mayotte est absente du fichier, donc pas de ligne
 nationale, qui ne serait pas la France.
 
+Communes rétablies :
+
+- une ligne sans habitant est une commune rétablie après l'année de la
+  feuille (`60694`, `85165`, `85212` en 2023) : exclue, `no_population` ;
+- le fichier n'a pas `15031`, `15035`, `15047` ni `15171`, rétablies en
+  2025 : pas de ligne ;
+- `15141` y est encore la commune fusionnée : sa ligne couvre aussi ces
+  quatre communes. De même `85084` en 2022 et 2023, et `60054` en 2022 et 2023. La source ne permet pas de les séparer.
+
 ## Fibre optique (Arcep)
 
 Source : le shapefile des déploiements par commune du 2ᵉ trimestre 2026, dont
@@ -538,7 +554,7 @@ ou arrondissement et sa classe de 1 à 3.
 
 Une classe ne se somme pas : un ancien code de commune est exclu
 (`former_code`, 1 014 lignes) plutôt que fondu, et aucun autre niveau n'est
-calculé. 167 lignes de collectivités hors COG sont exclues. 34 912
+calculé. 166 lignes de collectivités hors COG sont exclues. 34 912
 territoires ont une classe ; les communes créées depuis sous un nouveau code,
 et Paris, Lyon et Marseille, zonées par arrondissement, n'ont pas de ligne.
 
@@ -590,7 +606,7 @@ Source : le fichier Sitadel des autorisations d'urbanisme qui créent des
 logements, une ligne par autorisation depuis 2013 (1 950 492 lignes), avec son
 état : 2 autorisée, 4 annulée, 5 commencée, 6 terminée.
 
-- Silver : une ligne par autorisation. Exclusions : `out_of_cog` (38 lignes),
+- Silver : une ligne par autorisation. Exclusions : `out_of_cog` (15 lignes),
   puis `cancelled`, les autorisations annulées (111 260).
 - Gold : par commune, département, région et France, et par année
   d'autorisation de 2021 à 2025 : autorisations, logements autorisés, dont
@@ -684,7 +700,7 @@ vaut « non » : la liste est fermée. Elle ne mesure pas le recul.
 
 Source : les surfaces par commune et par grand poste d'occupation du sol,
 un fichier pour la métropole et un pour les départements d'outre-mer, dans
-les communes de 2010. Dernier millésime : 2018.
+les communes du 1er janvier 2016. Dernier millésime : 2018.
 
 - Silver : les lignes de tous les millésimes (1990 à 2018, versions révisées
   comprises).
@@ -692,9 +708,11 @@ les communes de 2010. Dernier millésime : 2018.
   artificialisés, agricoles, de forêts et milieux semi-naturels, de zones
   humides et de surfaces en eau.
 
-Une commune de 2010 fusionnée depuis est sommée dans la commune qui la porte
-en 2025 (1 014 codes). Un code hors COG est exclu (`60455`). CORINE ne voit
-pas un objet de moins de 25 ha : le bâti diffus est sous-estimé.
+Une commune fusionnée depuis 2016 est sommée dans la commune qui la porte en
+2025 (1 015 codes). Trois communes rétablies depuis n'ont pas de ligne :
+`76601` (sa surface est dans `76676`), `85165` et `85212` (dans `85084`). La
+source ne permet pas de les séparer. CORINE ne voit pas un objet de moins de
+25 ha : le bâti diffus est sous-estimé.
 
 Le fichier d'outre-mer a un poste 9, « pas de donnée » : 7,5 millions d'ha
 de la Guyane en 2018, 90 % du département. Une commune qui a des hectares
@@ -779,7 +797,7 @@ reste compté :
 | `replaced`        | Un diagnostic plus récent le remplace                           | 114        |
 | `whole_building`  | DPE d'un immeuble entier : ses appartements ont déjà leur ligne | 422 884    |
 | `missing_commune` | Adresse non rattachée à une commune par la BAN                  | 513 624    |
-| `out_of_cog`      | Code de commune absent du COG 2025 et de ses alias              | 64         |
+| `out_of_cog`      | Code de commune absent du COG 2025 et de ses alias              | 63         |
 | retenus           |                                                                 | 15 154 695 |
 
 La BAN écrit une ancienne commune `old 50602` : le préfixe est retiré et le

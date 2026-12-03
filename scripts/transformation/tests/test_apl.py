@@ -21,7 +21,8 @@ def check_medical_access() -> None:
         "medical_access",
         {
             "apl_2022": (header, none),
-            "apl_2023": (header, none),
+            # Restored after the year of the sheet: an APL for no inhabitant, left out.
+            "apl_2023": (header, [("01002", "3.2", "2.9", "0", "0")]),
             "apl_2024": (
                 header,
                 [
@@ -54,7 +55,7 @@ def check_medical_access() -> None:
         ("region", "84", 2024): (3.0, 2.4375, 800),
         ("region", "52", 2024): (2.5, 1.75, 200),
     }, gold
-    assert reasons == {"kept": 6, "out_of_cog": 1}, reasons
+    assert reasons == {"kept": 6, "out_of_cog": 1, "no_population": 1}, reasons
 
 
 def main() -> None:

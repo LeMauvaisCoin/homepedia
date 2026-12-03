@@ -38,8 +38,10 @@ geography_versions ──< territories >── territory_code_aliases
 - **Anciens codes** dans `territory_code_aliases` : un ancien code ne pointe
   que vers une commune par millésime (clé primaire), et un code encore actif
   ne peut pas être un alias (trigger). Une scission ambiguë n'est pas
-  enregistrée : la ligne concernée part en rejet, elle n'est pas rapprochée
-  au hasard.
+  rapprochée au hasard : si l'ancien code est aujourd'hui une commune
+  déléguée ou associée, le COG donne la commune qui la porte
+  ([LEM-77](https://linear.app/lemauvaiscoin/issue/LEM-77)) ; sinon l'alias
+  n'est pas enregistré et la ligne concernée part en rejet.
 - **Millésimes** : plusieurs coexistent dans `territories`. Rien ne les
   rapproche implicitement ; l'API ne lit que le millésime courant
   (`geography_versions.is_current`, un seul à la fois).

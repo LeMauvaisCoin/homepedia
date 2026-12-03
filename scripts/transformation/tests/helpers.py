@@ -33,7 +33,7 @@ PARIS_CODES = [
     ("49069", "commune", "49126", "49126", "49", "52"),
     ("49126", "commune", "49126", "49126", "49", "52"),
 ]
-Codes = list[tuple[str, str, str, str, str, str]]
+Codes = list[tuple[str, ...]]
 Rows = list[tuple[str | None, ...]]
 # View of the job -> its header (space separated, or a list) and its rows.
 Tables = dict[str, tuple[str | list[str], Rows]]
@@ -51,9 +51,12 @@ def connect(theme: str, tables: Tables, codes: Codes = CODES) -> duckdb.DuckDBPy
             database.read_csv(file.name, all_varchar=True, header=True).create(view)
     database.execute(
         "create table codes (source_code text, territory_level text, territory_code text,"
-        " commune_code text, departement_code text, region_code text)"
+        " commune_code text, departement_code text, region_code text, restored_on text)"
     )
-    database.executemany("insert into codes values (?, ?, ?, ?, ?, ?)", codes)
+    # A seventh value is the date a commune was restored out of another.
+    database.executemany(
+        "insert into codes values (?, ?, ?, ?, ?, ?, ?)", [(*c, None)[:7] for c in codes]
+    )
     database.sql(THEMES[theme]["silver"]).create("silver")
     database.sql(THEMES[theme]["gold"]).create("gold")
     return database
