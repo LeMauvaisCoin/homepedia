@@ -4,7 +4,8 @@ Run by `spark_job.py` on Databricks (`submit_job.py vacancy`). The file is one r
 commune or municipal arrondissement and three columns per vintage: private
 dwellings, vacant ones, and those vacant for more than two years. Vintage N
 describes 1 January N-1. A count under statistical secrecy is `s`.
-- silver: one row per territory and vintage, `s` read as null;
+- silver: one row per territory and vintage, `s` read as null, and so are the
+  zeros the file writes for a commune restored after the vintage;
 - gold: the rows kept, and Paris, Lyon and Marseille as the sum of their
   arrondissements, which the file gives instead of the commune.
 
@@ -13,7 +14,8 @@ above the commune is computed. The self-check is in `tests/test_lovac.py`.
 """
 
 # One row per vintage out of the three columns of each; the 2026 vintage has
-# no dwelling stock yet.
+# no dwelling stock yet. A commune restored since was part of another on the
+# day a vintage describes: the file gives it three zeros, which are no count.
 SILVER_SQL = """
 with vintages as (
   select 2020 as year union all select 2021 union all select 2022 union all select 2023
@@ -40,19 +42,29 @@ lines as (
     end as long_vacant
   from rows r
   cross join vintages v
+),
+placed as (
+  select l.*, c.territory_level, c.territory_code, c.commune_code, c.source_code as known,
+    coalesce(
+      make_date(l.year - 1, 1, 1) < cast(c.restored_on as date)
+      and try_cast(l.total as int) = 0 and try_cast(l.vacant as int) = 0
+      and try_cast(l.long_vacant as int) = 0,
+      false
+    ) as not_yet_restored
+  from lines l
+  left join codes c on c.source_code = l.source_code
 )
 select
-  c.territory_level as level,
-  c.territory_code as code,
-  l.year,
-  try_cast(l.total as int) as private_dwellings,
-  try_cast(l.vacant as int) as vacant_dwellings,
-  try_cast(l.long_vacant as int) as long_vacant_dwellings,
-  c.commune_code,
-  l.source_code,
-  case when c.source_code is null then 'out_of_cog' end as exclusion
-from lines l
-left join codes c on c.source_code = l.source_code
+  territory_level as level,
+  territory_code as code,
+  year,
+  case when not not_yet_restored then try_cast(total as int) end as private_dwellings,
+  case when not not_yet_restored then try_cast(vacant as int) end as vacant_dwellings,
+  case when not not_yet_restored then try_cast(long_vacant as int) end as long_vacant_dwellings,
+  commune_code,
+  source_code,
+  case when known is null then 'out_of_cog' end as exclusion
+from placed
 """
 
 # A sum is published only when none of its parts is secret. The last five

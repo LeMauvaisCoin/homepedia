@@ -11,7 +11,9 @@ demand of the neighbouring communes.
 
 A former commune code is merged into the commune that now holds it by the
 same weighted mean. The file leaves Mayotte out: no national row, which
-would not be France. The self-check is in `tests/test_apl.py`.
+would not be France. A row without inhabitants is a commune restored after
+the year of the sheet: its APL describes nobody, so it is excluded
+(`no_population`). The self-check is in `tests/test_apl.py`.
 """
 
 SILVER_SQL = """
@@ -32,7 +34,10 @@ select
   try_cast(l.population as double) as population,
   c.commune_code, c.departement_code, c.region_code,
   l.code as source_code,
-  case when c.source_code is null then 'out_of_cog' end as exclusion
+  case
+    when c.source_code is null then 'out_of_cog'
+    when try_cast(l.population as double) = 0 then 'no_population'
+  end as exclusion
 from lines l
 left join codes c on c.source_code = l.code
 where l.code is not null
