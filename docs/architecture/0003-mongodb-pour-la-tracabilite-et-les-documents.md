@@ -30,7 +30,7 @@ en lecture seule. Le frontend passe par l’API.
 
 | Collection   | Rempli par                                                                       | Document                                                                   |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `manifests`  | chaque run du collecteur (`scripts/bronze`)                                      | un fichier d'un run : source, URL, clé R2, taille, SHA-256, statut, erreur |
+| `manifests`  | chaque run du collecteur (`scripts/ingestion`)                                   | un fichier d'un run : source, URL, clé R2, taille, SHA-256, statut, erreur |
 | `rejects`    | les jobs de traitement ([LEM-19](https://linear.app/lemauvaiscoin/issue/LEM-19)) | une ligne écartée : jeu, version, ligne d'origine, motif, run              |
 | `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | une page de règlement : plan, version GPU, fichier, page, texte            |
 
@@ -71,6 +71,6 @@ Ce qui n'y va pas :
   `0.0.0.0/0`, et la protection repose sur le mot de passe généré de
   l'utilisateur `homepedia-jobs`.
 - Les manifestes JSON dans R2 restent la référence ; MongoDB en est l'index.
-  `scripts/bronze/manifests.py` le reconstruit à tout moment.
+  `scripts/ingestion/sync_manifests.py` le reconstruit à tout moment.
 - Retour arrière : supprimer la base `homepedia` d'Atlas ne perd aucune donnée
   source.

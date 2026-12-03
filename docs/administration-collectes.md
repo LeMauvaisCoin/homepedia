@@ -11,7 +11,7 @@ La liste des manifestes utilise l’index MongoDB de `homepedia.manifests`.
 Le manifeste de référence reste dans R2 à
 `raw/_manifests/<identifiant de collecte>.json`. Si l’indexation MongoDB
 échoue, la collecte garde son manifeste R2. Le script
-`scripts/bronze/manifests.py` permet de reconstruire l’index.
+`scripts/ingestion/sync_manifests.py` permet de reconstruire l’index.
 Les rejets viennent de `homepedia.rejects` et représentent les lignes écartées
 par les règles de traitement, avec leur motif. Les échecs de collecte
 apparaissent dans le manifeste et dans l’historique de la file.

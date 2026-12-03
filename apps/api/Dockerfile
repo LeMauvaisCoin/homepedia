@@ -15,7 +15,7 @@ FROM python:3.13-slim
 
 WORKDIR /app
 COPY --from=build /app/.venv .venv
-COPY scripts/bronze/ scripts/bronze/
-ENV HOMEPEDIA_BRONZE_DIR=/app/scripts/bronze
+COPY scripts/ingestion/ scripts/ingestion/
+ENV HOMEPEDIA_BRONZE_DIR=/app/scripts/ingestion
 USER 65534:65534
 CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn homepedia_api.main:create_configured_app --factory --host 0.0.0.0 --port \"${PORT:-8000}\""]

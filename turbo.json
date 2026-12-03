@@ -50,7 +50,7 @@
       "inputs": ["scripts/**/*.py", "pyproject.toml", "uv.lock"]
     },
     "//#test:scripts": {
-      "inputs": ["scripts/bronze/**", "scripts/pipeline/**"]
+      "inputs": ["scripts/ingestion/**", "scripts/transformation/**"]
     },
     "test": {
       "inputs": [

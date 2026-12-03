@@ -59,7 +59,7 @@ lance les tests d'intégration et les scénarios Playwright.
 | `geography_versions`            | Millésimes du COG ; un seul courant                                         |
 | `territories`                   | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
 | `territory_code_aliases`        | Anciens codes de commune rattachés à la commune courante                    |
-| `sources`                       | Familles de jeux de données, mêmes codes que `scripts/bronze`               |
+| `sources`                       | Familles de jeux de données, mêmes codes que `scripts/ingestion`            |
 | `datasets`                      | Versions collectées d'une source (préfixe bronze)                           |
 | `publications`                  | Versions publiées des indicateurs, une `published` par périmètre            |
 | `publication_datasets`          | Jeux utilisés par une publication                                           |

@@ -23,12 +23,12 @@ publiques sans clé et des fichiers ouverts, et écrivent leurs tableaux
 Markdown sur la sortie standard. Les fichiers téléchargés sont mis en cache
 dans `.cache/lem-7/` (1,2 Go, ignoré par Git). Mesures du 13 novembre 2026.
 
-| Script                                  | Thèmes                                                          |
-| --------------------------------------- | --------------------------------------------------------------- |
-| `scripts/trials/lem_7.py`               | Énergie, revenus, équipements, risques Géorisques               |
-| `scripts/trials/lem_7_population.py`    | Recensement, entreprises, logement                              |
-| `scripts/trials/lem_7_services.py`      | Éducation, santé, délinquance, fibre, recharge, transports, eau |
-| `scripts/trials/lem_7_environnement.py` | Argiles, inondation, trait de côte, sols, air, climat           |
+| Script                                       | Thèmes                                                          |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `scripts/exploration/enrichment_sources.py`  | Énergie, revenus, équipements, risques Géorisques               |
+| `scripts/exploration/population_sources.py`  | Recensement, entreprises, logement                              |
+| `scripts/exploration/services_sources.py`    | Éducation, santé, délinquance, fibre, recharge, transports, eau |
+| `scripts/exploration/environment_sources.py` | Argiles, inondation, trait de côte, sols, air, climat           |
 
 ## Échantillon
 

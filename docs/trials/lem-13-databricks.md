@@ -15,14 +15,14 @@ Mesures des 27 et 30 novembre 2026, espace `dbc-664c524c-5353` (AWS
 
 Deux fichiers versionnés :
 
-| Fichier                        | Rôle                                                                                                                                                                                |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/trials/lem_13_job.py` | Job PySpark exécuté par Databricks : lecture CSV, transformation, écriture Parquet, relecture, sonde des workers et du réseau. Rapport JSON sur la sortie standard.                 |
-| `scripts/trials/lem_13.py`     | Script local `uv run` : télécharge DVF, l'envoie dans le volume, dépose le job, le soumet en serverless, lit l'historique des requêtes, rapatrie le Parquet et le compare à DuckDB. |
+| Fichier                                       | Rôle                                                                                                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/exploration/databricks_trial_job.py` | Job PySpark exécuté par Databricks : lecture CSV, transformation, écriture Parquet, relecture, sonde des workers et du réseau. Rapport JSON sur la sortie standard.                 |
+| `scripts/exploration/databricks_trial.py`     | Script local `uv run` : télécharge DVF, l'envoie dans le volume, dépose le job, le soumet en serverless, lit l'historique des requêtes, rapatrie le Parquet et le compare à DuckDB. |
 
 ```sh
 databricks auth login --profile homepedia   # une fois, jeton OAuth local
-uv run scripts/trials/lem_13.py s           # puis m, puis l
+uv run scripts/exploration/databricks_trial.py s           # puis m, puis l
 ```
 
 Paramètres :
@@ -124,11 +124,11 @@ pas de vérifier plusieurs nœuds.
 Rien de payant n'a été lancé. Coûts à confirmer avant tout lancement, par
 exemple avec `system.billing.list_prices`.
 
-| Option                                                          | Preuve obtenue                                                                      | Coût                                                                                 | Effort                                                      |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Spark standalone en Docker Compose : 1 maître, 2 ou 3 workers   | Spark UI : onglet Executors avec un hôte par worker, tâches réparties par exécuteur | 0 €                                                                                  | Faible : `lem_13_job.py` ne dépend que de PySpark et pandas |
-| Même chose sur 2 ou 3 VM (campus, crédits étudiants)            | Plusieurs machines réelles, Spark UI                                                | 0 € si crédits ou machines de l'école                                                | Moyen : réseau entre VM                                     |
-| Essai Databricks payant, cluster classique 1 driver + 2 workers | Spark UI, `system.compute.node_timeline`                                            | DBU « Jobs Compute » + instances EC2 ; quelques USD par heure de cluster, à chiffrer | Faible, mais compte et carte bancaire : décision humaine    |
+| Option                                                          | Preuve obtenue                                                                      | Coût                                                                                 | Effort                                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Spark standalone en Docker Compose : 1 maître, 2 ou 3 workers   | Spark UI : onglet Executors avec un hôte par worker, tâches réparties par exécuteur | 0 €                                                                                  | Faible : `databricks_trial_job.py` ne dépend que de PySpark et pandas |
+| Même chose sur 2 ou 3 VM (campus, crédits étudiants)            | Plusieurs machines réelles, Spark UI                                                | 0 € si crédits ou machines de l'école                                                | Moyen : réseau entre VM                                               |
+| Essai Databricks payant, cluster classique 1 driver + 2 workers | Spark UI, `system.compute.node_timeline`                                            | DBU « Jobs Compute » + instances EC2 ; quelques USD par heure de cluster, à chiffrer | Faible, mais compte et carte bancaire : décision humaine              |
 
 Recommandation : garder Databricks Free Edition pour le pipeline, et fournir
 la preuve multi-nœuds avec le même job sur Spark standalone en Docker (ou VM),
@@ -212,7 +212,7 @@ par DBU au catalogue) et environ 0,39 DBU de stockage par jour.
 
 | Critère                                                                     | État    | Preuve                                                                                                          |
 | --------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
-| Versionner script, paramètres et références du jeu d'entrée                 | Fait    | `scripts/trials/lem_13*.py`, section « Reproduire »                                                             |
+| Versionner script, paramètres et références du jeu d'entrée                 | Fait    | `scripts/exploration/databricks_trial*.py`, section « Reproduire »                                              |
 | Lecture, transformation, écriture Parquet ; comparaison au résultat attendu | Fait    | Paliers `s`, `m` et `l` : 4 537, 37 512 et 190 101 lignes identiques à DuckDB                                   |
 | Mode de calcul et éléments observables ; plusieurs nœuds vérifiables ?      | Fait    | Serverless jobs ; tâches et 8 bacs à sable parallèles prouvés ; plusieurs nœuds non vérifiables en Free Edition |
 | Évaluer la Free Edition ; documenter le choix et le coût d'un autre mode    | Fait    | Section « Options pour prouver plusieurs nœuds » ; rien de payant lancé                                         |

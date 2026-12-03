@@ -8,8 +8,8 @@
 !apps/api/src
 !apps/api/src/**
 !scripts
-!scripts/bronze
-!scripts/bronze/*.py
-!scripts/bronze/sources.json
+!scripts/ingestion
+!scripts/ingestion/*.py
+!scripts/ingestion/sources.json
 **/__pycache__
 **/.env*

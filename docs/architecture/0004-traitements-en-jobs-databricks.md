@@ -48,7 +48,7 @@ remplace la précédente en une transaction.
 - L'enchaînement silver → gold → publication est à notre charge : un job par
   étape, relançable sans effet de bord (une version déjà écrite est sautée ou
   remplacée entièrement). Amendement du 2 décembre 2026 : le silver et le gold
-  d'un thème sortent du même Job (`job.py`, un run par thème) ; la
+  d'un thème sortent du même Job (`spark_job.py`, un run par thème) ; la
   publication reste une étape à part ([pipeline.md](../pipeline.md)).
 - La Free Edition ne montre qu'un calcul serverless : la preuve multi-nœuds
   reste celle de LEM-13 (Spark standalone).
