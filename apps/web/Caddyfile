@@ -1,0 +1,14 @@
+:80 {
+	encode zstd gzip
+
+	# Same path as the Vite dev proxy: /api/v1/… reaches the API as /v1/….
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

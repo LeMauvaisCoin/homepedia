@@ -141,7 +141,7 @@ Aucun service externe n'est nécessaire pour explorer le jeu d'exemple.
 | Collecte et fichiers Parquet                 | Cloudflare R2                                                        | [LEM-20](https://linear.app/lemauvaiscoin/issue/LEM-20) |
 | Manifestes et rejets                         | MongoDB                                                              | [LEM-32](https://linear.app/lemauvaiscoin/issue/LEM-32) |
 | Traitements distribués                       | Databricks                                                           | [LEM-13](https://linear.app/lemauvaiscoin/issue/LEM-13) |
-| Production                                   | PostgreSQL, Railway, Vercel                                          | [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34) |
+| Production                                   | VPS Oracle : base, API et frontend ([deployment.md](deployment.md))  | [LEM-74](https://linear.app/lemauvaiscoin/issue/LEM-74) |
 | Documentation publiée                        | Mintlify                                                             | [LEM-33](https://linear.app/lemauvaiscoin/issue/LEM-33) |
 
 ## Configuration

@@ -1,54 +1,96 @@
 # Déploiement et budget
 
-Préparation de [LEM-34](https://linear.app/lemauvaiscoin/issue/LEM-34).
-La cible comporte un seul environnement hébergé de production. La branche
-`staging` passe par la CI et se vérifie avec la [pile locale](local-development.md).
-Le budget ci-dessous est une estimation à partir d'un essai local et de
-volumes documentés. Son périmètre couvre les cinq services demandés.
+Toute la production tourne sur un VPS Oracle (`VM.Standard.A1.Flex`, arm64,
+région `eu-paris-1`) : PostgreSQL/PostGIS, l'API et le frontend, décrits par
+[`compose.production.yaml`](../compose.production.yaml). Décision et raisons :
+[ADR-0006](architecture/0006-production-sur-le-vps.md). La branche `staging`
+passe par la CI et se vérifie avec la [pile locale](local-development.md).
 
-## Configuration à vérifier avant la mise en service
+## Services
 
-| Composant           | Configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Vercel              | Projet Git avec `main` comme branche de production, racine `apps/web` et accès aux fichiers du monorepo. Utiliser le lockfile Bun du dépôt. Le [fichier Vercel](../apps/web/vercel.json) configure le build Vite, le routage SPA et l'arrêt du build Git hors `main`.                                                                                                                                                                                                                      |
-| Railway             | Service API construit depuis la racine du dépôt. Définir `RAILWAY_DOCKERFILE_PATH=/apps/api/Dockerfile` et le chemin de vérification `/health/ready` avec un délai de 60 s dans la configuration du service. Relier la source Git à `main` et attendre la réussite de la CI avant le déploiement. Utiliser une région proche de PostgreSQL. Le [Dockerfile](../apps/api/Dockerfile) suit le `PORT` injecté par Railway. [Dockerfiles Railway](https://docs.railway.com/builds/dockerfiles) |
-| PostgreSQL/PostGIS  | Prévoir PostgreSQL 17 avec PostGIS et plus de 2 Go de disque. La base est auto-hébergée sur un VPS Oracle, à installer ; son coût reste à confirmer. Voir les [prérequis et la procédure de migration](database.md).                                                                                                                                                                                                                                                                       |
-| MongoDB Atlas et R2 | Les [manifestes et compteurs de rejet](pipeline.md#rejets) vont dans Atlas. Les [fichiers et manifestes versionnés](bronze.md#stockage) vont dans R2. Les jobs de collecte et de traitement détiennent seuls les accès nécessaires à ces opérations.                                                                                                                                                                                                                                       |
+| Service | Image                                           | Écoute sur le VPS | Rôle                                                      |
+| ------- | ----------------------------------------------- | ----------------- | --------------------------------------------------------- |
+| `db`    | [`database/Dockerfile`](../database/Dockerfile) | `127.0.0.1:5432`  | PostgreSQL 17 + PostGIS, volume `homepedia-production_db` |
+| `api`   | [`apps/api/Dockerfile`](../apps/api/Dockerfile) | réseau Compose    | FastAPI, joint la base par le nom `db`                    |
+| `web`   | [`apps/web/Dockerfile`](../apps/web/Dockerfile) | `127.0.0.1:8080`  | Caddy : sert le build Vite et relaie `/api` à l'API       |
 
-Le build Vercel reçoit `VITE_API_URL`, l'origine HTTPS publique de l'API.
-Pour les fonctions de compte et de carte, voir les variables publiques
-facultatives dans [la configuration web d'exemple](../apps/web/.env.example).
-Le frontend reçoit uniquement les valeurs publiques prévues pour le navigateur.
+Le frontend appelle `/api` sur sa propre origine
+([`Caddyfile`](../apps/web/Caddyfile)), comme en développement : aucune
+configuration CORS. Aucun port n'est ouvert sur Internet par Docker.
 
-Les variables de production de l'API sont `ENVIRONMENT=production`,
-`DATABASE_URL` (secret) et `CORS_ALLOWED_ORIGINS` (origine HTTPS exacte du
-frontend). Si les fonctions de compte sont activées, réserver la configuration
-de vérification des jetons au service API, selon
-[la configuration API d'exemple](../apps/api/.env.example).
-Les fichiers `.env.example` servent à configurer le jeu local. Voir
-[Développement local](local-development.md#configuration) pour la séparation
-des environnements et [Bronze](bronze.md#lancer-une-collecte) pour les variables
-de collecte.
+## Accès
 
-Le même processus FastAPI sert le MCP sur `/mcp` quand ses trois variables OAuth sont configurées. Le [guide de connexion](../apps/docs/guides/mcp.mdx) détaille les URL et le scope requis. Le budget réserve une marge pour les appels MCP et le worker de collecte dédié.
+| Quoi                | Adresse                                                           | Pour qui                                                     |
+| ------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------ |
+| Site et API         | `https://omr-agent.tail3c0299.ts.net:8443` (API : `/api`)         | Tailnet de Bastien ; public une fois Tailscale Funnel activé |
+| Base, par Tailscale | `100.119.115.97:5432`                                             | Machines du tailnet de Bastien                               |
+| Base, par tunnel    | `ssh -N -L 55432:127.0.0.1:5432 homepedia-tunnel@158.178.200.101` | Collaborateurs, sans Tailscale                               |
+
+Le compte `homepedia-tunnel` n'a pas de shell et ses clés ne permettent que ce
+transfert de port. Il porte les clés SSH publiques GitHub des membres de
+l'organisation. Pour ajouter quelqu'un, ajouter sa clé à
+`/home/homepedia-tunnel/.ssh/authorized_keys` avec le même préfixe
+`restrict,port-forwarding,permitopen="127.0.0.1:5432"`.
+
+Avec le tunnel ouvert, la base de production répond sur `127.0.0.1:55432`.
+Bastien transmet le mot de passe ; il ne va jamais dans Git.
+
+## Configuration
+
+Le fichier `~/homepedia/.env` du VPS (mode `600`) contient les secrets :
+
+| Variable                                                    | Rôle                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `POSTGRES_PASSWORD`                                         | Obligatoire. Mot de passe de la base, lu par `db` et `api`               |
+| `CLERK_JWT_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | Facultatif : [comptes](accounts.md)                                      |
+| `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_MAPBOX_TOKEN`           | Facultatif, public : passé au build du frontend                          |
+| `MONGODB_URI`                                               | Facultatif : [administration des collectes](administration-collectes.md) |
+| `MCP_RESOURCE_URL`, `MCP_ISSUER_URL`, `MCP_JWKS_URL`        | Facultatif : [MCP](../apps/docs/guides/mcp.mdx) sur `/api/mcp`           |
+
+Compose fixe `ENVIRONMENT=production` et `DATABASE_URL`. Les manifestes et
+rejets restent dans MongoDB Atlas, les fichiers dans R2
+([bronze.md](bronze.md#stockage)).
+
+## Déployer
+
+Le déploiement est manuel, depuis un poste qui a l'accès SSH `ubuntu` au VPS
+(`<vps>` : son alias SSH). Il envoie le commit courant, puis reconstruit et
+relance les services modifiés :
+
+```sh
+git archive HEAD | ssh <vps> 'tar -x -C ~/homepedia'
+ssh <vps> 'cd ~/homepedia && docker compose -f compose.production.yaml up -d --build --wait'
+```
+
+`git archive` ne supprime pas sur le VPS un fichier retiré du dépôt : sans
+effet sur les images, qui ne copient que les chemins nommés par leur
+Dockerfile.
+
+Première installation d'un VPS : installer Docker, créer `~/homepedia/.env`
+avec `POSTGRES_PASSWORD=$(openssl rand -hex 24)`, déployer, puis publier les
+ports avec Tailscale :
+
+```sh
+sudo tailscale serve --bg --tcp 5432 tcp://127.0.0.1:5432         # base, tailnet seulement
+sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8080     # site, public
+```
+
+Le port 443 du VPS sert déjà un autre projet : ne pas le réutiliser.
 
 ## Migrations et contrôles après fusion
 
 1. Vérifier la révision, le résultat de la CI et les [migrations PostgreSQL](database.md#écrire-une-migration).
-   Examiner le plan des migrations en attente et les changements de configuration.
    Pour une migration destructive, valider la sauvegarde et le retour arrière.
-2. Coordonner l'application des migrations autorisées avec le déploiement Git.
-   Les changements de schéma incompatibles suivent une séquence d'ajout, de
-   migration des données et de retrait dans une version ultérieure. Le jeu
-   d'exemple reste local.
-3. Vérifier que les versions actives Vercel et Railway correspondent au
-   commit revu et fusionné sur `main`. Vérifier `GET /health` et
-   `GET /health/ready` sur l'API. Ouvrir le site, chercher une commune et
-   recharger une URL avec des paramètres.
-4. Suivre `/health/ready` dans le temps. Railway vérifie ce chemin avant
-   d'activer une nouvelle version. Le suivi continu relève de la supervision
-   externe. La sonde exécute une requête simple et la vérification fonctionnelle
-   confirme que les données attendues sont servies.
+2. Appliquer les migrations depuis un poste, avant de déployer l'API qui en
+   dépend : `uv run --env-file .env scripts/database/migrate.py`, jamais
+   `--seed`. Les changements de schéma incompatibles suivent une séquence
+   d'ajout, de migration des données et de retrait dans une version ultérieure.
+3. Déployer, puis vérifier `/api/health` et `/api/health/ready`. Ouvrir le
+   site, chercher une commune et recharger une URL avec des paramètres.
+
+Il n'y a pas encore de sauvegarde automatique de la base. Les indicateurs se
+republient depuis le gold de R2 ([pipeline.md](pipeline.md)) ; les sélections
+sauvegardées des comptes seraient perdues.
 
 ## Observations locales du 1er décembre 2026
 
@@ -82,20 +124,14 @@ s'apprécient à l'échelle du compte ou du projet selon le fournisseur.
 Le chiffrage des services complémentaires de calcul, de carte et
 d'authentification dépend de leur activation et de leurs propres quotas.
 
-| Service                        | Hypothèse et calcul                                                                                                                                                                                                                                                                                                                                     |   USD/mois |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------: |
-| Vercel                         | Hobby uniquement si le projet est éligible à l'usage personnel non commercial et qu'un seul compte suffit. À 10 000 chargements du build complet mesuré, environ 5,7 Go non compressés avant cache. [Tarifs](https://vercel.com/pricing)                                                                                                                |          0 |
-| Railway                        | Hobby, un compte. À charge continue égale à l'essai, 0,107 Go × 10 USD + 0,020 vCPU × 20 USD + 5 Go sortants × 0,05 USD ≈ 1,72 USD. Le minimum de 5 USD couvre cette consommation. Les 5 Go arrondissent les corps transférés extrapolés sur 30 jours et n'incluent pas tous les octets protocolaires. [Tarifs](https://docs.railway.com/pricing/plans) |          5 |
-| PostgreSQL/PostGIS             | Auto-hébergé sur un VPS Oracle. Mesurer le stockage, la mémoire et le coût des sauvegardes sur ce VPS.                                                                                                                                                                                                                                                  | À chiffrer |
-| Atlas                          | Free (M0), à confirmer après mesure des documents et index, dans la limite de 512 Mo. [Tarifs](https://www.mongodb.com/pricing)                                                                                                                                                                                                                         |          0 |
-| R2                             | Stockage Standard dans les 10 Go-mois, 1 million d'opérations de classe A et 10 millions de classe B inclus. La DVF mesurée représente 0,61 Go par copie avant silver et gold. Vérifier le total de tous les objets et versions, ainsi que le nombre d'opérations. [Tarifs](https://developers.cloudflare.com/r2/pricing/)                              |          0 |
-| **Sous-total hors PostgreSQL** | **Il reste 45 USD sur le plafond de 50 USD pour la base et les éventuels dépassements.**                                                                                                                                                                                                                                                                |      **5** |
+| Service                 | Hypothèse et calcul                                                                                                                                                                                                                                                                                                        |   USD/mois |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------: |
+| VPS Oracle              | PostgreSQL/PostGIS, API et frontend sur une `VM.Standard.A1.Flex` (2 OCPU, 12 Go, 200 Go). Coût à confirmer sur la facture Oracle.                                                                                                                                                                                         | À chiffrer |
+| Atlas                   | Free (M0), à confirmer après mesure des documents et index, dans la limite de 512 Mo. [Tarifs](https://www.mongodb.com/pricing)                                                                                                                                                                                            |          0 |
+| R2                      | Stockage Standard dans les 10 Go-mois, 1 million d'opérations de classe A et 10 millions de classe B inclus. La DVF mesurée représente 0,61 Go par copie avant silver et gold. Vérifier le total de tous les objets et versions, ainsi que le nombre d'opérations. [Tarifs](https://developers.cloudflare.com/r2/pricing/) |          0 |
+| **Sous-total hors VPS** | **Les 50 USD du plafond restent disponibles pour le VPS et les éventuels dépassements.**                                                                                                                                                                                                                                   |      **0** |
 
-Avec un siège Vercel Pro, le sous-total hors base passe à 25 USD. Si Railway Pro est également nécessaire, ce sous-total atteint 40 USD. Ajouter le coût de PostgreSQL et des sauvegardes pour comparer chaque scénario au plafond de 50 USD.
-
-Avant de confirmer un devis, relever les comptes et plans nécessaires, la
-taille de la publication dans PostgreSQL, l'espace Atlas avec index, les octets
-et opérations R2 par classe ainsi que CPU, mémoire et trafic Railway pour
-l'API et le MCP. Comparer les relevés sur une période représentative aux
-quotas et fixer des seuils d'alerte avant de retenir un scénario. L'éligibilité
-Vercel Hobby et la marge réelle sous 50 USD restent à confirmer.
+Avant de confirmer un devis, relever le coût du VPS, la taille de la
+publication dans PostgreSQL, l'espace Atlas avec index ainsi que les octets et
+opérations R2 par classe. Comparer les relevés sur une période représentative
+aux quotas et fixer des seuils d'alerte.
