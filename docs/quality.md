@@ -32,6 +32,11 @@ Les scripts Python de `scripts/` n'appartiennent à aucun paquet du workspace :
 `scripts/*/tests/`, sans réseau ni secret) les couvrent, et
 `bun run check` lance les deux.
 
+`scripts/transformation/load_plu_text.py` est exempté de la règle Ruff `S603`
+(appel de `subprocess`). Il lance la commande `tesseract` avec une liste
+d'arguments fixe et un chemin absolu : la liaison OCR de PyMuPDF ne laisse pas
+Tesseract détecter l'orientation des pages scannées (`--psm 1`).
+
 ### Anti-slop
 
 Copie de [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) à une
