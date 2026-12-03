@@ -1,0 +1,19 @@
+name: homepedia
+
+services:
+  db:
+    build: database
+    ports:
+      - 127.0.0.1:55322:5432
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the server that runs init.sql only listens on its socket.
+      test: pg_isready --host 127.0.0.1 --username postgres
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

@@ -5,7 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy import URL, func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-# Supabase installs PostGIS in the `extensions` schema: spatial functions are
+# The migrations install PostGIS in the `extensions` schema: spatial functions are
 # qualified so they do not depend on the connected role's `search_path`.
 postgis = func.extensions
 

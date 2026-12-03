@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -35,9 +36,12 @@ class Problem(BaseModel):
 PROBLEM_RESPONSE: dict[str, Any] = {"model": Problem, "content": {PROBLEM_MEDIA_TYPE: {}}}
 
 
-def _problem_response(problem: Problem) -> JSONResponse:
+def _problem_response(problem: Problem, headers: Mapping[str, str] | None = None) -> JSONResponse:
     return JSONResponse(
-        problem.model_dump(), status_code=problem.status, media_type=PROBLEM_MEDIA_TYPE
+        problem.model_dump(),
+        status_code=problem.status,
+        media_type=PROBLEM_MEDIA_TYPE,
+        headers=headers,
     )
 
 
@@ -56,7 +60,7 @@ async def _validation_handler(_request: Request, exc: Exception) -> JSONResponse
 async def _http_handler(_request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, HTTPException):
         raise exc
-    return _problem_response(Problem(title=exc.detail, status=exc.status_code))
+    return _problem_response(Problem(title=exc.detail, status=exc.status_code), exc.headers)
 
 
 async def _database_unavailable_handler(_request: Request, exc: Exception) -> JSONResponse:

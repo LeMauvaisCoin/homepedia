@@ -25,7 +25,7 @@ avec GeoAlchemy2 pour les types spatiaux. L'ORM n'est pas utilisé.
 
 - `homepedia_api/tables.py` est généré par sqlacodegen depuis la base locale
   migrée (`bun run generate`) : tables et vues du schéma `public`.
-  `supabase/migrations` reste la source de vérité et le fichier ne se modifie
+  `database/migrations` reste la source de vérité et le fichier ne se modifie
   jamais à la main.
 - `homepedia_api/repositories/` porte les requêtes. Une fonction construit la
   sélection filtrée, sans tri ni pagination ; la page, le total, les agrégats

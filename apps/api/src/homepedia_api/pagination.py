@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Query
+from pydantic import BaseModel, Field
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,3 +12,12 @@ class Pagination:
 
 
 PaginationDep = Annotated[Pagination, Depends()]
+
+
+class PageParameters(BaseModel):
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+    @property
+    def pagination(self) -> Pagination:
+        return Pagination(limit=self.limit, offset=self.offset)

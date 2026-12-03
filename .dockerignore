@@ -1,0 +1,15 @@
+**
+!pyproject.toml
+!uv.lock
+!apps
+!apps/api
+!apps/api/Dockerfile
+!apps/api/pyproject.toml
+!apps/api/src
+!apps/api/src/**
+!scripts
+!scripts/ingestion
+!scripts/ingestion/*.py
+!scripts/ingestion/sources.json
+**/__pycache__
+**/.env*

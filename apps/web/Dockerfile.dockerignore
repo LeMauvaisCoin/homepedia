@@ -1,0 +1,10 @@
+# The root .dockerignore is an allowlist for the API image; this one applies to
+# apps/web/Dockerfile only.
+.git
+**/node_modules
+**/dist
+**/.env*
+**/.venv
+**/.turbo
+**/.cache
+**/__pycache__

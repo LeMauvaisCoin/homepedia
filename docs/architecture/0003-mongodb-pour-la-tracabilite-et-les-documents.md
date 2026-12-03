@@ -23,18 +23,29 @@ R2 suffit à stocker ces objets, mais pas à les interroger (« tous les
 
 ## Décision
 
-MongoDB Atlas, offre Free (512 Mo), AWS Paris, base `homepedia`. Le front et
-l'API n'y accèdent pas : seuls les scripts et les jobs Databricks y écrivent.
+MongoDB Atlas, offre Free (512 Mo), AWS Paris, base `homepedia`. Les scripts et les jobs Databricks y écrivent. Depuis
+[LEM-32](https://linear.app/lemauvaiscoin/issue/LEM-32), FastAPI lit les
+manifestes et rejets pour son tableau de bord administrateur avec un compte
+en lecture seule. Le frontend passe par l’API.
 
 | Collection   | Rempli par                                                                       | Document                                                                   |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `manifests`  | chaque run du collecteur (`scripts/bronze`)                                      | un fichier d'un run : source, URL, clé R2, taille, SHA-256, statut, erreur |
+| `manifests`  | chaque run du collecteur (`scripts/ingestion`)                                   | un fichier d'un run : source, URL, clé R2, taille, SHA-256, statut, erreur |
 | `rejects`    | les jobs de traitement ([LEM-19](https://linear.app/lemauvaiscoin/issue/LEM-19)) | une ligne écartée : jeu, version, ligne d'origine, motif, run              |
-| `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | un règlement : document GPU, territoire, texte extrait, résultats          |
+| `plu_corpus` | l'analyse textuelle ([LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22))    | une page de règlement : plan, version GPU, fichier, page, texte            |
+
+`rejects` : au-delà de quelques milliers de lignes écartées, le job y écrit un
+document par run, jeu, période et motif, avec l'effectif ; les lignes
+elles-mêmes restent dans le silver, avec leur motif ([pipeline.md](../pipeline.md)).
 
 `manifests` : `_id` = `<run>/<clé R2>`, champs `run` et `run_at` ajoutés à
 l'entrée du manifeste ; index `(key, run_at desc)` et `(source, status)`. Les
-structures de `rejects` et `plu_corpus` seront fixées par leurs tickets.
+structures de `rejects` et `plu_corpus` sont fixées par leurs tickets.
+
+`plu_corpus` (amendement du 2 décembre 2026) : un document par page et non par
+règlement, `_id` = `<plan>/<version GPU>/<fichier>#<page>`, pour citer une page
+et rester loin de la limite de 16 Mo par document. Index `(plan, file, page)`
+et index plein texte en français sur `text`.
 
 Ce qui n'y va pas :
 
@@ -60,6 +71,6 @@ Ce qui n'y va pas :
   `0.0.0.0/0`, et la protection repose sur le mot de passe généré de
   l'utilisateur `homepedia-jobs`.
 - Les manifestes JSON dans R2 restent la référence ; MongoDB en est l'index.
-  `scripts/bronze/manifests.py` le reconstruit à tout moment.
+  `scripts/ingestion/sync_manifests.py` le reconstruit à tout moment.
 - Retour arrière : supprimer la base `homepedia` d'Atlas ne perd aucune donnée
   source.

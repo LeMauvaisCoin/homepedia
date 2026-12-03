@@ -11,7 +11,12 @@ export function parseClientEnv(runtimeEnv: RuntimeEnv) {
   return createEnv({
     clientPrefix: "VITE_",
     client: {
+      VITE_MAPBOX_TOKEN: z.string().regex(/^pk\./).optional(),
       VITE_API_URL: z.union([z.url(), z.literal("/api")]),
+      VITE_CLERK_PUBLISHABLE_KEY: z
+        .string()
+        .regex(/^pk_(test|live)_[A-Za-z0-9+/=]+$/)
+        .optional(),
     },
     runtimeEnv,
     emptyStringAsUndefined: true,

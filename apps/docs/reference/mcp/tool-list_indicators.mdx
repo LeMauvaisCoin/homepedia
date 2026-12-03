@@ -1,0 +1,493 @@
+---
+title: "list_indicators"
+---
+
+Read published sales indicators with provenance, filters and pagination.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "filters": {
+      "code": "69123",
+      "level": "commune"
+    },
+    "limit": 2
+  },
+  "name": "list_indicators"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "Read published sales indicators with provenance, filters and pagination.",
+  "inputSchema": {
+    "$defs": {
+      "IndicatorFilters": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Code"
+          },
+          "codes": {
+            "items": {
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9]+$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Codes",
+            "type": "array"
+          },
+          "dwelling_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Maison",
+                  "Appartement"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dwelling Type"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "national",
+                  "region",
+                  "departement",
+                  "commune",
+                  "arrondissement"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Level"
+          },
+          "order": {
+            "default": "desc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "sale_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Vente",
+                  "VEFA"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sale Type"
+          },
+          "sort": {
+            "default": "year",
+            "enum": [
+              "year",
+              "code",
+              "sales_count",
+              "median_price_m2"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999,
+                "minimum": 1900,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Year"
+          }
+        },
+        "title": "IndicatorFilters",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "filters": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/IndicatorFilters"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Offset",
+        "type": "integer"
+      }
+    },
+    "title": "list_indicatorsArguments",
+    "type": "object"
+  },
+  "name": "list_indicators",
+  "outputSchema": {
+    "$defs": {
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "code",
+          "label",
+          "unit",
+          "definition",
+          "source"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "SalesObservation": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "dwelling_type": {
+            "enum": [
+              "Maison",
+              "Appartement"
+            ],
+            "title": "Dwelling Type",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "median_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price"
+          },
+          "median_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price M2"
+          },
+          "median_surface": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Surface"
+          },
+          "q25_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q25 Price M2"
+          },
+          "q75_price_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q75 Price M2"
+          },
+          "sale_type": {
+            "enum": [
+              "Vente",
+              "VEFA"
+            ],
+            "title": "Sale Type",
+            "type": "string"
+          },
+          "sales_count": {
+            "title": "Sales Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "year",
+          "dwelling_type",
+          "sale_type",
+          "sales_count",
+          "median_price_m2",
+          "q25_price_m2",
+          "q75_price_m2",
+          "median_price",
+          "median_surface"
+        ],
+        "title": "SalesObservation",
+        "type": "object"
+      },
+      "SalesPublication": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with sales observations, newest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "years",
+          "datasets"
+        ],
+        "title": "SalesPublication",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "homepage_url": {
+            "title": "Homepage Url",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "publisher",
+          "license",
+          "homepage_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "indicators": {
+        "items": {
+          "$ref": "#/$defs/IndicatorDefinition"
+        },
+        "title": "Indicators",
+        "type": "array"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/SalesObservation"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "limit": {
+        "title": "Limit",
+        "type": "integer"
+      },
+      "limits": {
+        "title": "Limits",
+        "type": "string"
+      },
+      "method": {
+        "title": "Method",
+        "type": "string"
+      },
+      "offset": {
+        "title": "Offset",
+        "type": "integer"
+      },
+      "publication": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SalesPublication"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "total": {
+        "title": "Total",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "items",
+      "total",
+      "limit",
+      "offset",
+      "publication",
+      "indicators",
+      "method",
+      "limits"
+    ],
+    "title": "IndicatorPage",
+    "type": "object"
+  }
+}
+```

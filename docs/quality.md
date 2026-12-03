@@ -27,6 +27,11 @@ porte donc toujours sur le projet complet. Lint, typecheck (`tsc --noEmit`) et
 build (`vite build`) sont trois contrôles distincts : chacun détecte ses
 propres erreurs.
 
+Les scripts Python de `scripts/` n'appartiennent à aucun paquet du workspace :
+`bun run lint:scripts` (Ruff) et `bun run test:scripts` (auto-tests de
+`scripts/*/tests/`, sans réseau ni secret) les couvrent, et
+`bun run check` lance les deux.
+
 ### Anti-slop
 
 Copie de [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) à une
@@ -66,11 +71,21 @@ ni ingestion, ni appel réseau payant, ni test dépendant de la base.
 `.github/workflows/ci.yml`, sur chaque PR et sur `main`/`staging`, avec les
 runners hébergés par GitHub :
 
-| Job     | Contenu                                                                                                                                                                                          |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `knip`  | Code, exports et dépendances inutilisés                                                                                                                                                          |
-| `check` | Conventional Commits de la PR, formatage, lint typé, typecheck, tests unitaires, build                                                                                                           |
-| `e2e`   | Base locale Supabase (migrations + seed), lint SQL, tables, contrat et client régénérés sans différence, tests d'intégration de l'API, scénarios Playwright ; rapport en artefact en cas d'échec |
+| Job     | Contenu                                                                                                                                                                       |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `knip`  | Code, exports et dépendances inutilisés                                                                                                                                       |
+| `check` | Conventional Commits de la PR, formatage, lint typé, typecheck, tests unitaires, build                                                                                        |
+| `e2e`   | Base locale (migrations + seed), tables, contrat et client régénérés sans différence, tests d'intégration de l'API, scénarios Playwright ; rapport en artefact en cas d'échec |
+
+Le job `e2e` vérifie aussi la copie OpenAPI et les pages MCP de Mintlify
+avec `bun run docs:check`. Après avoir changé le contrat ou les outils,
+relancer `bun run docs:generate` et versionner les références obtenues.
 
 Les trois jobs sont à rendre obligatoires dans la protection de `main` et
 `staging`. La CI ne déploie rien et n'applique aucune migration distante.
+
+Le lint SQL (`plpgsql_check`) a disparu avec la CLI Supabase, qui le
+fournissait (amendement de l'[ADR-0001](architecture/0001-supabase-reserve-a-l-api.md)).
+La fonction `reject_active_code_alias` appartient au schéma public. Les fonctions de
+Procrastinate se trouvent dans le schéma privé `collection_queue`. Rétablir le lint demande le paquet `postgresql-17-plpgsql-check` dans
+`database/Dockerfile`.

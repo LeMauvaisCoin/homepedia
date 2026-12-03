@@ -5,6 +5,318 @@ export type ClientOptions = {
 };
 
 /**
+ * Catalogue
+ */
+export type Catalogue = {
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    sales_publication: SalesPublication | null;
+};
+
+/**
+ * CollectionPublication
+ */
+export type CollectionPublication = {
+    /**
+     * Datasets
+     */
+    datasets: Array<CollectionPublicationDataset>;
+    /**
+     * Geography Version
+     */
+    geography_version: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Scope
+     */
+    scope: string;
+};
+
+/**
+ * CollectionPublicationDataset
+ */
+export type CollectionPublicationDataset = {
+    /**
+     * Source Code
+     */
+    source_code: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
+ * CollectionRequest
+ */
+export type CollectionRequest = {
+    /**
+     * Retry Of
+     */
+    retry_of?: number | null;
+    /**
+     * Source
+     */
+    source: string;
+};
+
+/**
+ * CollectionRun
+ */
+export type CollectionRun = {
+    /**
+     * Completed Files
+     */
+    completed_files: number;
+    /**
+     * Failure
+     */
+    failure: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Manifest Run
+     */
+    manifest_run: string | null;
+    /**
+     * Requested At
+     */
+    requested_at: string;
+    /**
+     * Requested By
+     */
+    requested_by: string;
+    /**
+     * Retried
+     */
+    retried: boolean;
+    /**
+     * Retry Of
+     */
+    retry_of: number | null;
+    /**
+     * Snapshot Day
+     */
+    snapshot_day: string;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Status
+     */
+    status: 'todo' | 'doing' | 'stalled' | 'failed' | 'succeeded' | 'cancelled' | 'aborted';
+    /**
+     * Total Files
+     */
+    total_files: number | null;
+};
+
+/**
+ * CollectionSource
+ */
+export type CollectionSource = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * CollectionUpdate
+ */
+export type CollectionUpdate = {
+    /**
+     * Runs
+     */
+    runs: Array<CollectionRun>;
+    worker: CollectionWorkerStatus;
+};
+
+/**
+ * CollectionWorkerStatus
+ */
+export type CollectionWorkerStatus = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Last Heartbeat
+     */
+    last_heartbeat: string | null;
+};
+
+/**
+ * Comparison
+ */
+export type Comparison = {
+    /**
+     * Dwelling Type
+     */
+    dwelling_type: 'Maison' | 'Appartement';
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Items
+     */
+    items: Array<ComparisonRow>;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    publication: SalesPublication | null;
+    /**
+     * Sale Type
+     */
+    sale_type: 'Vente' | 'VEFA';
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
+ * ComparisonRow
+ */
+export type ComparisonRow = {
+    observation: SalesObservation | null;
+    /**
+     * Status
+     */
+    status: 'available' | 'low_count' | 'missing';
+    territory: Territory;
+};
+
+/**
+ * CreateSavedSelection
+ */
+export type CreateSavedSelection = {
+    /**
+     * Name
+     */
+    name: string;
+    selection: ExplorerSelection;
+};
+
+/**
+ * DatasetVersion
+ */
+export type DatasetVersion = {
+    /**
+     * Collected At
+     */
+    collected_at: string;
+    /**
+     * Source Code
+     */
+    source_code: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
+ * ExplorerSelection
+ *
+ * The parameters used to restore an explorer view against current publications.
+ */
+export type ExplorerSelection = {
+    /**
+     * Compare
+     */
+    compare?: Array<string>;
+    /**
+     * Department
+     */
+    department?: string | null;
+    /**
+     * Order
+     */
+    order?: 'asc' | 'desc';
+    /**
+     * Page
+     */
+    page?: number;
+    /**
+     * Period
+     */
+    period?: number | null;
+    /**
+     * Property
+     */
+    property?: 'Appartement' | 'Maison';
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Sale
+     */
+    sale?: 'Vente' | 'VEFA';
+    /**
+     * Selected
+     */
+    selected?: string | null;
+    /**
+     * Sort
+     */
+    sort?: 'name' | 'code' | 'population';
+    /**
+     * View
+     */
+    view?: 'explore' | 'compare';
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * Health
  */
 export type Health = {
@@ -12,6 +324,68 @@ export type Health = {
      * Status
      */
     status?: 'ok';
+};
+
+/**
+ * IndicatorDefinition
+ */
+export type IndicatorDefinition = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Definition
+     */
+    definition: string;
+    /**
+     * Label
+     */
+    label: string;
+    source: Source;
+    /**
+     * Theme
+     */
+    theme: string;
+    /**
+     * Unit
+     */
+    unit: string;
+};
+
+/**
+ * IndicatorPage
+ */
+export type IndicatorPage = {
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Items
+     */
+    items: Array<SalesObservation>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Offset
+     */
+    offset: number;
+    publication: SalesPublication | null;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -28,6 +402,78 @@ export type InvalidParameter = {
      * Message
      */
     message: string;
+};
+
+/**
+ * ManifestEntry
+ */
+export type ManifestEntry = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Last Modified
+     */
+    last_modified?: string | null;
+    /**
+     * Run
+     */
+    run: string;
+    /**
+     * Run At
+     */
+    run_at: string;
+    /**
+     * Sha256
+     */
+    sha256?: string | null;
+    /**
+     * Size
+     */
+    size?: number | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Source Url
+     */
+    source_url?: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ManifestPage
+ */
+export type ManifestPage = {
+    /**
+     * Items
+     */
+    items: Array<ManifestEntry>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -61,6 +507,213 @@ export type Problem = {
 };
 
 /**
+ * QueuedCollection
+ */
+export type QueuedCollection = {
+    /**
+     * Id
+     */
+    id: number;
+};
+
+/**
+ * RejectionPage
+ */
+export type RejectionPage = {
+    /**
+     * Items
+     */
+    items: Array<RejectionSummary>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * RejectionSummary
+ */
+export type RejectionSummary = {
+    /**
+     * Dataset
+     */
+    dataset: string;
+    /**
+     * Mutations
+     */
+    mutations?: number | null;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Run
+     */
+    run: string;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * Year
+     */
+    year?: number | null;
+};
+
+/**
+ * SalesObservation
+ */
+export type SalesObservation = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Dwelling Type
+     */
+    dwelling_type: 'Maison' | 'Appartement';
+    /**
+     * Level
+     */
+    level: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement';
+    /**
+     * Median Price
+     */
+    median_price: number | null;
+    /**
+     * Median Price M2
+     */
+    median_price_m2: number | null;
+    /**
+     * Median Surface
+     */
+    median_surface: number | null;
+    /**
+     * Q25 Price M2
+     */
+    q25_price_m2: number | null;
+    /**
+     * Q75 Price M2
+     */
+    q75_price_m2: number | null;
+    /**
+     * Sale Type
+     */
+    sale_type: 'Vente' | 'VEFA';
+    /**
+     * Sales Count
+     */
+    sales_count: number;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
+ * SalesPublication
+ */
+export type SalesPublication = {
+    /**
+     * Datasets
+     */
+    datasets: Array<DatasetVersion>;
+    /**
+     * Geography Version
+     */
+    geography_version: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Years
+     *
+     * Years with sales observations, newest first.
+     */
+    years: Array<number>;
+};
+
+/**
+ * SavedSelection
+ */
+export type SavedSelection = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    selection: ExplorerSelection;
+};
+
+/**
+ * SavedSelectionPage
+ */
+export type SavedSelectionPage = {
+    /**
+     * Items
+     */
+    items: Array<SavedSelection>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * Source
+ */
+export type Source = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Homepage Url
+     */
+    homepage_url: string;
+    /**
+     * License
+     */
+    license: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+};
+
+/**
  * Territory
  */
 export type Territory = {
@@ -75,13 +728,17 @@ export type Territory = {
      */
     department_code: string | null;
     /**
+     * Geography Version
+     */
+    geography_version: string;
+    /**
      * Latitude
      */
     latitude: number;
     /**
      * Level
      */
-    level: 'commune' | 'departement' | 'region';
+    level: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement';
     /**
      * Longitude
      */
@@ -124,6 +781,34 @@ export type TerritoryPage = {
      * Number of territories matching the filters.
      */
     total: number;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
 };
 
 export type GetHealthData = {
@@ -180,22 +865,51 @@ export type GetReadinessResponses = {
 
 export type GetReadinessResponse = GetReadinessResponses[keyof GetReadinessResponses];
 
-export type ListTerritoriesData = {
+export type StreamCollectionUpdatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/collection/events';
+};
+
+export type StreamCollectionUpdatesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Internal Server Error
+     */
+    500: unknown;
+    /**
+     * Service Unavailable
+     */
+    503: unknown;
+};
+
+export type StreamCollectionUpdatesResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListCollectionManifestsData = {
     body?: never;
     path?: never;
     query?: {
         /**
-         * Level
-         *
-         * Territorial level.
+         * Source
          */
-        level?: 'commune' | 'departement' | 'region' | null;
+        source?: string | null;
         /**
-         * Q
-         *
-         * Search on the name.
+         * Run
          */
-        q?: string | null;
+        run?: string | null;
         /**
          * Limit
          */
@@ -204,6 +918,739 @@ export type ListTerritoriesData = {
          * Offset
          */
         offset?: number;
+    };
+    url: '/v1/admin/collection/manifests';
+};
+
+export type ListCollectionManifestsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListCollectionManifestsError = ListCollectionManifestsErrors[keyof ListCollectionManifestsErrors];
+
+export type ListCollectionManifestsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ManifestPage;
+};
+
+export type ListCollectionManifestsResponse = ListCollectionManifestsResponses[keyof ListCollectionManifestsResponses];
+
+export type ListCollectionPublicationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/collection/publications';
+};
+
+export type ListCollectionPublicationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListCollectionPublicationsError = ListCollectionPublicationsErrors[keyof ListCollectionPublicationsErrors];
+
+export type ListCollectionPublicationsResponses = {
+    /**
+     * Response Listcollectionpublications
+     *
+     * Successful Response
+     */
+    200: Array<CollectionPublication>;
+};
+
+export type ListCollectionPublicationsResponse = ListCollectionPublicationsResponses[keyof ListCollectionPublicationsResponses];
+
+export type ListCollectionRejectionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Dataset
+         */
+        dataset?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/collection/rejections';
+};
+
+export type ListCollectionRejectionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListCollectionRejectionsError = ListCollectionRejectionsErrors[keyof ListCollectionRejectionsErrors];
+
+export type ListCollectionRejectionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RejectionPage;
+};
+
+export type ListCollectionRejectionsResponse = ListCollectionRejectionsResponses[keyof ListCollectionRejectionsResponses];
+
+export type ListCollectionRunsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/collection/runs';
+};
+
+export type ListCollectionRunsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListCollectionRunsError = ListCollectionRunsErrors[keyof ListCollectionRunsErrors];
+
+export type ListCollectionRunsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionUpdate;
+};
+
+export type ListCollectionRunsResponse = ListCollectionRunsResponses[keyof ListCollectionRunsResponses];
+
+export type QueueCollectionRunData = {
+    body: CollectionRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/collection/runs';
+};
+
+export type QueueCollectionRunErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type QueueCollectionRunError = QueueCollectionRunErrors[keyof QueueCollectionRunErrors];
+
+export type QueueCollectionRunResponses = {
+    /**
+     * Successful Response
+     */
+    202: QueuedCollection;
+};
+
+export type QueueCollectionRunResponse = QueueCollectionRunResponses[keyof QueueCollectionRunResponses];
+
+export type ListCollectionSourcesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/collection/sources';
+};
+
+export type ListCollectionSourcesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListCollectionSourcesError = ListCollectionSourcesErrors[keyof ListCollectionSourcesErrors];
+
+export type ListCollectionSourcesResponses = {
+    /**
+     * Response Listcollectionsources
+     *
+     * Successful Response
+     */
+    200: Array<CollectionSource>;
+};
+
+export type ListCollectionSourcesResponse = ListCollectionSourcesResponses[keyof ListCollectionSourcesResponses];
+
+export type GetCatalogueData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/catalogue';
+};
+
+export type GetCatalogueErrors = {
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type GetCatalogueError = GetCatalogueErrors[keyof GetCatalogueErrors];
+
+export type GetCatalogueResponses = {
+    /**
+     * Successful Response
+     */
+    200: Catalogue;
+};
+
+export type GetCatalogueResponse = GetCatalogueResponses[keyof GetCatalogueResponses];
+
+export type CompareCommunesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Codes
+         */
+        codes: Array<string>;
+        /**
+         * Year
+         *
+         * Year shared by all communes. Defaults to the latest published year.
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         */
+        dwelling_type?: 'Maison' | 'Appartement';
+        /**
+         * Sale Type
+         */
+        sale_type?: 'Vente' | 'VEFA';
+    };
+    url: '/v1/comparison';
+};
+
+export type CompareCommunesErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type CompareCommunesError = CompareCommunesErrors[keyof CompareCommunesErrors];
+
+export type CompareCommunesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Comparison;
+};
+
+export type CompareCommunesResponse = CompareCommunesResponses[keyof CompareCommunesResponses];
+
+export type ExportComparisonData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Codes
+         */
+        codes: Array<string>;
+        /**
+         * Year
+         *
+         * Year shared by all communes. Defaults to the latest published year.
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         */
+        dwelling_type?: 'Maison' | 'Appartement';
+        /**
+         * Sale Type
+         */
+        sale_type?: 'Vente' | 'VEFA';
+    };
+    url: '/v1/exports/comparison';
+};
+
+export type ExportComparisonErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Unprocessable Content
+     */
+    422: unknown;
+    /**
+     * Internal Server Error
+     */
+    500: unknown;
+    /**
+     * Service Unavailable
+     */
+    503: unknown;
+};
+
+export type ExportComparisonResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type ExportComparisonResponse = ExportComparisonResponses[keyof ExportComparisonResponses];
+
+export type ExportTerritoriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Level
+         */
+        level?: 'commune';
+        /**
+         * Q
+         *
+         * Case-insensitive match on the name or prefix of the code.
+         */
+        q?: string | null;
+        /**
+         * Department Code
+         */
+        department_code?: string | null;
+        /**
+         * Region Code
+         */
+        region_code?: string | null;
+        /**
+         * Sort
+         */
+        sort?: 'name' | 'code' | 'population';
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
+        /**
+         * Year
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         */
+        dwelling_type?: 'Maison' | 'Appartement';
+        /**
+         * Sale Type
+         */
+        sale_type?: 'Vente' | 'VEFA';
+    };
+    url: '/v1/exports/territories';
+};
+
+export type ExportTerritoriesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Content Too Large
+     */
+    413: unknown;
+    /**
+     * Unprocessable Content
+     */
+    422: unknown;
+    /**
+     * Internal Server Error
+     */
+    500: unknown;
+    /**
+     * Service Unavailable
+     */
+    503: unknown;
+};
+
+export type ExportTerritoriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type ExportTerritoriesResponse = ExportTerritoriesResponses[keyof ExportTerritoriesResponses];
+
+export type ListIndicatorsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Level
+         */
+        level?: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement' | null;
+        /**
+         * Code
+         */
+        code?: string | null;
+        /**
+         * Codes
+         */
+        codes?: Array<string>;
+        /**
+         * Year
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         */
+        dwelling_type?: 'Maison' | 'Appartement' | null;
+        /**
+         * Sale Type
+         */
+        sale_type?: 'Vente' | 'VEFA' | null;
+        /**
+         * Sort
+         */
+        sort?: 'year' | 'code' | 'sales_count' | 'median_price_m2';
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
+    };
+    url: '/v1/indicators';
+};
+
+export type ListIndicatorsErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListIndicatorsError = ListIndicatorsErrors[keyof ListIndicatorsErrors];
+
+export type ListIndicatorsResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndicatorPage;
+};
+
+export type ListIndicatorsResponse = ListIndicatorsResponses[keyof ListIndicatorsResponses];
+
+export type ListSavedSelectionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/v1/saved-selections';
+};
+
+export type ListSavedSelectionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListSavedSelectionsError = ListSavedSelectionsErrors[keyof ListSavedSelectionsErrors];
+
+export type ListSavedSelectionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SavedSelectionPage;
+};
+
+export type ListSavedSelectionsResponse = ListSavedSelectionsResponses[keyof ListSavedSelectionsResponses];
+
+export type CreateSavedSelectionData = {
+    body: CreateSavedSelection;
+    path?: never;
+    query?: never;
+    url: '/v1/saved-selections';
+};
+
+export type CreateSavedSelectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type CreateSavedSelectionError = CreateSavedSelectionErrors[keyof CreateSavedSelectionErrors];
+
+export type CreateSavedSelectionResponses = {
+    /**
+     * Successful Response
+     */
+    201: SavedSelection;
+};
+
+export type CreateSavedSelectionResponse = CreateSavedSelectionResponses[keyof CreateSavedSelectionResponses];
+
+export type DeleteSavedSelectionData = {
+    body?: never;
+    path: {
+        /**
+         * Selection Id
+         */
+        selection_id: string;
+    };
+    query?: never;
+    url: '/v1/saved-selections/{selection_id}';
+};
+
+export type DeleteSavedSelectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type DeleteSavedSelectionError = DeleteSavedSelectionErrors[keyof DeleteSavedSelectionErrors];
+
+export type DeleteSavedSelectionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteSavedSelectionResponse = DeleteSavedSelectionResponses[keyof DeleteSavedSelectionResponses];
+
+export type ListTerritoriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Level
+         *
+         * Territorial level.
+         */
+        level?: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement' | null;
+        /**
+         * Q
+         *
+         * Case-insensitive match on the name or prefix of the code.
+         */
+        q?: string | null;
+        /**
+         * Department Code
+         */
+        department_code?: string | null;
+        /**
+         * Region Code
+         */
+        region_code?: string | null;
+        /**
+         * Sort
+         */
+        sort?: 'name' | 'code' | 'population';
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
     };
     url: '/v1/territories';
 };

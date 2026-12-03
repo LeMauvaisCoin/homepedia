@@ -2,7 +2,7 @@
 
 Bun workspaces + Turborepo for JavaScript, uv workspace for Python.
 `apps/web` (React/Vite SPA), `apps/api` (FastAPI), `packages/api-client`
-(generated), `supabase/` (PostgreSQL/PostGIS). Product scope, decisions and
+(generated), `database/` (PostgreSQL/PostGIS). Product scope, decisions and
 backlog live in the [Linear project](https://linear.app/lemauvaiscoin/project/homepedia-a97119179671).
 
 Before changing:
@@ -14,13 +14,18 @@ Before changing:
   `apps/api/openapi.json` or `packages/api-client/src/generated`;
 - the database, read
   [ADR-0001](docs/architecture/0001-supabase-reserve-a-l-api.md) and
-  [docs/supabase.md](docs/supabase.md). The frontend never talks to Supabase;
+  [docs/database.md](docs/database.md). The frontend never talks to the
+  database;
 - API queries, read
   [ADR-0002](docs/architecture/0002-requetes-sqlalchemy-core.md): SQLAlchemy
   Core in `repositories/`, no SQL in routes. `tables.py` is generated from the
   local database by `bun run generate`: never hand-edit it;
+- the silver, gold or publication jobs (`scripts/transformation`), read
+  [docs/pipeline.md](docs/pipeline.md),
+  [ADR-0004](docs/architecture/0004-traitements-en-jobs-databricks.md) and
+  [ADR-0005](docs/architecture/0005-modele-geographique-millesime.md);
 - lint rules, hooks or CI, read [docs/quality.md](docs/quality.md).
-- the bronze collection (`scripts/bronze`, R2, MongoDB manifests), read
+- the bronze collection (`scripts/ingestion`, R2, MongoDB manifests), read
   [docs/bronze.md](docs/bronze.md) and
   [ADR-0003](docs/architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md).
 
@@ -31,7 +36,7 @@ Before changing:
 - `bun run format`, `bun run knip`.
 - `bun run generate`, `bun run generate:check`, `bun run test:integration` and
   `bun run test:e2e` need the local database:
-  `bun run supabase:start`.
+  `bun run db:start`.
 
 ## Conventions
 
@@ -53,8 +58,8 @@ Before changing:
 
 ## Authority limits
 
-- Without explicit human instruction, do not deploy, run
-  `bun run supabase:deploy`, create or rotate secrets, subscribe to a paid
+- Without explicit human instruction, do not deploy, apply migrations to a
+  hosted database, create or rotate secrets, subscribe to a paid
   service, or touch the `epitech` remote. Remote reads are allowed.
 - Record a decision that spans several pull requests as an ADR in
   `docs/architecture/`, in the same pull request as the change it explains.

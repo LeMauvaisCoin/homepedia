@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Homepedia · Soutenance Epitech</title>
+    <link rel="stylesheet" href="presentation.css" />
+    <script defer src="presentation.js"></script>
+  </head>
+  <body>
+    <main aria-label="Diaporama Homepedia">
+      <section class="slide cover">
+        <p class="eyebrow">Epitech · Projet data</p>
+        <h1>Homepedia</h1>
+        <p class="subtitle">
+          Comprendre le marché immobilier à partir des données publiques.
+        </p>
+        <div class="cover-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="credit">Équipe LeMauvaisCoin</p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Objectif</p>
+        <h2>Comparer des territoires avec des indicateurs explicables</h2>
+        <div class="columns">
+          <div class="card">
+            <h3>Explorer</h3>
+            <p>
+              Retrouver une commune par son nom ou son code INSEE et situer son
+              contexte territorial.
+            </p>
+          </div>
+          <div class="card tinted">
+            <h3>Interpréter</h3>
+            <p>
+              Associer à chaque prix au m² un type de logement, une année, une
+              provenance et un nombre de ventes.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Sources</p>
+        <h2>La géographie relie les jeux de données</h2>
+        <dl class="sources">
+          <div>
+            <dt>DGFiP et Etalab</dt>
+            <dd>Ventes DVF géolocalisées, de juillet 2021 à juin 2026.</dd>
+          </div>
+          <div>
+            <dt>INSEE</dt>
+            <dd>
+              Code officiel géographique 2025, mouvements de communes et
+              recensement.
+            </dd>
+          </div>
+          <div>
+            <dt>IGN et Etalab</dt>
+            <dd>Contours administratifs pour le référentiel spatial.</dd>
+          </div>
+          <div>
+            <dt>ADEME, Géorisques, GPU</dt>
+            <dd>
+              DPE, risques et urbanisme collectés pour les enrichissements.
+            </dd>
+          </div>
+        </dl>
+        <p class="source">
+          <a href="../bronze.md"
+            >Inventaire des sources et couverture de collecte</a
+          >
+        </p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Traitements</p>
+        <h2>Des fichiers publics aux indicateurs publiés</h2>
+        <ol class="pipeline">
+          <li>
+            <strong>Bronze</strong
+            ><span>Versions brutes et manifestes dans R2.</span>
+          </li>
+          <li>
+            <strong>Silver</strong
+            ><span
+              >Databricks regroupe les lignes par mutation et conserve les
+              motifs de rejet.</span
+            >
+          </li>
+          <li>
+            <strong>Gold</strong
+            ><span
+              >Calcul par année, territoire, type de logement et de vente.</span
+            >
+          </li>
+          <li>
+            <strong>Publication</strong
+            ><span
+              >PostgreSQL/PostGIS reçoit un lot complet dans une
+              transaction.</span
+            >
+          </li>
+        </ol>
+        <p class="callout">
+          FastAPI expose les résultats via OpenAPI. React consomme ce contrat
+          via le client TypeScript généré.
+        </p>
+        <p class="source">
+          <a href="../pipeline.md">Méthode et étapes reproductibles</a>
+        </p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Avant / après · géographie</p>
+        <h2>Un changement de commune conserve la trace du code d’origine</h2>
+        <div class="columns">
+          <div class="card">
+            <h3>Avant le rapprochement</h3>
+            <p class="code">25303</p>
+            <p>Hauterive-la-Fresse apparaît avec son ancien code.</p>
+          </div>
+          <div class="card tinted">
+            <h3>Après le rapprochement</h3>
+            <p class="code">25390</p>
+            <p>
+              Le référentiel 2025 rattache cet ancien code à Pays-de-Montbenoît.
+            </p>
+          </div>
+        </div>
+        <p class="source">
+          <a href="../trials/lem-6-ventes-geographie.md"
+            >Cas vérifié dans l’essai sur le COG 2025</a
+          >
+        </p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Avant / après · ventes</p>
+        <h2>Le prix au m² part de la mutation</h2>
+        <div class="columns">
+          <div class="card">
+            <h3>Avant le filtrage</h3>
+            <p class="metric">1 384 341</p>
+            <p>Mutations DVF en 2025, toutes catégories confondues.</p>
+          </div>
+          <div class="card tinted">
+            <h3>Après le filtrage · maisons</h3>
+            <p class="metric">457 360</p>
+            <p>
+              Ventes de maisons retenues. Prix médian de
+              <strong>2 166 €/m²</strong>.
+            </p>
+          </div>
+        </div>
+        <p class="source">
+          <a href="../pipeline.md"
+            >Effectifs et médiane retrouvés par le job Databricks</a
+          >
+        </p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Application · jeu d’exemple local</p>
+        <h2>De la liste des communes à l’explorateur</h2>
+        <div class="screens">
+          <figure>
+            <img
+              src="territoires.png"
+              alt="Liste des communes du jeu d’exemple local"
+            />
+            <figcaption>Avant · liste des communes</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="explorateur.png"
+              alt="Explorateur local avec filtres, liste des communes et carte. Les indicateurs de ventes sont indiqués comme non disponibles."
+            />
+            <figcaption>Après · filtres et carte</figcaption>
+          </figure>
+        </div>
+        <p class="source">
+          <a href="../local-development.md"
+            >Jeu local sans publication de ventes</a
+          >
+        </p>
+      </section>
+
+      <section class="slide">
+        <p class="eyebrow">Validation et limites</p>
+        <h2>
+          Les résultats sont vérifiables et leur couverture est documentée
+        </h2>
+        <div class="columns">
+          <div class="card tinted">
+            <h3>Deux moteurs concordent</h3>
+            <p>
+              Databricks et DuckDB donnent les mêmes résultats sur 7 302 732
+              mutations et 225 269 lignes d’indicateurs.
+            </p>
+          </div>
+          <div class="card">
+            <h3>La couverture varie</h3>
+            <p>
+              DVF est absent en Alsace-Moselle et à Mayotte. La médiane est
+              publiée à partir de cinq ventes et les quartiles à partir de
+              quinze.
+            </p>
+          </div>
+        </div>
+        <p class="source">
+          <a href="../pipeline.md"
+            >Comparaison du 1er décembre 2026 et seuils de publication</a
+          >
+        </p>
+      </section>
+
+      <section class="slide ending">
+        <p class="eyebrow">Conclusion</p>
+        <h2>Du fichier source au chiffre présenté</h2>
+        <p class="subtitle">
+          Un référentiel géographique versionné, des règles de calcul explicites
+          et une application pour explorer les territoires.
+        </p>
+        <p class="credit">Questions et démonstration</p>
+      </section>
+    </main>
+    <nav aria-label="Navigation du diaporama">
+      <button id="previous" type="button" aria-label="Diapositive précédente">
+        ←
+      </button>
+      <output id="position" aria-live="polite"></output>
+      <button id="next" type="button" aria-label="Diapositive suivante">
+        →
+      </button>
+      <button id="fullscreen" type="button">Plein écran</button>
+    </nav>
+  </body>
+</html>

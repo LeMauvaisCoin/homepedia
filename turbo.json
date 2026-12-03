@@ -46,6 +46,12 @@
     "//#lint:fix:root": {
       "cache": false
     },
+    "//#lint:scripts": {
+      "inputs": ["scripts/**/*.py", "pyproject.toml", "uv.lock"]
+    },
+    "//#test:scripts": {
+      "inputs": ["scripts/ingestion/**", "scripts/transformation/**"]
+    },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
