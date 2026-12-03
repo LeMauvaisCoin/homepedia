@@ -103,27 +103,23 @@ traitements qui remplissent ces tables :
 
 ## Production
 
-La base de production est un PostgreSQL auto-hébergé sur un VPS Oracle
-(amendement du 3 décembre 2026 de l'ADR-0001). Décidé, pas encore installé.
-Ce que le VPS doit offrir :
+La base de production est le service `db` de `compose.production.yaml`, sur
+le VPS Oracle : même image que la base locale, donc `init.sql` s'exécute à la
+création du volume. Installation, accès et mot de passe :
+[deployment.md](deployment.md).
 
-- PostgreSQL 17 avec le paquet PostGIS ;
-- plus de 2 Go de disque : la base locale pèse 419 Mo avec 26 thèmes, sans
-  les ventes détaillées ni le zonage d'urbanisme.
-
-Sur une base neuve, exécuter une fois les deux instructions de
-`database/init.sql`, avec le nom de la base à la place de `postgres`. Puis
-appliquer les migrations depuis un poste, `DATABASE_URL` désignant la base
-hébergée :
+Appliquer les migrations depuis un poste, `DATABASE_URL` désignant la base de
+production (valeur par défaut du `.env` racine,
+[ADR-0006](architecture/0006-production-sur-le-vps.md)) :
 
 ```sh
-DATABASE_URL=… uv run scripts/database/migrate.py   # jamais --seed
+uv run --env-file .env scripts/database/migrate.py   # jamais --seed
 ```
 
 Les migrations **ne sont jamais appliquées par la CI** : c'est une décision
-humaine. Le rôle utilisé par l'API doit être propriétaire des tables : les
-tables existantes ont la RLS active sans policy, que seul leur propriétaire
-contourne.
+humaine. L'API se connecte avec le rôle `postgres`, propriétaire des tables :
+les tables existantes ont la RLS active sans policy, que seul leur
+propriétaire contourne.
 
 L'ancien projet Supabase hébergé (`wrahjubnsmbfmgnrepha`, offre gratuite) a
 été supprimé le 2 décembre 2026. Il ne contenait que la première migration

@@ -1,0 +1,51 @@
+# Production stack on the VPS (docs/deployment.md). `compose.yaml` stays the
+# local development database. Secrets come from `.env` next to this file on
+# the VPS, never from Git.
+name: homepedia-production
+
+services:
+  db:
+    build: database
+    restart: unless-stopped
+    # Loopback only: reached through Tailscale or an SSH tunnel, never the Internet.
+    ports:
+      - 127.0.0.1:5432:5432
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the server that runs init.sql only listens on its socket.
+      test: pg_isready --host 127.0.0.1 --username postgres
+      interval: 5s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    # Optional CLERK_*, MONGODB_URI and MCP_* variables are read from the same file.
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
+        VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-}
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8080:80
+    depends_on:
+      - api
+
+volumes:
+  db:

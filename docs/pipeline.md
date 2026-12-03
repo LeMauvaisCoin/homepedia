@@ -109,7 +109,7 @@ avec DuckDB sur de petites tables.
 ### Une fois par poste
 
 1. **Secrets locaux** : `cp .env.example .env` à la racine, puis remplir
-   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` et `MONGODB_URI`. Bastien les
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `MONGODB_URI` et `DATABASE_URL`. Bastien les
    transmet ; ils ne vont jamais dans Git. `bun run setup` ne crée que les
    `.env` des applications.
 2. **Databricks** : installer la
@@ -134,7 +134,6 @@ avec DuckDB sur de petites tables.
 Dans cet ordre, depuis la racine du dépôt :
 
 ```sh
-export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
 uv run --env-file .env scripts/transformation/load_geography.py                          # 1. territoires
 uv run --env-file .env scripts/transformation/submit_job.py sales                          # 2. Job, affiche la clé gold
 uv run --env-file .env scripts/transformation/validate_job.py sales gold/sales/<run>/gold.parquet    # 3. contrôle
@@ -158,9 +157,16 @@ uv run --env-file .env scripts/transformation/publish_gold.py sales gold/sales/<
 4. `publish_gold.py` charge le gold dans `<thème>_indicators` et bascule la
    publication. Il refuse une clé gold d'un autre thème.
 
-`DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
-dans une base hébergée est une décision humaine, comme y appliquer les
-migrations ([database.md](database.md)).
+`DATABASE_URL` désigne la base à remplir. Le `.env` racine donne la base de
+production du VPS : c'est la cible par défaut
+([ADR-0006](architecture/0006-production-sur-le-vps.md), accès dans
+[deployment.md](deployment.md#accès)). Pour essayer sur la base locale, exporter
+la variable avant de lancer les scripts ; l'environnement du shell l'emporte
+sur le fichier :
+
+```sh
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
+```
 
 Pour tous les thèmes, enchaîner `submit_job.py` puis `publish_gold.py` thème par thème :
 il n'y a pas de commande globale.
