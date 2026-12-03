@@ -8,7 +8,7 @@ from homepedia_api.collection_models import CollectionSource
 
 BRONZE_DIR = Path(
     os.environ.get(
-        "HOMEPEDIA_BRONZE_DIR", Path(__file__).resolve().parents[4] / "scripts" / "bronze"
+        "HOMEPEDIA_BRONZE_DIR", Path(__file__).resolve().parents[4] / "scripts" / "ingestion"
     )
 )
 PAGED_SOURCES = {

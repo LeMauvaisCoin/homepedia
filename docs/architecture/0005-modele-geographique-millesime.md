@@ -43,7 +43,7 @@ geography_versions ──< territories >── territory_code_aliases
 - **Millésimes** : plusieurs coexistent dans `territories`. Rien ne les
   rapproche implicitement ; l'API ne lit que le millésime courant
   (`geography_versions.is_current`, un seul à la fois).
-- **Sources et jeux** : `sources` reprend les codes de `scripts/bronze` ;
+- **Sources et jeux** : `sources` reprend les codes de `scripts/ingestion` ;
   `datasets` est une version collectée, repérée par son préfixe bronze.
 - **Publications** : une par périmètre d'indicateurs (`scope`), en `draft`,
   `published` ou `withdrawn`. Un index unique n'autorise qu'une publication

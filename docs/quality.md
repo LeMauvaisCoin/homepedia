@@ -28,8 +28,8 @@ build (`vite build`) sont trois contrôles distincts : chacun détecte ses
 propres erreurs.
 
 Les scripts Python de `scripts/` n'appartiennent à aucun paquet du workspace :
-`bun run lint:scripts` (Ruff) et `bun run test:scripts` (auto-test des
-lecteurs du collecteur bronze, sans réseau ni secret) les couvrent, et
+`bun run lint:scripts` (Ruff) et `bun run test:scripts` (auto-tests de
+`scripts/*/tests/`, sans réseau ni secret) les couvrent, et
 `bun run check` lance les deux.
 
 ### Anti-slop

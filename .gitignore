@@ -21,6 +21,6 @@ playwright-report/
 test-results/
 blob-report/
 
-# Downloads of the data trials (scripts/trials).
+# Downloads of the data trials (scripts/exploration).
 .cache/
 .tanstack/

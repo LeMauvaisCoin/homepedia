@@ -36,10 +36,10 @@ ordre. Ils téléchargent uniquement des ressources ouvertes sans clé et metten
 leurs fichiers en cache dans `.cache/lem-6/` (~290 Mo, ignoré par Git). Mesures
 du 27 novembre 2026.
 
-| Script                        | Contenu                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `scripts/trials/lem_6_geo.py` | COG INSEE 2025, mouvements de communes, contours Etalab et couches WFS IGN (communes, ARM, IRIS) |
-| `scripts/trials/lem_6.py`     | Inventaire DVF (fenêtre 5 ans), analyse nationale 2024–S1 2026, cascade d'exclusions et seuils   |
+| Script                                 | Contenu                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `scripts/exploration/cog_geography.py` | COG INSEE 2025, mouvements de communes, contours Etalab et couches WFS IGN (communes, ARM, IRIS) |
+| `scripts/exploration/dvf_sales.py`     | Inventaire DVF (fenêtre 5 ans), analyse nationale 2024–S1 2026, cascade d'exclusions et seuils   |
 
 ## Sources et périodes
 

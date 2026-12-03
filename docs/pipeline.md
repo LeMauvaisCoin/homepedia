@@ -15,29 +15,29 @@ Le chemin d'une donnée, de son éditeur jusqu'au site : la collecte
 ## Chaîne
 
 ```
-R2 raw/  ──geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
-   │                        └─▶ territories, territory_code_aliases
-   │                                                           ▼
-   └──────── run.py <thème> (Job Databricks job.py) ───────────┤
+R2 raw/  ──load_geography.py──▶  R2 silver/cog/2025/codes.parquet ──┐
+   │                             └─▶ territories, territory_code_aliases
+   │                                                                ▼
+   └────── submit_job.py <thème> (Job Databricks spark_job.py) ─────┤
                  ├─▶ R2 silver/<source>/<version>/silver.parquet
                  ├─▶ R2 gold/<thème>/<run>/gold.parquet
                  └─▶ MongoDB rejects (effectifs exclus par motif)
                                     │
-                      publish.py <thème> <clé gold>
+                      publish_gold.py <thème> <clé gold>
                                     ▼
                  publications, datasets, <thème>_indicators
 ```
 
-| Script                          | Où il tourne | Rôle                                                                                                       |
-| ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
-| `scripts/pipeline/geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base |
-| `scripts/pipeline/job.py`       | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold             |
-| `scripts/pipeline/themes.py`    | —            | Liste des thèmes ; leurs requêtes sont dans un module par source (`sales.py`, `insee.py`, `lovac.py`…)     |
-| `scripts/pipeline/run.py`       | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                              |
-| `scripts/pipeline/publish.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                            |
-| `scripts/pipeline/compare.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                        |
-| `scripts/pipeline/zoning.py`    | Poste local  | Charge les polygones du zonage d'urbanisme dans `urban_zones` (PostGIS)                                    |
-| `scripts/pipeline/plu.py`       | Poste local  | Extrait le texte des règlements PLU, page par page, vers MongoDB `plu_corpus`                              |
+| Script                                     | Où il tourne | Rôle                                                                                                             |
+| ------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `scripts/transformation/load_geography.py` | Poste local  | Codes de commune acceptés (courants, arrondissements, anciens) vers R2 ; territoires et alias vers la base       |
+| `scripts/transformation/spark_job.py`      | Databricks   | Le Job de tous les thèmes : lit le bronze, exécute les requêtes du thème, écrit silver et gold                   |
+| `scripts/transformation/registry.py`       | —            | Liste des thèmes ; leurs requêtes sont dans `sources/`, un module par source (`dvf.py`, `insee.py`, `lovac.py`…) |
+| `scripts/transformation/submit_job.py`     | Poste local  | Dépose le Job et son plan, le soumet, copie les effectifs exclus dans MongoDB                                    |
+| `scripts/transformation/publish_gold.py`   | Poste local  | Charge le gold dans la table du thème et bascule la publication                                                  |
+| `scripts/transformation/validate_job.py`   | Poste local  | Rejoue le Job avec DuckDB et compare son gold à celui de Databricks                                              |
+| `scripts/transformation/load_zoning.py`    | Poste local  | Charge les polygones du zonage d'urbanisme dans `urban_zones` (PostGIS)                                          |
+| `scripts/transformation/load_plu_text.py`  | Poste local  | Extrait le texte des règlements PLU, page par page, vers MongoDB `plu_corpus`                                    |
 
 ## Thèmes
 
@@ -100,7 +100,9 @@ et la base gratuite est limitée à 500 Mo. Le silver garde toutes les années ;
 
 Ajouter un thème : ses requêtes et son entrée dans `THEMES`, une migration
 pour sa table et ses lignes de `sources` et `indicators`, un test dans
-`scripts/pipeline/tests/`.
+`scripts/transformation/tests/`, du nom du module de `sources/`
+(`sources/dvf.py`, `tests/test_dvf.py`). `tests/helpers.py` exécute un thème
+avec DuckDB sur de petites tables.
 
 ## Lancer
 
@@ -133,59 +135,59 @@ Dans cet ordre, depuis la racine du dépôt :
 
 ```sh
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres   # base locale
-uv run --env-file .env scripts/pipeline/geography.py                          # 1. territoires
-uv run --env-file .env scripts/pipeline/run.py sales                          # 2. Job, affiche la clé gold
-uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.parquet    # 3. contrôle
-uv run --env-file .env scripts/pipeline/publish.py sales gold/sales/<run>/gold.parquet    # 4. base
+uv run --env-file .env scripts/transformation/load_geography.py                          # 1. territoires
+uv run --env-file .env scripts/transformation/submit_job.py sales                          # 2. Job, affiche la clé gold
+uv run --env-file .env scripts/transformation/validate_job.py sales gold/sales/<run>/gold.parquet    # 3. contrôle
+uv run --env-file .env scripts/transformation/publish_gold.py sales gold/sales/<run>/gold.parquet    # 4. base
 ```
 
-1. `geography.py` charge les territoires dans la base désignée par
+1. `load_geography.py` charge les territoires dans la base désignée par
    `DATABASE_URL` et écrit les codes de commune dans R2. À faire une fois par
-   base, et après un changement de millésime. Sans lui, `publish.py` ne trouve
+   base, et après un changement de millésime. Sans lui, `publish_gold.py` ne trouve
    aucun territoire et s'arrête sans rien publier.
-2. `run.py <thème>` soumet le Job et attend sa fin, 60 minutes au plus. Sans
+2. `submit_job.py <thème>` soumet le Job et attend sa fin, 60 minutes au plus. Sans
    argument, il liste les thèmes. Il affiche quatre lignes : les lignes du
    silver et sa clé, celles qui sont gardées, les lignes du gold et sa clé, et
    le nombre d'effectifs d'exclusion copiés dans MongoDB (`homepedia.rejects`).
    Le run se suit dans Databricks, « Job runs », sous le nom
    `homepedia-<thème>`.
-3. `compare.py` rejoue le thème avec DuckDB et doit afficher zéro écart
+3. `validate_job.py` rejoue le thème avec DuckDB et doit afficher zéro écart
    ([Vérifier](#vérifier)). Il télécharge le bronze du thème dans
    `.cache/pipeline/`. À faire après tout changement de requête ; inutile pour
    une simple relance.
-4. `publish.py` charge le gold dans `<thème>_indicators` et bascule la
+4. `publish_gold.py` charge le gold dans `<thème>_indicators` et bascule la
    publication. Il refuse une clé gold d'un autre thème.
 
 `DATABASE_URL` désigne la base à remplir : la base locale par défaut. Publier
 dans une base hébergée est une décision humaine, comme y appliquer les
 migrations ([database.md](database.md)).
 
-Pour tous les thèmes, enchaîner `run.py` puis `publish.py` thème par thème :
+Pour tous les thèmes, enchaîner `submit_job.py` puis `publish_gold.py` thème par thème :
 il n'y a pas de commande globale.
 
 ### Quand ça échoue
 
 - **Le Job échoue ou dépasse 60 minutes** : lire l'erreur dans Databricks
-  (« Job runs »), corriger, relancer `run.py`. Chaque étape se relance sans
-  effet de bord : `geography.py` met à jour les territoires en place, le Job
-  réécrit ses fichiers, `publish.py` crée une nouvelle publication.
-- **MongoDB ne répond pas** : `run.py` a déjà affiché les clés silver et gold,
+  (« Job runs »), corriger, relancer `submit_job.py`. Chaque étape se relance sans
+  effet de bord : `load_geography.py` met à jour les territoires en place, le Job
+  réécrit ses fichiers, `publish_gold.py` crée une nouvelle publication.
+- **MongoDB ne répond pas** : `submit_job.py` a déjà affiché les clés silver et gold,
   le gold est utilisable. Seule la copie des effectifs exclus manque ;
-  relancer `run.py` pour la refaire.
-- **`compare.py` affiche des écarts** : ne pas publier. Les deux moteurs ne
+  relancer `submit_job.py` pour la refaire.
+- **`validate_job.py` affiche des écarts** : ne pas publier. Les deux moteurs ne
   lisent pas la requête de la même façon : corriger la requête, relancer le
   Job, comparer à nouveau.
-- **Deux `run.py` du même thème en même temps** se disputent le plan du Job
+- **Deux `submit_job.py` du même thème en même temps** se disputent le plan du Job
   dans le volume Databricks : en lancer un seul par thème.
 - **Une collecte partielle** : le Job lit la dernière version du bronze. Une
-  reprise de `paged.py` un autre jour sans `--day` crée une version incomplète
-  ([bronze.md](bronze.md)). `run.py` s'arrête alors (« lacks N files ») quand
+  reprise de `collect_paged.py` un autre jour sans `--day` crée une version incomplète
+  ([bronze.md](bronze.md)). `submit_job.py` s'arrête alors (« lacks N files ») quand
   il manque à cette version un fichier de la précédente : finir la collecte
   avec `--day <version>`. Une toute première version n'a rien à quoi être
   comparée.
-- **Une collecte entre `run.py` et `publish.py`** ne fausse pas la
-  traçabilité : `run.py` note la clé bronze lue dans
-  `gold/<thème>/<run>/bronze.json`, et `publish.py` enregistre cette version.
+- **Une collecte entre `submit_job.py` et `publish_gold.py`** ne fausse pas la
+  traçabilité : `submit_job.py` note la clé bronze lue dans
+  `gold/<thème>/<run>/bronze.json`, et `publish_gold.py` enregistre cette version.
   Un gold antérieur à ce fichier est enregistré avec la dernière version du
   bronze, avec un avertissement.
 
@@ -309,7 +311,7 @@ propriétaires) se calculent à la lecture depuis les effectifs.
 
 ### Publication
 
-`publish.py` charge les indicateurs d'un thème sous une nouvelle publication, retire la
+`publish_gold.py` charge les indicateurs d'un thème sous une nouvelle publication, retire la
 précédente et publie la nouvelle dans une seule transaction. La publication
 retirée est gardée jusqu'à la suivante. Pour revenir en arrière, rebasculer
 les statuts dans une seule transaction (une seule publication `published`
@@ -720,10 +722,10 @@ GeoJSON par plan. Périmètre du bronze : les 104 PLU et PLUi des préfectures e
 de l'échantillon LEM-5, soit 1 820 communes.
 
 ```sh
-uv run --env-file .env scripts/pipeline/zoning.py   # avec DATABASE_URL, après geography.py
+uv run --env-file .env scripts/transformation/load_zoning.py   # avec DATABASE_URL, après load_geography.py
 ```
 
-`zoning.py` charge une ligne par zone dans `urban_zones` : plan, libellé,
+`load_zoning.py` charge une ligne par zone dans `urban_zones` : plan, libellé,
 type (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`), date de validation et
 polygone. Ce ne sont pas des indicateurs : pas de Job Databricks, pas de
 silver ni de gold. PostGIS répare les polygones invalides et rattache chaque
@@ -741,10 +743,10 @@ Source : les 206 PDF de règlement écrit des mêmes 104 plans
 [LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22).
 
 ```sh
-uv run --env-file .env scripts/pipeline/plu.py   # avec MONGODB_URI
+uv run --env-file .env scripts/transformation/load_plu_text.py   # avec MONGODB_URI
 ```
 
-`plu.py` écrit un document par page dans MongoDB `homepedia.plu_corpus` : plan,
+`load_plu_text.py` écrit un document par page dans MongoDB `homepedia.plu_corpus` : plan,
 version GPU, fichier, numéro de page et texte de la couche texte (PyMuPDF, la
 méthode retenue par LEM-5). Un index plein texte en français permet la
 recherche. Le script se relance sans effet de bord : un fichier dont toutes
@@ -799,16 +801,21 @@ diagnostics depuis juillet 2021.
 ## Vérifier
 
 ```sh
-uv run scripts/pipeline/tests/test_geography.py   # résolution des anciens codes
-uv run scripts/pipeline/tests/test_sales.py       # un cas par règle, résultats connus
-uv run scripts/pipeline/tests/test_insee.py       # chaque thème INSEE, cases à ne pas compter
-uv run scripts/pipeline/tests/test_rents_risks.py # loyers et risques, codes anciens et hors COG
-uv run scripts/pipeline/tests/test_energy.py      # DPE, un cas par règle
-uv run scripts/pipeline/tests/test_vacancy_consumption.py # LOVAC et ORE, secret et sommes
-uv run scripts/pipeline/tests/test_services.py    # délinquance, IPS, APL, fibre, radon, copropriétés
-uv run scripts/pipeline/tests/test_supply_environment.py # permis, logement social, lycées, eau, sols
-uv run scripts/pipeline/tests/test_remaining.py   # adresses
+bun run test:scripts                                         # tous les auto-tests de scripts/
+uv run scripts/transformation/tests/test_load_geography.py   # résolution des anciens codes
+uv run scripts/transformation/tests/test_dvf.py              # un cas par règle, résultats connus
+uv run scripts/transformation/tests/test_insee.py            # chaque thème INSEE, cases à ne pas compter
+uv run scripts/transformation/tests/test_dpe.py              # DPE, un cas par règle
+uv run scripts/transformation/tests/test_spark_job.py        # lecteurs de classeurs et de tables dBASE
 ```
+
+Chaque module de `scripts/transformation/sources/` a son auto-test du même
+nom : `test_rent_map.py` et `test_gaspar.py` (loyers et risques, codes anciens
+et hors COG), `test_lovac.py` et `test_ore.py` (secret et sommes),
+`test_crime.py`, `test_schools.py`, `test_apl.py`, `test_arcep.py`,
+`test_radon.py`, `test_rnic.py`, `test_sitadel.py`, `test_rpls.py`,
+`test_drinking_water.py`, `test_coastline.py`, `test_corine.py` et
+`test_ban.py`.
 
 Les requêtes du Job sont du SQL que Spark et DuckDB exécutent tous les deux :
 les tests les rejouent sur de petits exemples sans cluster. `bun run check`
@@ -819,10 +826,10 @@ diffèrent sur des détails (une apostrophe doublée dans un littéral n'est pas
 lue de la même façon). Après un changement de requête, relancer le Job puis :
 
 ```sh
-uv run --env-file .env scripts/pipeline/compare.py sales gold/sales/<run>/gold.parquet
+uv run --env-file .env scripts/transformation/validate_job.py sales gold/sales/<run>/gold.parquet
 ```
 
-`compare.py` rejoue le thème avec DuckDB sur les mêmes fichiers (gardés dans
+`validate_job.py` rejoue le thème avec DuckDB sur les mêmes fichiers (gardés dans
 `.cache/pipeline/`) et affiche les lignes présentes d'un seul côté. Runs du
 2 décembre 2026, zéro écart :
 

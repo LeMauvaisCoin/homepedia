@@ -58,14 +58,14 @@ Deux scripts autonomes, lancés avec `uv run`. Ils écrivent leurs tableaux
 Markdown sur la sortie standard et gardent leurs téléchargements dans
 `.cache/lem-8/` (moins de 2 Mo, ignoré par Git). Mesures du 27 novembre 2026.
 
-| Script                         | Contenu                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `scripts/trials/lem_8.py`      | `robots.txt` et page de CGU de 14 portails, jeux BailleurVérif et Yanport sur data.gouv.fr |
-| `scripts/trials/lem_8_etat.py` | Échantillon poli des cessions de l'État : 3 pages de liste et 22 fiches                    |
+| Script                                        | Contenu                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `scripts/exploration/listing_portals.py`      | `robots.txt` et page de CGU de 14 portails, jeux BailleurVérif et Yanport sur data.gouv.fr |
+| `scripts/exploration/state_property_sales.py` | Échantillon poli des cessions de l'État : 3 pages de liste et 22 fiches                    |
 
 Règles suivies par les scripts : agent `homepedia-lem-8`, une requête toutes
 les 2 à 3 secondes, une seule tentative par page, aucun contournement de page
-anti-robot, aucune connexion. `lem_8_etat.py` ne garde que les champs du bien :
+anti-robot, aucune connexion. `state_property_sales.py` ne garde que les champs du bien :
 le bloc « Gestionnaire de l'annonce », les noms, téléphones et courriels sont
 retirés avant l'écriture du cache. Aucune page brute n'est versionnée.
 

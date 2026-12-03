@@ -20,12 +20,12 @@ Before changing:
   [ADR-0002](docs/architecture/0002-requetes-sqlalchemy-core.md): SQLAlchemy
   Core in `repositories/`, no SQL in routes. `tables.py` is generated from the
   local database by `bun run generate`: never hand-edit it;
-- the silver, gold or publication jobs (`scripts/pipeline`), read
+- the silver, gold or publication jobs (`scripts/transformation`), read
   [docs/pipeline.md](docs/pipeline.md),
   [ADR-0004](docs/architecture/0004-traitements-en-jobs-databricks.md) and
   [ADR-0005](docs/architecture/0005-modele-geographique-millesime.md);
 - lint rules, hooks or CI, read [docs/quality.md](docs/quality.md).
-- the bronze collection (`scripts/bronze`, R2, MongoDB manifests), read
+- the bronze collection (`scripts/ingestion`, R2, MongoDB manifests), read
   [docs/bronze.md](docs/bronze.md) and
   [ADR-0003](docs/architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md).
 

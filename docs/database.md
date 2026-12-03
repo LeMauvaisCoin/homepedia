@@ -59,7 +59,7 @@ lance les tests d'intégration et les scénarios Playwright.
 | `geography_versions`            | Millésimes du COG ; un seul courant                                         |
 | `territories`                   | Territoires par millésime et niveau, clé `(geography_version, level, code)` |
 | `territory_code_aliases`        | Anciens codes de commune rattachés à la commune courante                    |
-| `sources`                       | Familles de jeux de données, mêmes codes que `scripts/bronze`               |
+| `sources`                       | Familles de jeux de données, mêmes codes que `scripts/ingestion`            |
 | `datasets`                      | Versions collectées d'une source (préfixe bronze)                           |
 | `publications`                  | Versions publiées des indicateurs, une `published` par périmètre            |
 | `publication_datasets`          | Jeux utilisés par une publication                                           |
@@ -103,8 +103,9 @@ traitements qui remplissent ces tables :
 
 ## Production
 
-L'hébergeur n'est pas encore choisi : un PostgreSQL auto-hébergé, sur Railway
-ou sur un VPS, selon le prix (amendement de l'ADR-0001). Ce qu'il doit offrir :
+La base de production est un PostgreSQL auto-hébergé sur un VPS Oracle
+(amendement du 3 décembre 2026 de l'ADR-0001). Décidé, pas encore installé.
+Ce que le VPS doit offrir :
 
 - PostgreSQL 17 avec le paquet PostGIS ;
 - plus de 2 Go de disque : la base locale pèse 419 Mo avec 26 thèmes, sans

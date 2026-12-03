@@ -30,19 +30,19 @@ Variables dans le `.env` à la racine du dépôt (ignoré par Git ; le créer av
 `homepedia-collecteur`) et `MONGODB_URI`.
 
 ```sh
-uv run --env-file .env scripts/bronze/collect.py [source ...]   # fichiers de sources.json
-uv run --env-file .env scripts/bronze/paged.py dpe georisques plu zonage
-uv run --env-file .env scripts/bronze/paged.py --day 20261201 dpe:reg-11   # reprise d'une partition
-uv run --env-file .env scripts/bronze/manifests.py              # rattrapage MongoDB
-uv run scripts/bronze/tests/test_readers.py                     # auto-test des lecteurs
+uv run --env-file .env scripts/ingestion/collect_files.py [source ...]   # fichiers de sources.json
+uv run --env-file .env scripts/ingestion/collect_paged.py dpe georisques plu zonage
+uv run --env-file .env scripts/ingestion/collect_paged.py --day 20261201 dpe:reg-11   # reprise d'une partition
+uv run --env-file .env scripts/ingestion/sync_manifests.py              # rattrapage MongoDB
+uv run scripts/ingestion/tests/test_readers.py                     # auto-test des lecteurs
 ```
 
-- `collect.py` copie en flux, sans passer par le disque local, les sources
-  qui tiennent en un fichier (`scripts/bronze/sources.json`). Un fichier déjà
+- `collect_files.py` copie en flux, sans passer par le disque local, les sources
+  qui tiennent en un fichier (`scripts/ingestion/sources.json`). Un fichier déjà
   présent avec la même taille est sauté : une relance ne reprend que le
   manquant ou l'échoué. Les téléchargements interrompus reprennent par
   requêtes `Range` ; la taille finale est comparée à celle annoncée.
-- `paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
+- `collect_paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
   de 25 colonnes, un fichier par région), rapport de risques Géorisques par
   commune, règlements PLU et zonage du Géoportail de l'urbanisme.
   `dpe:<partition>` et `zonage:<partition>` ne collectent qu'une partition.
@@ -51,7 +51,7 @@ uv run scripts/bronze/tests/test_readers.py                     # auto-test des 
 - Chaque run écrit son manifeste dans R2 puis le copie dans MongoDB
   (`homepedia.manifests`, voir
   [ADR-0003](architecture/0003-mongodb-pour-la-tracabilite-et-les-documents.md)).
-  Une panne de MongoDB ne fait pas échouer le run : relancer `manifests.py`.
+  Une panne de MongoDB ne fait pas échouer le run : relancer `sync_manifests.py`.
 
 Sur un portable, garder la machine éveillée pendant un run (`caffeinate -i`
 sur macOS, écran ouvert) : une mise en veille coupe le réseau et interrompt
@@ -60,7 +60,7 @@ les téléchargements.
 ## Périmètre au 1er décembre 2026
 
 33 sources, téléchargées chez leur producteur ou chez son hébergeur. Les
-adresses exactes sont dans `scripts/bronze/sources.json` et `paged.py`.
+adresses exactes sont dans `scripts/ingestion/sources.json` et `collect_paged.py`.
 
 | Origine                        | Nombre | Sources                                                                                       | Accès                |
 | ------------------------------ | ------ | --------------------------------------------------------------------------------------------- | -------------------- |
@@ -91,7 +91,7 @@ Choix assumés :
 - Melodi (INSEE) bloque ses gros fichiers vers 20 Mo ; la reprise par `Range`
   les termine, lentement (environ 250 Ko/s) : 30 secondes sans octet reçu
   déclenchent la reprise. Deux téléchargements Melodi
-  simultanés se bloquent l'un l'autre : `collect.py` les fait un par un.
+  simultanés se bloquent l'un l'autre : `collect_files.py` les fait un par un.
 - Géorisques refuse plus de 4 appels simultanés : le balayage des communes
   prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
 - Les clés datées du jour (DPE, Géorisques, zonage) changent à chaque jour de
