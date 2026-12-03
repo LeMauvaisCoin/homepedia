@@ -2,7 +2,7 @@
 
 La base est un PostgreSQL 17 avec PostGIS, sans service autour. `database/`
 est son unique source de vérité. Le frontend n'y accède jamais : voir
-[ADR-0001](architecture/0001-supabase-reserve-a-l-api.md).
+[ADR-0001](architecture/0001-base-reservee-a-l-api.md).
 
 | Chemin                        | Rôle                                                                |
 | ----------------------------- | ------------------------------------------------------------------- |
@@ -44,9 +44,8 @@ Règles :
 - décrire le retour arrière dans la PR : migration inverse, ou restauration
   lorsque la migration détruit des données.
 
-Les migrations fusionnées activent la RLS sans policy : c'était la règle tant
-que la base était un projet Supabase. Elle ne s'applique plus aux nouvelles
-tables (amendement de l'ADR-0001).
+Les premières migrations activent la RLS sans policy. Ce n'est plus demandé
+pour les nouvelles tables (ADR-0001).
 
 La CI reconstruit la base depuis les migrations et le seed à chaque PR, puis
 lance les tests d'intégration et les scénarios Playwright.
@@ -120,7 +119,3 @@ Les migrations **ne sont jamais appliquées par la CI** : c'est une décision
 humaine. L'API se connecte avec le rôle `postgres`, propriétaire des tables :
 les tables existantes ont la RLS active sans policy, que seul leur
 propriétaire contourne.
-
-L'ancien projet Supabase hébergé (`wrahjubnsmbfmgnrepha`, offre gratuite) a
-été supprimé le 2 décembre 2026. Il ne contenait que la première migration
-et une table `territories` vide.

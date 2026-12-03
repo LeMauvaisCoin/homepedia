@@ -97,7 +97,6 @@ sauvegardées des comptes seraient perdues.
 Pour reproduire la mesure, construire l'image avec `docker build -f apps/api/Dockerfile .` depuis la racine
 et le client avec `VITE_API_URL=http://127.0.0.1:18468 bun run build` dans
 `apps/web`. Faire tourner une instance de l'API en mode production avec la base locale démarrée par `bun run db:start`.
-Le relevé du 1er décembre utilisait l’ancienne pile Supabase locale.
 
 | Observation                                                                        |              Valeur |
 | ---------------------------------------------------------------------------------- | ------------------: |

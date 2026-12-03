@@ -16,8 +16,6 @@ def create_database_engine(url: URL) -> AsyncEngine:
         pool_size=5,
         max_overflow=0,
         pool_pre_ping=True,
-        # The Supabase pooler in transaction mode does not keep prepared statements.
-        connect_args={"prepare_threshold": None},
     )
 
 

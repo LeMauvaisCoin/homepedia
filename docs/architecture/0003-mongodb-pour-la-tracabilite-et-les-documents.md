@@ -7,8 +7,8 @@ Statut : accepté (1er décembre 2026,
 ## Contexte
 
 Le sujet impose une base relationnelle et une base non relationnelle.
-PostgreSQL/PostGIS (Supabase) sert déjà les territoires et les indicateurs à
-l'API ([ADR-0001](0001-supabase-reserve-a-l-api.md)). Une partie des données
+PostgreSQL/PostGIS sert déjà les territoires et les indicateurs à
+l'API ([ADR-0001](0001-base-reservee-a-l-api.md)). Une partie des données
 du projet n'a pas de forme tabulaire stable :
 
 - les manifestes de collecte, dont les champs varient selon la source et
@@ -51,7 +51,7 @@ Ce qui n'y va pas :
 
 - les fichiers eux-mêmes (PDF, CSV, Parquet) : ils restent dans R2 ;
 - les indicateurs et les territoires servis par l'API : ils restent dans
-  Supabase.
+  PostgreSQL.
 
 ## Raisons
 
