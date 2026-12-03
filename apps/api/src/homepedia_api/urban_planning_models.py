@@ -30,8 +30,8 @@ class PassageQuery(PageParameters):
         default=None,
         min_length=1,
         max_length=20,
-        description="Zone code as written in the regulation, exact match. "
-        "`general` holds the rules common to all zones.",
+        description="Zone label of the zoning of the plan, or the zone its sectors belong to "
+        "(`UA` for `UA1`), exact match. `general` holds the rules common to all zones.",
         examples=["UA"],
     )
     theme: UrbanTheme | None = Field(default=None, description="Theme of the passage.")
@@ -55,7 +55,12 @@ class Passage(BaseModel):
     )
     file: str = Field(examples=["01053_reglement_20250623.pdf"])
     page: int = Field(description="Page of the PDF, counted from 1.", examples=[42])
-    zone: str = Field(examples=["UA"])
+    zone: str = Field(
+        description="A zone the zoning of the plan knows, found from the headings of the "
+        "regulation. `general` when the passage is outside a zone chapter, or when the "
+        "layout of the regulation was not read.",
+        examples=["UA"],
+    )
     theme: UrbanTheme = Field(
         description="Assigned by keyword rules: 83 % precision and 81 % recall on the "
         "annotated test sample. Fit to search, not to decide."
@@ -80,7 +85,11 @@ class UrbanPlanningCoverage(BaseModel):
     commune: str | None = Field(description="The commune asked for, or null for France.")
     communes: int = Field(description="Communes zoned by a plan whose regulation is published.")
     plans: int
-    regulations: int = Field(description="Regulation PDF files.")
+    regulations: int = Field(description="Written regulations of the plans, as PDF files.")
+    annexes: int = Field(
+        description="Other regulations filed with the plans (risk prevention, heritage, "
+        "advertising, water...): kept, not split into passages, left out of the page counts."
+    )
     pages: int
     scanned_pages: int = Field(description="Pages without a text layer.")
     ocr_pages: int = Field(description="Scanned pages read by OCR.")

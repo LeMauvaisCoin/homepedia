@@ -528,6 +528,8 @@ export type Passage = {
     version: string;
     /**
      * Zone
+     *
+     * A zone the zoning of the plan knows, found from the headings of the regulation. `general` when the passage is outside a zone chapter, or when the layout of the regulation was not read.
      */
     zone: string;
 };
@@ -868,6 +870,12 @@ export type TerritoryPage = {
  */
 export type UrbanPlanningCoverage = {
     /**
+     * Annexes
+     *
+     * Other regulations filed with the plans (risk prevention, heritage, advertising, water...): kept, not split into passages, left out of the page counts.
+     */
+    annexes: number;
+    /**
      * Commune
      *
      * The commune asked for, or null for France.
@@ -902,7 +910,7 @@ export type UrbanPlanningCoverage = {
     /**
      * Regulations
      *
-     * Regulation PDF files.
+     * Written regulations of the plans, as PDF files.
      */
     regulations: number;
     /**
@@ -1876,7 +1884,7 @@ export type ListUrbanPlanningPassagesData = {
         /**
          * Zone
          *
-         * Zone code as written in the regulation, exact match. `general` holds the rules common to all zones.
+         * Zone label of the zoning of the plan, or the zone its sectors belong to (`UA` for `UA1`), exact match. `general` holds the rules common to all zones.
          */
         zone?: string | null;
         /**
