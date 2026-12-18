@@ -13,9 +13,9 @@ later day instead of starting a new version.
 
 - `dpe`: ADEME DPE of existing dwellings, a column subset, one gzipped CSV per
   region plus one for the rows without a BAN region.
-- `georisques`: the Géorisques communal risk report (flood, clay, radon,
-  coastline...) for every commune and municipal arrondissement, as gzipped JSON
-  lines.
+- `georisques`: Géorisques seismic zoning (`zonage_sismique`) and flood-risk
+  territories (`gaspar/tri`) for every commune, fetched in batches of 20 INSEE
+  codes as gzipped CSVs (`georisques:sismique` or `georisques:tri`).
 - `plu`: the written rules (PDF) of the PLU or PLUi in force in the 101
   département capitals and in the LEM-5 sample.
 - `zonage`: the `zone_urba` polygons of the same documents, as gzipped GeoJSON.
@@ -64,7 +64,9 @@ DPE_COLUMNS = (
     "code_region_ban,nom_commune_ban,identifiant_ban,coordonnee_cartographique_x_ban,"
     "coordonnee_cartographique_y_ban,score_ban"
 )
-GEORISQUES = "https://georisques.gouv.fr/api/v1/resultats_rapport_risque"
+GEORISQUES_SEISMIC = "https://georisques.gouv.fr/api/v1/zonage_sismique"
+GEORISQUES_TRI = "https://georisques.gouv.fr/api/v1/gaspar/tri"
+GEORISQUES_BATCH = 20
 GPU = "https://www.geoportail-urbanisme.gouv.fr/api/document"
 WFS = "https://data.geopf.fr/wfs/ows"
 # LEM-5 sample: Salers, Ornans, Saint-Pierre (La Réunion), Paris, Strasbourg, Lyon.
@@ -145,42 +147,114 @@ def dpe(s3: BaseClient, today: str, only: str, progress: Progress | None = None)
     return collect_entries(one, parts, workers=6, progress=progress)
 
 
+def georisques_batch(base_url: str, codes: list[str]) -> list[dict]:
+    """Fetch every page of a Géorisques endpoint for up to 20 INSEE codes."""
+    rows: list[dict] = []
+    page = 1
+    code_param = ",".join(codes)
+    while True:
+        url = f"{base_url}?code_insee={code_param}&page={page}&page_size=100"
+        body, _ = fetch(url)
+        payload = json.loads(body)
+        rows.extend(payload.get("data") or [])
+        if page >= int(payload.get("total_pages") or 1):
+            break
+        page += 1
+    return rows
+
+
 def georisques(
-    s3: BaseClient, today: str, _only: str, progress: Progress | None = None
+    s3: BaseClient, today: str, only: str, progress: Progress | None = None
 ) -> list[Entry]:
-    codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] in ("COM", "ARM")]
-    rejected: list[str] = []
+    codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] == "COM"]
+    batches = [codes[i : i + GEORISQUES_BATCH] for i in range(0, len(codes), GEORISQUES_BATCH)]
+    targets = [
+        (
+            "sismique",
+            GEORISQUES_SEISMIC,
+            f"raw/georisques-zonage-sismique/{today}/zonage-sismique.csv.gz",
+            f"Géorisques, zonage sismique de {len(codes)} communes",
+            ["code_insee", "libelle_commune", "code_zone", "zone_sismicite"],
+            lambda item: [
+                item.get("code_insee") or "",
+                item.get("libelle_commune") or "",
+                item.get("code_zone") or "",
+                item.get("zone_sismicite") or "",
+            ],
+        ),
+        (
+            "tri",
+            GEORISQUES_TRI,
+            f"raw/georisques-tri/{today}/tri.csv.gz",
+            f"Géorisques, territoires à risque important d'inondation ({len(codes)} communes)",
+            [
+                "code_insee",
+                "libelle_commune",
+                "code_national_tri",
+                "libelle_tri",
+                "date_arrete_national",
+                "date_arrete_carte",
+                "risques",
+            ],
+            lambda item: [
+                item.get("code_insee") or "",
+                item.get("libelle_commune") or "",
+                item.get("code_national_tri") or "",
+                item.get("libelle_tri") or "",
+                item.get("date_arrete_national") or "",
+                item.get("date_arrete_carte") or "",
+                "|".join(
+                    str(r.get("num_risque") or "")
+                    for r in (item.get("liste_libelle_risque") or [])
+                    if isinstance(r, dict)
+                ),
+            ],
+        ),
+    ]
+    if only:
+        targets = [t for t in targets if t[0] == only]
 
-    def report_of(code: str) -> bytes:
-        try:
-            body, _ = fetch(f"{GEORISQUES}?code_insee={code}")
-            line = {"code_insee": code, "rapport": json.loads(body)}
-        except (OSError, http.client.HTTPException, ValueError) as error:
-            rejected.append(f"{code}: {error}")
-            return b""
-        return json.dumps(line, ensure_ascii=False).encode() + b"\n"
+    def collect_one(
+        target: tuple[str, str, str, str, list[str], Callable[[dict], list[str]]],
+    ) -> Entry:
+        _, base_url, key, title, header, extract = target
+        rejected: list[str] = []
 
-    def lines() -> Iterator[bytes]:
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            yield from pool.map(report_of, codes)
+        def csv_chunks() -> Iterator[bytes]:
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(header)
+            yield buf.getvalue().encode("utf-8")
 
-    entry: Entry = {
-        "source": "georisques",
-        "title": f"Géorisques, rapport de risques de {len(codes)} communes et arrondissements",
-        "source_url": f"{GEORISQUES}?code_insee={{code}}",
-        "key": f"raw/georisques-rapport-risque/{today}/rapport-risque.jsonl.gz",
-    }
-    if progress is not None:
-        progress(0, 1)
-    result = store(s3, entry, lines())
-    if rejected and result["status"] == "uploaded":
-        # A partial file would be skipped by every rerun: drop it so the next run retries.
-        s3.delete_object(Bucket=BUCKET, Key=entry["key"])
-        error = f"{len(rejected)} communes rejected, first: {rejected[:5]}"
-        result = entry | {"status": "failed", "error": error}
-    if progress is not None:
-        progress(1, 1)
-    return [result]
+            def fetch_batch(batch: list[str]) -> bytes:
+                try:
+                    items = georisques_batch(base_url, batch)
+                except (OSError, http.client.HTTPException, ValueError) as error:
+                    rejected.append(f"{batch[0]}..{batch[-1]}: {error}")
+                    return b""
+                out = io.StringIO()
+                w = csv.writer(out)
+                for item in items:
+                    w.writerow(extract(item))
+                return out.getvalue().encode("utf-8")
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                yield from pool.map(fetch_batch, batches)
+
+        entry: Entry = {
+            "source": "georisques",
+            "title": title,
+            "source_url": f"{base_url}?code_insee={{codes}}",
+            "key": key,
+        }
+        result = store(s3, entry, csv_chunks())
+        if rejected and result["status"] == "uploaded":
+            s3.delete_object(Bucket=BUCKET, Key=entry["key"])
+            error = f"{len(rejected)} batches rejected, first: {rejected[:5]}"
+            result = entry | {"status": "failed", "error": error}
+        return result
+
+    return collect_entries(collect_one, targets, workers=1, progress=progress)
 
 
 def plans(grid: str) -> list[dict]:

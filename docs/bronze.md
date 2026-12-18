@@ -43,9 +43,11 @@ uv run scripts/ingestion/tests/test_readers.py                     # auto-test d
   manquant ou l'échoué. Les téléchargements interrompus reprennent par
   requêtes `Range` ; la taille finale est comparée à celle annoncée.
 - `collect_paged.py` collecte les sources servies par API : DPE ADEME (sous-ensemble
-  de 25 colonnes, un fichier par région), rapport de risques Géorisques par
-  commune, règlements PLU et zonage du Géoportail de l'urbanisme.
-  `dpe:<partition>` et `zonage:<partition>` ne collectent qu'une partition.
+  de 25 colonnes, un fichier par région), zonage sismique et territoires à risque
+  important d'inondation (TRI) de Géorisques par lots de 20 communes, règlements
+  PLU et zonage du Géoportail de l'urbanisme.
+  `dpe:<partition>`, `georisques:sismique`, `georisques:tri` et `zonage:<partition>`
+  ne collectent qu'une partition.
   `--day` fixe le jour des clés datées : pour reprendre un autre jour un run
   interrompu, lui donner le jour du premier run.
 - Chaque run écrit son manifeste dans R2 puis le copie dans MongoDB
@@ -92,8 +94,9 @@ Choix assumés :
   les termine, lentement (environ 250 Ko/s) : 30 secondes sans octet reçu
   déclenchent la reprise. Deux téléchargements Melodi
   simultanés se bloquent l'un l'autre : `collect_files.py` les fait un par un.
-- Géorisques refuse plus de 4 appels simultanés : le balayage des communes
-  prend environ 1 h 30 et n'écrit son fichier qu'à la fin.
+- Géorisques coupe au-delà de 4 appels simultanés : la collecte par lots de 20
+  communes sur `zonage_sismique` et `gaspar/tri` prend moins de 2 minutes pour
+  toute la France (contre > 2 h sur `resultats_rapport_risque` commune par commune).
 - Les clés datées du jour (DPE, Géorisques, zonage) changent à chaque jour de
   run : reprendre un run interrompu avec `--day`, sinon il recommence sous une
   nouvelle version. Les exports sans date de publication (IPS, lycées) créent

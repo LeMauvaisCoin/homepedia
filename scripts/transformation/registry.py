@@ -17,6 +17,7 @@ from sources import (
     drinking_water,
     dvf,
     gaspar,
+    georisques,
     insee,
     lovac,
     ore,
@@ -33,6 +34,7 @@ THEMES: dict[str, dict] = (
     | insee.THEMES
     | rent_map.THEMES
     | gaspar.THEMES
+    | georisques.THEMES
     | dpe.THEMES
     | lovac.THEMES
     | ore.THEMES
