@@ -180,6 +180,32 @@ t_businesses_indicators = Table(
     schema='public'
 )
 
+t_clay_risk_indicators = Table(
+    'clay_risk_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('buildings', Integer, nullable=False),
+    Column('high_exposure_pct', Numeric(5, 2), nullable=False),
+    Column('medium_exposure_pct', Numeric(5, 2), nullable=False),
+    Column('low_exposure_pct', Numeric(5, 2), nullable=False),
+    Column('no_exposure_pct', Numeric(5, 2), nullable=False),
+    Column('exposure_class', Text, nullable=False),
+    CheckConstraint('buildings >= 0', name='clay_risk_indicators_buildings_check'),
+    CheckConstraint("exposure_class = ANY (ARRAY['fort'::text, 'moyen'::text, 'faible'::text, 'nulle'::text])", name='clay_risk_indicators_exposure_class_check'),
+    CheckConstraint('high_exposure_pct >= 0::numeric AND high_exposure_pct <= 100::numeric', name='clay_risk_indicators_high_exposure_pct_check'),
+    CheckConstraint("level = 'commune'::text", name='clay_risk_indicators_level_check'),
+    CheckConstraint('low_exposure_pct >= 0::numeric AND low_exposure_pct <= 100::numeric', name='clay_risk_indicators_low_exposure_pct_check'),
+    CheckConstraint('medium_exposure_pct >= 0::numeric AND medium_exposure_pct <= 100::numeric', name='clay_risk_indicators_medium_exposure_pct_check'),
+    CheckConstraint('no_exposure_pct >= 0::numeric AND no_exposure_pct <= 100::numeric', name='clay_risk_indicators_no_exposure_pct_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='clay_risk_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='clay_risk_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='clay_risk_indicators_pkey'),
+    schema='public'
+)
+
 t_coastline_indicators = Table(
     'coastline_indicators', metadata,
     Column('publication_id', BigInteger, primary_key=True),
@@ -678,6 +704,28 @@ t_sales_indicators = Table(
     ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='sales_indicators_geography_version_level_code_fkey'),
     ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='sales_indicators_publication_id_fkey'),
     PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', 'dwelling_type', 'sale_type', name='sales_indicators_pkey'),
+    schema='public'
+)
+
+t_seismic_tri_indicators = Table(
+    'seismic_tri_indicators', metadata,
+    Column('publication_id', BigInteger, primary_key=True),
+    Column('geography_version', Text, nullable=False),
+    Column('level', Text, primary_key=True),
+    Column('code', Text, primary_key=True),
+    Column('year', Integer, primary_key=True),
+    Column('seismic_zone', Integer),
+    Column('seismic_label', Text),
+    Column('in_flood_tri', Boolean, nullable=False),
+    Column('tri_count', Integer, nullable=False),
+    CheckConstraint('(seismic_zone IS NULL) = (seismic_label IS NULL)', name='seismic_tri_indicators_check'),
+    CheckConstraint('in_flood_tri = (tri_count > 0)', name='seismic_tri_indicators_check1'),
+    CheckConstraint("level = 'commune'::text", name='seismic_tri_indicators_level_check'),
+    CheckConstraint('seismic_zone >= 1 AND seismic_zone <= 5', name='seismic_tri_indicators_seismic_zone_check'),
+    CheckConstraint('tri_count >= 0', name='seismic_tri_indicators_tri_count_check'),
+    ForeignKeyConstraint(['geography_version', 'level', 'code'], ['public.territories.geography_version', 'public.territories.level', 'public.territories.code'], name='seismic_tri_indicators_geography_version_level_code_fkey'),
+    ForeignKeyConstraint(['publication_id'], ['public.publications.id'], ondelete='CASCADE', name='seismic_tri_indicators_publication_id_fkey'),
+    PrimaryKeyConstraint('publication_id', 'level', 'code', 'year', name='seismic_tri_indicators_pkey'),
     schema='public'
 )
 

@@ -86,9 +86,11 @@ Thèmes de la vague P2 :
 
 Sources restantes :
 
-| Thème       | Source                       | Années        | Table                  |
-| ----------- | ---------------------------- | ------------- | ---------------------- |
-| `addresses` | Base Adresse Nationale (BAN) | décembre 2026 | `addresses_indicators` |
+| Thème         | Source                                           | Années        | Table                    |
+| ------------- | ------------------------------------------------ | ------------- | ------------------------ |
+| `addresses`   | Base Adresse Nationale (BAN)                     | décembre 2026 | `addresses_indicators`   |
+| `clay_risk`   | Retrait-gonflement des argiles (ClimaScore/BRGM) | 2026          | `clay_risk_indicators`   |
+| `seismic_tri` | Zonage sismique et TRI (API Géorisques)          | 2026          | `seismic_tri_indicators` |
 
 Deux sources ne sont pas des indicateurs et ne passent pas par le Job : le
 [zonage d'urbanisme](#zonage-durbanisme-gpu) (polygones, dans PostGIS) et les
@@ -386,8 +388,9 @@ Exclusions du run du 2 décembre 2026 : 284 plans sans commune
 Tout est au niveau de la commune : un arrêté ou un plan nomme une commune,
 jamais un arrondissement ni une parcelle. Ces indicateurs ne valent pas
 exposition d'un terrain. Le zonage sismique, les territoires à risque
-d'inondation (TRI) et le retrait-gonflement des argiles viennent de l'API
-Géorisques, pas encore collectée ([bronze.md](bronze.md)).
+d'inondation (TRI) et le retrait-gonflement des argiles complètent ce socle
+dans les thèmes `seismic_tri` (API Géorisques en lots de 20 communes) et
+`clay_risk` (CSV communal 2026 des bâtiments exposés au RGA).
 
 ## Logements vacants (LOVAC)
 
