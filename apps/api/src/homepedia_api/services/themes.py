@@ -1,4 +1,6 @@
+from collections import OrderedDict
 from collections.abc import Sequence
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal, cast
 
@@ -37,9 +39,20 @@ from homepedia_api.theme_models import (
     ThemeSummary,
 )
 
+# Published releases are immutable once promoted: cache distinct years per release to avoid
+# rescanning the 29 indicator tables on every catalogue, themes or profile request.
+_YEARS_CACHE_MAX_SIZE = 512
+_YearsCacheKey = tuple[ThemeCode, int, str, datetime]
+_years_cache: OrderedDict[_YearsCacheKey, list[int]] = OrderedDict()
+
 
 class UnknownTerritoryError(ValueError):
     """The requested territory does not exist in the current geography."""
+
+
+def clear_years_cache() -> None:
+    """Clear the in-memory publication years cache (for tests)."""
+    _years_cache.clear()
 
 
 def _serialize_value(value: object) -> IndicatorValue:
@@ -53,6 +66,20 @@ def _serialize_value(value: object) -> IndicatorValue:
 def _to_observation(spec: ThemeSpec, row: RowMapping) -> ThemeObservation:
     dimensions = {dim: str(row[dim]) for dim in spec.dimensions}
     values = {col: _serialize_value(row[col]) for col in spec.value_columns}
+    return ThemeObservation(
+        code=str(row["code"]),
+        level=cast(TerritoryLevel, row["level"]),
+        year=int(cast(int, row["year"])),
+        dimensions=dimensions,
+        values=values,
+    )
+
+
+def _to_batch_observation(spec: ThemeSpec, row: RowMapping) -> ThemeObservation:
+    raw_dimensions = cast(dict[str, object], row["dimensions"])
+    raw_values = cast(dict[str, object], row["values"])
+    dimensions = {dim: str(raw_dimensions[dim]) for dim in spec.dimensions}
+    values = {col: _serialize_value(raw_values.get(col)) for col in spec.value_columns}
     return ThemeObservation(
         code=str(row["code"]),
         level=cast(TerritoryLevel, row["level"]),
@@ -93,14 +120,84 @@ def _validate_sort(spec: ThemeSpec, sort: str) -> None:
         )
 
 
+def validate_theme_indicator_filters(theme: ThemeCode, filters: ThemeIndicatorFilters) -> None:
+    """Validate sort column and dimension filters for a theme before acquiring a DB connection."""
+    spec = THEME_REGISTRY[theme]
+    _validate_dimensions(
+        spec,
+        dwelling_type=filters.dwelling_type,
+        sale_type=filters.sale_type,
+        segment=filters.segment,
+    )
+    _validate_sort(spec, filters.sort)
+
+
+def validate_theme_comparison_selection(
+    theme: ThemeCode, selection: ThemeComparisonSelection
+) -> None:
+    """Validate dimension filters for a theme comparison before acquiring a DB connection."""
+    spec = THEME_REGISTRY[theme]
+    _validate_dimensions(
+        spec,
+        dwelling_type=selection.dwelling_type,
+        sale_type=selection.sale_type,
+        segment=selection.segment,
+    )
+
+
+async def _load_years_cached(
+    connection: AsyncConnection,
+    published_entries: Sequence[tuple[ThemeSpec, int, str, datetime]],
+) -> dict[ThemeCode, list[int]]:
+    years_by_theme: dict[ThemeCode, list[int]] = {}
+    misses: list[tuple[ThemeSpec, int, str, datetime]] = []
+
+    for spec, pub_id, geo_version, published_at in published_entries:
+        key: _YearsCacheKey = (spec.code, pub_id, geo_version, published_at)
+        cached = _years_cache.get(key)
+        if cached is not None:
+            _years_cache.move_to_end(key)
+            years_by_theme[spec.code] = list(cached)
+        else:
+            misses.append((spec, pub_id, geo_version, published_at))
+
+    if misses:
+        fetched = await themes_repo.get_years_by_publications(
+            connection,
+            [(spec, pub_id, geo_version) for spec, pub_id, geo_version, _ in misses],
+        )
+        for spec, pub_id, geo_version, published_at in misses:
+            years = fetched.get(spec.code, [])
+            years_by_theme[spec.code] = list(years)
+            if years:
+                key = (spec.code, pub_id, geo_version, published_at)
+                _years_cache[key] = list(years)
+                _years_cache.move_to_end(key)
+                while len(_years_cache) > _YEARS_CACHE_MAX_SIZE:
+                    _years_cache.popitem(last=False)
+
+    return years_by_theme
+
+
 async def _build_publications(
     connection: AsyncConnection,
     specs: Sequence[ThemeSpec],
+    *,
+    skip_years_for: frozenset[ThemeCode] = frozenset(),
 ) -> dict[ThemeCode, ThemePublication | None]:
     scopes = [spec.code for spec in specs]
     raw_publications = await themes_repo.get_publications(connection, scopes)
     publication_ids = [int(row["id"]) for row in raw_publications.values()]
     datasets_by_pub = await themes_repo.get_datasets_by_publications(connection, publication_ids)
+
+    year_entries: list[tuple[ThemeSpec, int, str, datetime]] = []
+    for spec in specs:
+        row = raw_publications.get(spec.code)
+        if row is not None and spec.code not in skip_years_for:
+            year_entries.append(
+                (spec, int(row["id"]), str(row["geography_version"]), row["published_at"])
+            )
+    years_by_theme = await _load_years_cached(connection, year_entries)
 
     result: dict[ThemeCode, ThemePublication | None] = {}
     for spec in specs:
@@ -110,12 +207,11 @@ async def _build_publications(
             continue
         pub_id = int(row["id"])
         geo_version = str(row["geography_version"])
-        years = await themes_repo.get_years(connection, spec, pub_id, geo_version)
         result[spec.code] = ThemePublication(
             id=str(pub_id),
             geography_version=geo_version,
             published_at=row["published_at"],
-            years=years,
+            years=years_by_theme.get(spec.code, []),
             datasets=[DatasetVersion.model_validate(ds) for ds in datasets_by_pub.get(pub_id, ())],
         )
     return result
@@ -171,14 +267,8 @@ async def list_theme_indicators(
     filters: ThemeIndicatorFilters,
     pagination: Pagination,
 ) -> ThemeIndicatorPage:
+    validate_theme_indicator_filters(theme, filters)
     spec = THEME_REGISTRY[theme]
-    _validate_dimensions(
-        spec,
-        dwelling_type=filters.dwelling_type,
-        sale_type=filters.sale_type,
-        segment=filters.segment,
-    )
-    _validate_sort(spec, filters.sort)
 
     publications = await _build_publications(connection, (spec,))
     publication = publications[theme]
@@ -188,7 +278,7 @@ async def list_theme_indicators(
     ]
     items: list[ThemeObservation] = []
     total = 0
-    if publication is not None:
+    if publication is not None and (filters.level is None or filters.level in spec.levels):
         rows, total = await themes_repo.list_observations(
             connection,
             spec,
@@ -229,13 +319,8 @@ async def compare_theme_communes(
     theme: ThemeCode,
     selection: ThemeComparisonSelection,
 ) -> ThemeComparison:
+    validate_theme_comparison_selection(theme, selection)
     spec = THEME_REGISTRY[theme]
-    _validate_dimensions(
-        spec,
-        dwelling_type=selection.dwelling_type,
-        sale_type=selection.sale_type,
-        segment=selection.segment,
-    )
 
     communes = {
         str(row["code"]): Territory.model_validate(row)
@@ -319,9 +404,19 @@ async def get_territory_profile(
         if query.themes is not None
         else THEME_SPECS
     )
-    publications = await _build_publications(connection, specs)
+    out_of_level = frozenset(spec.code for spec in specs if level not in spec.levels)
+    publications = await _build_publications(connection, specs, skip_years_for=out_of_level)
     definitions = _group_definitions(
         await themes_repo.get_definitions(connection, [spec.code for spec in specs])
+    )
+
+    batch_entries: list[tuple[ThemeSpec, int, str]] = []
+    for spec in specs:
+        publication = publications[spec.code]
+        if publication is not None and level in spec.levels:
+            batch_entries.append((spec, int(publication.id), publication.geography_version))
+    rows_by_theme = await themes_repo.territory_observations_batch(
+        connection, batch_entries, level, code, query.year
     )
 
     entries: list[TerritoryThemeEntry] = []
@@ -345,19 +440,13 @@ async def get_territory_profile(
             )
             continue
 
-        if level not in spec.levels:
-            rows: Sequence[RowMapping] = ()
-        else:
-            rows = await themes_repo.territory_observations(
-                connection,
-                spec,
-                int(publication.id),
-                publication.geography_version,
-                level,
-                code,
-                query.year,
+        observations = [
+            _to_batch_observation(spec, row) for row in rows_by_theme.get(spec.code, ())
+        ]
+        if spec.dimensions:
+            observations.sort(
+                key=lambda obs: tuple(obs.dimensions.get(dim, "") for dim in spec.dimensions)
             )
-        observations = [_to_observation(spec, row) for row in rows]
         entries.append(
             TerritoryThemeEntry(
                 theme=spec.code,

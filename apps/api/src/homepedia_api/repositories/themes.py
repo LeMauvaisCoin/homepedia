@@ -2,7 +2,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Column, RowMapping, Select, Table, func, select
+from sqlalchemy import (
+    Column,
+    RowMapping,
+    Select,
+    Table,
+    Text,
+    cast,
+    func,
+    literal,
+    select,
+    union_all,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.public_models import TerritoryLevel
@@ -680,6 +691,34 @@ async def get_datasets_by_publications(
     return grouped
 
 
+async def get_years_by_publications(
+    connection: AsyncConnection,
+    entries: Sequence[tuple[ThemeSpec, int, str]],
+) -> dict[ThemeCode, list[int]]:
+    """Return distinct years (newest first) for multiple theme publications in one query."""
+    if not entries:
+        return {}
+    branches = [
+        select(
+            cast(literal(spec.code), Text).label("theme"),
+            spec.table.c.year.label("year"),
+        )
+        .where(
+            spec.table.c.publication_id == publication_id,
+            spec.table.c.geography_version == geography_version,
+        )
+        .group_by(spec.table.c.year)
+        for spec, publication_id, geography_version in entries
+    ]
+    statement: Any = branches[0] if len(branches) == 1 else union_all(*branches)
+    grouped: dict[ThemeCode, list[int]] = {spec.code: [] for spec, _, _ in entries}
+    for row in (await connection.execute(statement)).mappings().all():
+        grouped[row["theme"]].append(int(row["year"]))
+    for years in grouped.values():
+        years.sort(reverse=True)
+    return grouped
+
+
 async def get_years(
     connection: AsyncConnection,
     spec: ThemeSpec,
@@ -687,17 +726,10 @@ async def get_years(
     geography_version: str,
 ) -> list[int]:
     """Return distinct years published for a theme release, newest first."""
-    table = spec.table
-    statement = (
-        select(table.c.year)
-        .where(
-            table.c.publication_id == publication_id,
-            table.c.geography_version == geography_version,
-        )
-        .distinct()
-        .order_by(table.c.year.desc())
+    by_theme = await get_years_by_publications(
+        connection, ((spec, publication_id, geography_version),)
     )
-    return list((await connection.scalars(statement)).all())
+    return by_theme[spec.code]
 
 
 async def get_definitions(
@@ -807,31 +839,48 @@ async def observations_for_codes(
     return (await connection.execute(statement)).mappings().all()
 
 
-async def territory_observations(
+async def territory_observations_batch(
     connection: AsyncConnection,
-    spec: ThemeSpec,
-    publication_id: int,
-    geography_version: str,
+    entries: Sequence[tuple[ThemeSpec, int, str]],
     level: TerritoryLevel,
     code: str,
     year: int | None,
-) -> Sequence[RowMapping]:
-    """Return all dimension slices for one territory on the requested year or its latest year."""
-    table = spec.table
-    base_conditions = (
-        table.c.publication_id == publication_id,
-        table.c.geography_version == geography_version,
-        table.c.level == level,
-        table.c.code == code,
-    )
-    target_year: Any
-    if year is not None:
-        target_year = year
-    else:
-        target_year = select(func.max(table.c.year)).where(*base_conditions).scalar_subquery()
-    statement = (
-        select(*spec.selectable_columns)
-        .where(*base_conditions, table.c.year == target_year)
-        .order_by(*(table.c[dim] for dim in spec.dimensions))
-    )
-    return (await connection.execute(statement)).mappings().all()
+) -> dict[ThemeCode, list[RowMapping]]:
+    """Return observations across multiple published themes for one territory in one query."""
+    if not entries:
+        return {}
+    branches = []
+    for spec, publication_id, geography_version in entries:
+        table = spec.table
+        base_conditions = (
+            table.c.publication_id == publication_id,
+            table.c.geography_version == geography_version,
+            table.c.level == level,
+            table.c.code == code,
+        )
+        target_year: Any = (
+            year
+            if year is not None
+            else select(func.max(table.c.year)).where(*base_conditions).scalar_subquery()
+        )
+        dim_pairs: list[Any] = []
+        for dim in spec.dimensions:
+            dim_pairs.extend((cast(literal(dim), Text), table.c[dim]))
+        val_pairs: list[Any] = []
+        for col_name in spec.value_columns:
+            val_pairs.extend((cast(literal(col_name), Text), table.c[col_name]))
+        branches.append(
+            select(
+                cast(literal(spec.code), Text).label("theme"),
+                table.c.code.label("code"),
+                table.c.level.label("level"),
+                table.c.year.label("year"),
+                func.jsonb_build_object(*dim_pairs).label("dimensions"),
+                func.jsonb_build_object(*val_pairs).label("values"),
+            ).where(*base_conditions, table.c.year == target_year)
+        )
+    statement: Any = branches[0] if len(branches) == 1 else union_all(*branches)
+    grouped: dict[ThemeCode, list[RowMapping]] = {spec.code: [] for spec, _, _ in entries}
+    for row in (await connection.execute(statement)).mappings().all():
+        grouped[row["theme"]].append(row)
+    return grouped

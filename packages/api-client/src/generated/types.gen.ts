@@ -24,9 +24,69 @@ export type Catalogue = {
     /**
      * Themes
      *
-     * All published indicator themes, their active publications, metadata and coverage.
+     * All published indicator themes, their active publications, metadata and indicator codes (full definitions are in `indicators`).
      */
-    themes?: Array<ThemeSummary>;
+    themes?: Array<CatalogueTheme>;
+};
+
+/**
+ * CatalogueTheme
+ *
+ * Compact theme summary in `/v1/catalogue` referencing definitions in `indicators`.
+ */
+export type CatalogueTheme = {
+    /**
+     * Category
+     *
+     * Functional category grouping related themes.
+     */
+    category: 'market' | 'demographics' | 'housing' | 'economy' | 'services' | 'environment_risks' | 'territory';
+    /**
+     * Dimensions
+     *
+     * Extra breakdown dimensions beyond territory and year.
+     */
+    dimensions: Array<string>;
+    /**
+     * Indicator Codes
+     *
+     * Codes of the indicators belonging to this theme (detailed in `indicators`).
+     */
+    indicator_codes: Array<string>;
+    /**
+     * Label
+     *
+     * Display label for the theme.
+     */
+    label: string;
+    /**
+     * Levels
+     *
+     * Geographic levels published for this theme.
+     */
+    levels: Array<'national' | 'region' | 'departement' | 'commune' | 'arrondissement'>;
+    /**
+     * Limits
+     *
+     * Known coverage limits and interpretation caveats.
+     */
+    limits: string;
+    /**
+     * Method
+     *
+     * Methodology note for this theme.
+     */
+    method: string;
+    /**
+     * Current active publication in the active geography vintage, or null.
+     */
+    publication: ThemePublication | null;
+    /**
+     * Theme
+     *
+     * Stable theme identifier.
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
 };
 
 /**
@@ -321,7 +381,7 @@ export type GeoJsonGeometry = {
     /**
      * Coordinates
      */
-    coordinates: Array<unknown>;
+    coordinates: Array<Array<Array<number>>> | Array<Array<Array<Array<number>>>>;
     /**
      * Type
      */
@@ -2759,13 +2819,13 @@ export type ListUrbanPlanningZonesData = {
         /**
          * Include Geometry
          *
-         * Include WGS 84 GeoJSON geometry for each returned zone.
+         * Include WGS 84 GeoJSON geometry for each returned zone. Limits page size to at most 25 zones (or 10 when `simplify_tolerance` is 0).
          */
         include_geometry?: boolean;
         /**
          * Simplify Tolerance
          *
-         * PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied when `include_geometry` is true. Set to `0` to disable simplification.
+         * PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied when `include_geometry` is true. Set to `0` to disable simplification (max 10 zones).
          */
         simplify_tolerance?: number;
     };

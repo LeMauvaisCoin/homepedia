@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from homepedia_api.pagination import Pagination
 from homepedia_api.public_models import (
     Catalogue,
+    CatalogueTheme,
     Comparison,
     ComparisonRow,
     ComparisonSelection,
@@ -55,12 +56,26 @@ async def get_catalogue(connection: AsyncConnection, *, theme: str | None = None
             (indicator for item in theme_list.items for indicator in item.indicators),
             key=lambda indicator: (indicator.theme, indicator.code),
         )
+        compact_themes = [
+            CatalogueTheme(
+                theme=item.theme,
+                label=item.label,
+                category=item.category,
+                levels=item.levels,
+                dimensions=item.dimensions,
+                publication=item.publication,
+                indicator_codes=[indicator.code for indicator in item.indicators],
+                method=item.method,
+                limits=item.limits,
+            )
+            for item in theme_list.items
+        ]
         return Catalogue(
             indicators=all_indicators,
             sales_publication=sales_publication,
             method=_SALES_METHOD,
             limits=_SALES_LIMITS,
-            themes=theme_list.items,
+            themes=compact_themes,
         )
 
     publication = await sales.get_publication(connection)

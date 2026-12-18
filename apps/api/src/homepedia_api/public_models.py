@@ -203,15 +203,44 @@ class ThemeSummary(BaseModel):
     limits: str = Field(description="Known coverage limits and interpretation caveats.")
 
 
+class CatalogueTheme(BaseModel):
+    """Compact theme summary in `/v1/catalogue` referencing definitions in `indicators`."""
+
+    theme: ThemeCode = Field(description="Stable theme identifier.", examples=["income"])
+    label: str = Field(
+        description="Display label for the theme.", examples=["Revenus et pauvreté (Filosofi)"]
+    )
+    category: ThemeCategory = Field(
+        description="Functional category grouping related themes.", examples=["demographics"]
+    )
+    levels: list[TerritoryLevel] = Field(
+        description="Geographic levels published for this theme.",
+        examples=[["region", "departement", "commune", "arrondissement"]],
+    )
+    dimensions: list[str] = Field(
+        description="Extra breakdown dimensions beyond territory and year.",
+        examples=[["dwelling_type", "sale_type"]],
+    )
+    publication: ThemePublication | None = Field(
+        description="Current active publication in the active geography vintage, or null."
+    )
+    indicator_codes: list[str] = Field(
+        description="Codes of the indicators belonging to this theme (detailed in `indicators`).",
+        examples=[["median_living_standard", "poverty_rate"]],
+    )
+    method: str = Field(description="Methodology note for this theme.")
+    limits: str = Field(description="Known coverage limits and interpretation caveats.")
+
+
 class Catalogue(BaseModel):
     indicators: list[IndicatorDefinition]
     sales_publication: SalesPublication | None
     method: str
     limits: str
-    themes: list[ThemeSummary] = Field(
+    themes: list[CatalogueTheme] = Field(
         default_factory=list,
         description="All published indicator themes, their active publications, metadata and "
-        "coverage.",
+        "indicator codes (full definitions are in `indicators`).",
     )
 
 

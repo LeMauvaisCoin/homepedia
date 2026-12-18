@@ -6,7 +6,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
-from pydantic import AnyHttpUrl, Field
+from pydantic import AnyHttpUrl, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from homepedia_api.errors import QueryValidationError
@@ -148,11 +148,14 @@ def create_server(
     async def get_territory_profile(
         level: TerritoryLevel,
         code: TerritoryCode,
-        themes: list[ThemeCode] | None = None,
+        themes: Annotated[list[ThemeCode] | None, Field(max_length=29)] = None,
         year: ObservationYear | None = None,
     ) -> TerritoryProfile:
         """Get the multi-theme indicator profile for a single territory."""
-        query = TerritoryProfileQuery(themes=themes, year=year)
+        try:
+            query = TerritoryProfileQuery(themes=themes, year=year)
+        except ValidationError as error:
+            raise ToolError(str(error)) from error
         async with engine().connect() as connection:
             try:
                 return await themes_service.get_territory_profile(connection, level, code, query)
@@ -163,22 +166,25 @@ def create_server(
     async def list_urban_planning_zones(
         commune: CommuneCode,
         zone_type: UrbanZoneType | None = None,
-        label: str | None = None,
+        label: Annotated[str | None, Field(min_length=1, max_length=40)] = None,
         include_geometry: bool = False,
         simplify_tolerance: Annotated[float, Field(ge=0.0, le=0.01)] = 0.0001,
         limit: Annotated[int, Field(ge=1, le=100)] = 20,
         offset: Annotated[int, Field(ge=0)] = 0,
     ) -> UrbanZonePage:
         """List published PostGIS urban planning zones and zone summaries for a commune."""
-        query = UrbanZoneQuery(
-            commune=commune,
-            zone_type=zone_type,
-            label=label,
-            include_geometry=include_geometry,
-            simplify_tolerance=simplify_tolerance,
-            limit=limit,
-            offset=offset,
-        )
+        try:
+            query = UrbanZoneQuery(
+                commune=commune,
+                zone_type=zone_type,
+                label=label,
+                include_geometry=include_geometry,
+                simplify_tolerance=simplify_tolerance,
+                limit=limit,
+                offset=offset,
+            )
+        except ValidationError as error:
+            raise ToolError(str(error)) from error
         async with engine().connect() as connection:
             return await urban_planning_service.list_urban_zones(
                 connection, query, query.pagination

@@ -100,11 +100,20 @@ couvrent l'ensemble des 29 thèmes publiés en base (`sales`, `rents`, `income`,
 `facilities`, `primary_schools`, `middle_schools`, `high_schools`,
 `medical_access`, `fibre`, `crime`, `risks`, `clay_risk`, `seismic_tri`,
 `radon`, `water`, `coastline`, `consumption`, `land_cover`, `addresses`).
+Dans `/v1/catalogue`, la liste `themes` référence chaque thème par
+`indicator_codes` (les définitions complètes restent dans `indicators` sans
+duplication) ; `/v1/themes` renvoie les définitions regroupées par thème.
 Le paramètre `sort` accepte `year`, `code` ou n'importe quel code d'indicateur
 du thème demandé ; les filtres de dimension (`dwelling_type`, `sale_type`,
 `segment`) ne sont acceptés que par les thèmes qui les publient (erreur 422
-sinon). Sur `/v1/territories/{level}/{code}/profile`, chaque thème indique son
-statut (`available`, `missing` ou `unpublished`) et renvoie sa dernière année
+sinon). En comparaison (`/v1/themes/{theme}/comparison`), `status` vaut
+`low_count` lorsque le seuil d'effectif masque les statistiques de synthèse
+(moins de 15 ventes sur `sales`, moins de 5 diagnostics DPE sur `energy`),
+`missing` en l'absence de ligne pour le territoire et l'année partagée, et
+`available` dès qu'une ligne publiée existe (y compris si toutes ses valeurs
+sont `null` par secret statistique : `null` n'est jamais remplacé par `0`).
+Sur `/v1/territories/{level}/{code}/profile`, chaque thème indique son statut
+(`available`, `missing` ou `unpublished`) et renvoie sa dernière année
 disponible pour le territoire si `year` n'est pas précisé.
 
 La géométrie des listes se limite à deux coordonnées par territoire.
@@ -143,7 +152,9 @@ le citer. Sans `MONGODB_URI`, `/passages` et `/coverage` renvoient 503.
 et fonctionne sans MongoDB ; `include_geometry=false` par défaut renvoie les métadonnées
 et la synthèse complète (`summary`) par libellé et type de zone (`U`, `AUc`, `AUs`,
 `A`, `Ah`, `N`, `Nh`), tandis que `include_geometry=true` ajoute les polygones GeoJSON
-simplifiés en WGS 84 (`simplify_tolerance`, `0` pour la géométrie complète).
+simplifiés en WGS 84 (`simplify_tolerance`, `0` pour la géométrie complète). Pour
+borner la taille des réponses, `include_geometry=true` limite `limit` à 25 zones par
+page (et à 10 zones lorsque `simplify_tolerance=0`).
 
 ## Exports CSV
 

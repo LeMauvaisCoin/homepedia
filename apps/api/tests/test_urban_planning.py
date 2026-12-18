@@ -170,6 +170,25 @@ def test_zones_rejects_invalid_query_parameters(offline_client: TestClient) -> N
         ).status_code
         == 422
     )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones",
+            params={"commune": "01053", "include_geometry": True, "limit": 26},
+        ).status_code
+        == 422
+    )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones",
+            params={
+                "commune": "01053",
+                "include_geometry": True,
+                "simplify_tolerance": 0,
+                "limit": 11,
+            },
+        ).status_code
+        == 422
+    )
 
 
 @pytest.fixture
@@ -312,6 +331,7 @@ def test_zones_lists_summary_filters_and_optional_geojson_without_mongodb(
             "commune": "69123",
             "include_geometry": True,
             "simplify_tolerance": 0,
+            "limit": 10,
         },
     )
     assert unsimplified.status_code == 200

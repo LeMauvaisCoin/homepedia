@@ -4,6 +4,7 @@ from typing import get_args
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Table, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api import tables
@@ -11,6 +12,7 @@ from homepedia_api.db import create_database_engine, get_connection
 from homepedia_api.main import create_app
 from homepedia_api.public_models import ThemeCode
 from homepedia_api.repositories.themes import THEME_REGISTRY
+from homepedia_api.services.themes import clear_years_cache
 from homepedia_api.settings import get_settings
 
 
@@ -69,14 +71,45 @@ def test_rejects_unknown_theme_and_invalid_parameters(offline_client: TestClient
     assert dup_themes.json()["errors"][0]["location"] == "query.themes"
 
 
+def test_validates_theme_query_before_acquiring_database_connection() -> None:
+    def fail_connection() -> None:
+        raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    app = create_app()
+    app.dependency_overrides[get_connection] = fail_connection
+    client = TestClient(app)
+
+    bad_sort = client.get("/v1/themes/income/indicators", params={"sort": "publication_id"})
+    assert bad_sort.status_code == 422
+    assert bad_sort.json()["errors"][0]["location"] == "query.sort"
+
+    bad_dim = client.get(
+        "/v1/themes/clay_risk/comparison",
+        params={"codes": ["01053", "69123"], "segment": "flat"},
+    )
+    assert bad_dim.status_code == 422
+    assert bad_dim.json()["errors"][0]["location"] == "query.segment"
+
+
 @pytest.fixture
 def multi_theme_client() -> Iterator[TestClient]:
+    clear_years_cache()
     app = create_app()
 
     async def get_test_connection() -> AsyncIterator[AsyncConnection]:
         engine = create_database_engine(get_settings().sqlalchemy_url)
         try:
             async with engine.connect() as connection:
+                await connection.execute(
+                    text("""
+                    insert into public.territories
+                        (code, level, name, department_code, region_code, population, centroid)
+                    values
+                        ('01', 'departement', 'Ain', '01', '84', 670000,
+                         extensions.st_setsrid(extensions.st_makepoint(5.35, 46.10), 4326))
+                    on conflict (geography_version, level, code) do nothing
+                """)
+                )
                 await connection.execute(
                     text("""
                     with pubs as (
@@ -116,16 +149,17 @@ def multi_theme_client() -> Iterator[TestClient]:
                         insert into public.income_indicators
                             (publication_id, geography_version, level, code, year,
                              median_living_standard, poverty_rate)
-                        select id, 'cog-2025', 'commune', v.code, v.year,
+                        select id, 'cog-2025', v.level, v.code, v.year,
                                v.median_living_standard, v.poverty_rate
                         from pubs
                         cross join (
                             values
-                                ('01053', 2023, 22100::numeric, 16.5::numeric),
-                                ('69123', 2023, 25400::numeric, 14.1::numeric),
-                                ('07186', 2023, 21000::numeric, null::numeric),
-                                ('01053', 2022, 21500::numeric, 16.9::numeric)
-                        ) as v(code, year, median_living_standard, poverty_rate)
+                                ('commune', '01053', 2023, 22100::numeric, 16.5::numeric),
+                                ('commune', '69123', 2023, 25400::numeric, 14.1::numeric),
+                                ('commune', '07186', 2023, 21000::numeric, null::numeric),
+                                ('commune', '01053', 2022, 21500::numeric, 16.9::numeric),
+                                ('departement', '01', 2023, 24800::numeric, 10.9::numeric)
+                        ) as v(level, code, year, median_living_standard, poverty_rate)
                         where pubs.scope = 'income'
                     ),
                     ins_rents as (
@@ -214,6 +248,7 @@ def multi_theme_client() -> Iterator[TestClient]:
     app.dependency_overrides[get_connection] = get_test_connection
     with TestClient(app) as client:
         yield client
+    clear_years_cache()
 
 
 @pytest.mark.integration
@@ -246,6 +281,13 @@ def test_lists_all_29_themes_and_enriches_catalogue(multi_theme_client: TestClie
     catalogue = multi_theme_client.get("/v1/catalogue").json()
     assert len(catalogue["themes"]) == 29
     assert catalogue["sales_publication"] is None
+    # Catalogue themes reference indicator codes without duplicating full IndicatorDefinition rows.
+    cat_by_code = {item["theme"]: item for item in catalogue["themes"]}
+    assert "indicators" not in cat_by_code["income"]
+    assert set(cat_by_code["income"]["indicator_codes"]) == {
+        "median_living_standard",
+        "poverty_rate",
+    }
 
 
 @pytest.mark.integration
@@ -255,7 +297,14 @@ def test_queries_paginated_theme_indicators_with_sort_nulls_last_and_dimensions(
     # Non-dimensional theme with statistical secrecy NULL preserved and sorted last.
     response = multi_theme_client.get(
         "/v1/themes/income/indicators",
-        params={"year": 2023, "sort": "poverty_rate", "order": "desc", "limit": 2, "offset": 0},
+        params={
+            "level": "commune",
+            "year": 2023,
+            "sort": "poverty_rate",
+            "order": "desc",
+            "limit": 2,
+            "offset": 0,
+        },
     )
     assert response.status_code == 200
     page = response.json()
@@ -267,11 +316,26 @@ def test_queries_paginated_theme_indicators_with_sort_nulls_last_and_dimensions(
 
     second_page = multi_theme_client.get(
         "/v1/themes/income/indicators",
-        params={"year": 2023, "sort": "poverty_rate", "order": "desc", "limit": 2, "offset": 2},
+        params={
+            "level": "commune",
+            "year": 2023,
+            "sort": "poverty_rate",
+            "order": "desc",
+            "limit": 2,
+            "offset": 2,
+        },
     ).json()
     assert len(second_page["items"]) == 1
     assert second_page["items"][0]["code"] == "07186"
     assert second_page["items"][0]["values"]["poverty_rate"] is None
+
+    # Short-circuit when filtering by a level not published by the theme.
+    unsupported_level = multi_theme_client.get(
+        "/v1/themes/clay_risk/indicators", params={"level": "national"}
+    ).json()
+    assert unsupported_level["items"] == []
+    assert unsupported_level["total"] == 0
+    assert unsupported_level["publication"] is not None
 
     # Dimensional theme (`rents` with `segment`).
     rents = multi_theme_client.get(
@@ -378,6 +442,19 @@ def test_builds_territory_profile_across_themes_and_years(
     assert by_theme_2022["income"]["observations"][0]["values"]["median_living_standard"] == 21500.0
     assert by_theme_2022["rents"]["status"] == "missing"
     assert by_theme_2022["rents"]["observations"] == []
+
+    # Non-commune territory profile marks commune-only themes as missing without querying them.
+    dept = multi_theme_client.get(
+        "/v1/territories/departement/01/profile",
+        params={"themes": ["income", "clay_risk", "seismic_tri", "sales"]},
+    )
+    assert dept.status_code == 200
+    dept_by_theme = {entry["theme"]: entry for entry in dept.json()["themes"]}
+    assert dept_by_theme["income"]["status"] == "available"
+    assert dept_by_theme["income"]["observations"][0]["values"]["median_living_standard"] == 24800.0
+    assert dept_by_theme["clay_risk"]["status"] == "missing"
+    assert dept_by_theme["seismic_tri"]["status"] == "missing"
+    assert dept_by_theme["sales"]["status"] == "unpublished"
 
     # Unknown territory returns 404.
     unknown = multi_theme_client.get("/v1/territories/commune/99999/profile")

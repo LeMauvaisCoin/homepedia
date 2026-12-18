@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.db import postgis
 from homepedia_api.pagination import Pagination
+from homepedia_api.repositories.territories import CURRENT_VINTAGE
 from homepedia_api.tables import t_publications as publications
 from homepedia_api.tables import t_urban_zones as urban_zones
 from homepedia_api.urban_planning_models import (
@@ -60,7 +61,7 @@ async def zoned_communes(
 
 
 async def get_zoning_publication(connection: AsyncConnection) -> RowMapping | None:
-    """Return the active published zoning release, if any."""
+    """Return the active published zoning release in the current geography vintage, if any."""
     statement = select(
         publications.c.id,
         publications.c.geography_version,
@@ -68,12 +69,50 @@ async def get_zoning_publication(connection: AsyncConnection) -> RowMapping | No
     ).where(
         publications.c.scope == "zoning",
         publications.c.status == "published",
+        publications.c.geography_version == CURRENT_VINTAGE,
     )
     return (await connection.execute(statement)).mappings().one_or_none()
 
 
-def zone_selection(publication_id: int, query: UrbanZoneQuery) -> Select[Any]:
-    """Filtered PostGIS selection of urban zones for one commune."""
+def zone_filter_selection(publication_id: int, query: UrbanZoneQuery) -> Select[Any]:
+    """Lightweight filtered selection without TOASTed geometry or PostGIS projections."""
+    statement = select(
+        urban_zones.c.publication_id,
+        urban_zones.c.gid,
+        urban_zones.c.zone_type,
+        urban_zones.c.label,
+    ).where(
+        urban_zones.c.publication_id == publication_id,
+        urban_zones.c.commune_code == query.commune,
+    )
+    if query.zone_type is not None:
+        statement = statement.where(urban_zones.c.zone_type == query.zone_type)
+    if query.label is not None:
+        statement = statement.where(urban_zones.c.label == query.label)
+    return statement
+
+
+async def list_zones(
+    connection: AsyncConnection,
+    publication_id: int,
+    query: UrbanZoneQuery,
+    pagination: Pagination,
+) -> tuple[Sequence[RowMapping], int]:
+    """Paginate filtered zone keys first, then evaluate PostGIS projections only on the page."""
+    filtered = zone_filter_selection(publication_id, query)
+    total_stmt = select(func.count()).select_from(filtered.subquery())
+
+    page_keys = (
+        filtered.order_by(
+            urban_zones.c.zone_type,
+            urban_zones.c.label,
+            urban_zones.c.gid,
+        )
+        .limit(pagination.limit)
+        .offset(pagination.offset)
+        .subquery("page_keys")
+    )
+
     area_ha = (postgis.st_area(urban_zones.c.geometry, True) / 10000.0).label("area_ha")
     columns: list[Any] = [
         urban_zones.c.gid,
@@ -92,37 +131,24 @@ def zone_selection(publication_id: int, query: UrbanZoneQuery) -> Select[Any]:
             else urban_zones.c.geometry
         )
         columns.append(postgis.st_asgeojson(geometry, 6).label("geometry_json"))
-    statement = select(*columns).where(
-        urban_zones.c.publication_id == publication_id,
-        urban_zones.c.commune_code == query.commune,
-    )
-    if query.zone_type is not None:
-        statement = statement.where(urban_zones.c.zone_type == query.zone_type)
-    if query.label is not None:
-        statement = statement.where(urban_zones.c.label == query.label)
-    return statement
 
-
-async def list_zones(
-    connection: AsyncConnection,
-    publication_id: int,
-    query: UrbanZoneQuery,
-    pagination: Pagination,
-) -> tuple[Sequence[RowMapping], int]:
-    """Return paginated urban zoning polygons and total matching count."""
-    selection = zone_selection(publication_id, query)
-    page = (
-        selection.order_by(
+    page_stmt = (
+        select(*columns)
+        .select_from(
+            page_keys.join(
+                urban_zones,
+                (urban_zones.c.publication_id == page_keys.c.publication_id)
+                & (urban_zones.c.gid == page_keys.c.gid),
+            )
+        )
+        .order_by(
             urban_zones.c.zone_type,
             urban_zones.c.label,
             urban_zones.c.gid,
         )
-        .limit(pagination.limit)
-        .offset(pagination.offset)
     )
-    total = select(func.count()).select_from(selection.subquery())
-    rows = (await connection.execute(page)).mappings().all()
-    return rows, (await connection.execute(total)).scalar_one()
+    rows = (await connection.execute(page_stmt)).mappings().all()
+    return rows, (await connection.execute(total_stmt)).scalar_one()
 
 
 async def zone_summary(

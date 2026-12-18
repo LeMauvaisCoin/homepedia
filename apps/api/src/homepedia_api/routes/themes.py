@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
@@ -21,6 +21,22 @@ router = APIRouter(prefix="/v1/themes", tags=["themes"])
 
 class ThemeIndicatorQuery(ThemeIndicatorFilters, PageParameters):
     """Filter, sort and paginate observations for any indicator theme."""
+
+
+def _validated_theme_indicators(
+    theme: Annotated[ThemeCode, Path(description="Indicator theme code.", examples=["income"])],
+    filters: Annotated[ThemeIndicatorQuery, Query()],
+) -> tuple[ThemeCode, ThemeIndicatorQuery]:
+    themes_service.validate_theme_indicator_filters(theme, filters)
+    return theme, filters
+
+
+def _validated_theme_comparison(
+    theme: Annotated[ThemeCode, Path(description="Indicator theme code.", examples=["income"])],
+    selection: Annotated[ThemeComparisonSelection, Query()],
+) -> tuple[ThemeCode, ThemeComparisonSelection]:
+    themes_service.validate_theme_comparison_selection(theme, selection)
+    return theme, selection
 
 
 @router.get(
@@ -50,10 +66,12 @@ async def list_themes(
     responses={422: PROBLEM_RESPONSE, 503: PROBLEM_RESPONSE},
 )
 async def list_theme_indicators(
+    validated: Annotated[
+        tuple[ThemeCode, ThemeIndicatorQuery], Depends(_validated_theme_indicators)
+    ],
     connection: ConnectionDep,
-    theme: Annotated[ThemeCode, Path(description="Indicator theme code.", examples=["income"])],
-    filters: Annotated[ThemeIndicatorQuery, Query()],
 ) -> ThemeIndicatorPage:
+    theme, filters = validated
     return await themes_service.list_theme_indicators(
         connection, theme, filters, filters.pagination
     )
@@ -68,10 +86,12 @@ async def list_theme_indicators(
     responses={404: PROBLEM_RESPONSE, 422: PROBLEM_RESPONSE, 503: PROBLEM_RESPONSE},
 )
 async def compare_theme_communes(
+    validated: Annotated[
+        tuple[ThemeCode, ThemeComparisonSelection], Depends(_validated_theme_comparison)
+    ],
     connection: ConnectionDep,
-    theme: Annotated[ThemeCode, Path(description="Indicator theme code.", examples=["income"])],
-    selection: Annotated[ThemeComparisonSelection, Query()],
 ) -> ThemeComparison:
+    theme, selection = validated
     try:
         return await themes_service.compare_theme_communes(connection, theme, selection)
     except themes_service.UnknownTerritoryError as error:

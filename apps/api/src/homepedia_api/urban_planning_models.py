@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from homepedia_api.pagination import PageParameters
 from homepedia_api.theme_models import PublicationInfo
@@ -100,13 +100,18 @@ class UrbanPlanningCoverage(BaseModel):
 
 
 UrbanZoneType = Literal["U", "AUc", "AUs", "A", "Ah", "N", "Nh"]
+PolygonCoordinates = list[list[list[float]]]
+MultiPolygonCoordinates = list[list[list[list[float]]]]
+
+MAX_GEOMETRY_LIMIT = 25
+MAX_UNSIMPLIFIED_GEOMETRY_LIMIT = 10
 
 
 class GeoJsonGeometry(BaseModel):
     """WGS 84 GeoJSON polygonal geometry."""
 
     type: Literal["Polygon", "MultiPolygon"]
-    coordinates: list[Any]
+    coordinates: PolygonCoordinates | MultiPolygonCoordinates
 
 
 class UrbanZoneQuery(PageParameters):
@@ -129,15 +134,30 @@ class UrbanZoneQuery(PageParameters):
     )
     include_geometry: bool = Field(
         default=False,
-        description="Include WGS 84 GeoJSON geometry for each returned zone.",
+        description="Include WGS 84 GeoJSON geometry for each returned zone. Limits page size "
+        "to at most 25 zones (or 10 when `simplify_tolerance` is 0).",
     )
     simplify_tolerance: float = Field(
         default=0.0001,
         ge=0.0,
         le=0.01,
         description="PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied "
-        "when `include_geometry` is true. Set to `0` to disable simplification.",
+        "when `include_geometry` is true. Set to `0` to disable simplification (max 10 zones).",
     )
+
+    @model_validator(mode="after")
+    def validate_geometry_payload_bounds(self) -> Self:
+        if self.include_geometry:
+            if self.simplify_tolerance == 0 and self.limit > MAX_UNSIMPLIFIED_GEOMETRY_LIMIT:
+                raise ValueError(
+                    "When include_geometry is true and simplify_tolerance is 0, "
+                    f"limit must be at most {MAX_UNSIMPLIFIED_GEOMETRY_LIMIT}."
+                )
+            if self.limit > MAX_GEOMETRY_LIMIT:
+                raise ValueError(
+                    f"When include_geometry is true, limit must be at most {MAX_GEOMETRY_LIMIT}."
+                )
+        return self
 
 
 class UrbanZone(BaseModel):

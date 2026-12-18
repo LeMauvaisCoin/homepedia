@@ -42,6 +42,8 @@ List published PostGIS urban planning zones and zone summaries for a commune.
       "label": {
         "anyOf": [
           {
+            "maxLength": 40,
+            "minLength": 1,
             "type": "string"
           },
           {
@@ -130,9 +132,36 @@ List published PostGIS urban planning zones and zone summaries for a commune.
         "description": "WGS 84 GeoJSON polygonal geometry.",
         "properties": {
           "coordinates": {
-            "items": {},
-            "title": "Coordinates",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Coordinates"
           },
           "type": {
             "enum": [
