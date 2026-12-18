@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.db import postgis
 from homepedia_api.pagination import Pagination
-from homepedia_api.public_models import TerritoryFilters
+from homepedia_api.public_models import TerritoryFilters, TerritoryLevel
 from homepedia_api.tables import t_geography_versions as geography_versions
 from homepedia_api.tables import t_territories as territories
 from homepedia_api.tables import t_territory_code_aliases as aliases
@@ -82,3 +82,10 @@ async def get_communes(connection: AsyncConnection, codes: list[str]) -> Sequenc
         territories.c.code.in_(codes)
     )
     return (await connection.execute(query)).mappings().all()
+
+
+async def get_territory(
+    connection: AsyncConnection, level: TerritoryLevel, code: str
+) -> RowMapping | None:
+    query = territory_selection(TerritoryFilters(level=level)).where(territories.c.code == code)
+    return (await connection.execute(query)).mappings().one_or_none()

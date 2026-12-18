@@ -21,6 +21,72 @@ export type Catalogue = {
      */
     method: string;
     sales_publication: SalesPublication | null;
+    /**
+     * Themes
+     *
+     * All published indicator themes, their active publications, metadata and indicator codes (full definitions are in `indicators`).
+     */
+    themes?: Array<CatalogueTheme>;
+};
+
+/**
+ * CatalogueTheme
+ *
+ * Compact theme summary in `/v1/catalogue` referencing definitions in `indicators`.
+ */
+export type CatalogueTheme = {
+    /**
+     * Category
+     *
+     * Functional category grouping related themes.
+     */
+    category: 'market' | 'demographics' | 'housing' | 'economy' | 'services' | 'environment_risks' | 'territory';
+    /**
+     * Dimensions
+     *
+     * Extra breakdown dimensions beyond territory and year.
+     */
+    dimensions: Array<string>;
+    /**
+     * Indicator Codes
+     *
+     * Codes of the indicators belonging to this theme (detailed in `indicators`).
+     */
+    indicator_codes: Array<string>;
+    /**
+     * Label
+     *
+     * Display label for the theme.
+     */
+    label: string;
+    /**
+     * Levels
+     *
+     * Geographic levels published for this theme.
+     */
+    levels: Array<'national' | 'region' | 'departement' | 'commune' | 'arrondissement'>;
+    /**
+     * Limits
+     *
+     * Known coverage limits and interpretation caveats.
+     */
+    limits: string;
+    /**
+     * Method
+     *
+     * Methodology note for this theme.
+     */
+    method: string;
+    /**
+     * Current active publication in the active geography vintage, or null.
+     */
+    publication: ThemePublication | null;
+    /**
+     * Theme
+     *
+     * Stable theme identifier.
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
 };
 
 /**
@@ -307,6 +373,22 @@ export type ExplorerSelection = {
 };
 
 /**
+ * GeoJsonGeometry
+ *
+ * WGS 84 GeoJSON polygonal geometry.
+ */
+export type GeoJsonGeometry = {
+    /**
+     * Coordinates
+     */
+    coordinates: Array<Array<Array<number>>> | Array<Array<Array<Array<number>>>>;
+    /**
+     * Type
+     */
+    type: 'Polygon' | 'MultiPolygon';
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -587,6 +669,38 @@ export type Problem = {
 };
 
 /**
+ * PublicationInfo
+ *
+ * Provenance metadata for an active publication.
+ */
+export type PublicationInfo = {
+    /**
+     * Datasets
+     *
+     * Bronze dataset versions used to compute this publication.
+     */
+    datasets: Array<DatasetVersion>;
+    /**
+     * Geography Version
+     *
+     * Official geographic code vintage.
+     */
+    geography_version: string;
+    /**
+     * Id
+     *
+     * Published release identifier.
+     */
+    id: string;
+    /**
+     * Published At
+     *
+     * UTC timestamp when the publication went live.
+     */
+    published_at: string;
+};
+
+/**
  * QueuedCollection
  */
 export type QueuedCollection = {
@@ -864,6 +978,328 @@ export type TerritoryPage = {
 };
 
 /**
+ * TerritoryProfile
+ *
+ * Multi-theme profile aggregating published indicators for a single territory.
+ */
+export type TerritoryProfile = {
+    territory: Territory;
+    /**
+     * Themes
+     */
+    themes: Array<TerritoryThemeEntry>;
+    /**
+     * Year
+     *
+     * Requested year filter, or null when each theme uses its latest year.
+     */
+    year: number | null;
+};
+
+/**
+ * TerritoryThemeEntry
+ *
+ * Latest (or requested-year) observations for one theme on a territory profile.
+ */
+export type TerritoryThemeEntry = {
+    /**
+     * Category
+     */
+    category: 'market' | 'demographics' | 'housing' | 'economy' | 'services' | 'environment_risks' | 'territory';
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Observations
+     *
+     * Observations for this territory and year (one entry per dimension slice).
+     */
+    observations: Array<ThemeObservation>;
+    publication: ThemePublication | null;
+    /**
+     * Status
+     *
+     * `available` when at least one observation exists, `missing` when the theme is published but has no row for this territory or year, `unpublished` when no active publication exists.
+     */
+    status: 'available' | 'missing' | 'unpublished';
+    /**
+     * Theme
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+    /**
+     * Year
+     *
+     * Observation year returned for this theme, or null if unavailable.
+     */
+    year: number | null;
+};
+
+/**
+ * ThemeComparison
+ *
+ * Side-by-side comparison of two to four communes on a single indicator theme.
+ */
+export type ThemeComparison = {
+    /**
+     * Dimensions
+     *
+     * Effective dimension slice shared by every row in the comparison.
+     */
+    dimensions?: {
+        [key: string]: string;
+    };
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Items
+     */
+    items: Array<ThemeComparisonRow>;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    publication: ThemePublication | null;
+    /**
+     * Theme
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
+ * ThemeComparisonRow
+ *
+ * Comparison entry for one commune in the requested order.
+ */
+export type ThemeComparisonRow = {
+    observation: ThemeObservation | null;
+    /**
+     * Status
+     *
+     * `available` when published, `low_count` when sample-size thresholds hide summary statistics, or `missing` when no observation exists for the shared criteria.
+     */
+    status: 'available' | 'low_count' | 'missing';
+    territory: Territory;
+};
+
+/**
+ * ThemeIndicatorPage
+ *
+ * Paginated observations of one indicator theme with provenance and definitions.
+ */
+export type ThemeIndicatorPage = {
+    /**
+     * Indicators
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Items
+     */
+    items: Array<ThemeObservation>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Limits
+     */
+    limits: string;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Offset
+     */
+    offset: number;
+    publication: ThemePublication | null;
+    /**
+     * Theme
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+    /**
+     * Total
+     *
+     * Total number of observations matching the filters.
+     */
+    total: number;
+};
+
+/**
+ * ThemeList
+ *
+ * Catalogue of all published indicator themes.
+ */
+export type ThemeList = {
+    /**
+     * Items
+     */
+    items: Array<ThemeSummary>;
+};
+
+/**
+ * ThemeObservation
+ *
+ * Single published indicator observation for a territory, year and dimension slice.
+ */
+export type ThemeObservation = {
+    /**
+     * Code
+     *
+     * Official geographic code, kept as a string (leading zeros).
+     */
+    code: string;
+    /**
+     * Dimensions
+     *
+     * Extra breakdown dimensions (empty for non-dimensional themes).
+     */
+    dimensions?: {
+        [key: string]: string;
+    };
+    /**
+     * Level
+     *
+     * Geographic level of the observation.
+     */
+    level: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement';
+    /**
+     * Values
+     *
+     * Indicator values keyed by indicator code. Null means withheld or absent, never substituted with zero.
+     */
+    values: {
+        [key: string]: number | number | boolean | string | null;
+    };
+    /**
+     * Year
+     *
+     * Reference year of the observation.
+     */
+    year: number;
+};
+
+/**
+ * ThemePublication
+ *
+ * Active publication for an indicator theme, including covered years.
+ */
+export type ThemePublication = {
+    /**
+     * Datasets
+     *
+     * Bronze dataset versions used to compute this publication.
+     */
+    datasets: Array<DatasetVersion>;
+    /**
+     * Geography Version
+     *
+     * Official geographic code vintage.
+     */
+    geography_version: string;
+    /**
+     * Id
+     *
+     * Published release identifier.
+     */
+    id: string;
+    /**
+     * Published At
+     *
+     * UTC timestamp when the publication went live.
+     */
+    published_at: string;
+    /**
+     * Years
+     *
+     * Years with observations in this publication, newest first.
+     */
+    years: Array<number>;
+};
+
+/**
+ * ThemeSummary
+ *
+ * Metadata, coverage and active publication for one indicator theme.
+ */
+export type ThemeSummary = {
+    /**
+     * Category
+     *
+     * Functional category grouping related themes.
+     */
+    category: 'market' | 'demographics' | 'housing' | 'economy' | 'services' | 'environment_risks' | 'territory';
+    /**
+     * Dimensions
+     *
+     * Extra breakdown dimensions beyond territory and year.
+     */
+    dimensions: Array<string>;
+    /**
+     * Indicators
+     *
+     * Indicator definitions, units and sources belonging to this theme.
+     */
+    indicators: Array<IndicatorDefinition>;
+    /**
+     * Label
+     *
+     * Display label for the theme.
+     */
+    label: string;
+    /**
+     * Levels
+     *
+     * Geographic levels published for this theme.
+     */
+    levels: Array<'national' | 'region' | 'departement' | 'commune' | 'arrondissement'>;
+    /**
+     * Limits
+     *
+     * Known coverage limits and interpretation caveats.
+     */
+    limits: string;
+    /**
+     * Method
+     *
+     * Methodology note for this theme.
+     */
+    method: string;
+    /**
+     * Current active publication in the active geography vintage, or null.
+     */
+    publication: ThemePublication | null;
+    /**
+     * Theme
+     *
+     * Stable theme identifier.
+     */
+    theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+};
+
+/**
  * UrbanPlanningCoverage
  *
  * What the published regulations cover, for France or for one commune.
@@ -925,6 +1361,146 @@ export type UrbanPlanningCoverage = {
      * Pages split into passages.
      */
     split_pages: number;
+};
+
+/**
+ * UrbanZone
+ *
+ * Published local urban plan zoning polygon from PostGIS.
+ */
+export type UrbanZone = {
+    /**
+     * Area Ha
+     *
+     * Polygon area in hectares computed on the WGS 84 spheroid.
+     */
+    area_ha: number;
+    /**
+     * Commune Code
+     *
+     * Official commune code containing the polygon.
+     */
+    commune_code: string;
+    /**
+     * Description
+     *
+     * Optional description from the zoning layer.
+     */
+    description: string | null;
+    /**
+     * Document Plan
+     *
+     * Géoportail de l'Urbanisme partition matching `/v1/urban-planning/passages`.
+     */
+    document_plan: string;
+    /**
+     * WGS 84 GeoJSON geometry, present only when `include_geometry` is true.
+     */
+    geometry?: GeoJsonGeometry | null;
+    /**
+     * Gid
+     *
+     * Polygon identifier within the zoning publication.
+     */
+    gid: number;
+    /**
+     * Label
+     *
+     * Zone label in the plan.
+     */
+    label: string;
+    /**
+     * Plan
+     *
+     * Plan identifier as published in the zoning layer.
+     */
+    plan: string;
+    /**
+     * Validated On
+     *
+     * Validation date of the plan, if provided.
+     */
+    validated_on: string | null;
+    /**
+     * Zone Type
+     *
+     * CNIG zoning category.
+     */
+    zone_type: 'U' | 'AUc' | 'AUs' | 'A' | 'Ah' | 'N' | 'Nh';
+};
+
+/**
+ * UrbanZonePage
+ *
+ * Paginated zoning polygons and full label/type summary for a commune.
+ */
+export type UrbanZonePage = {
+    /**
+     * Commune
+     *
+     * Requested commune code.
+     */
+    commune: string;
+    /**
+     * Items
+     */
+    items: Array<UrbanZone>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Active zoning publication metadata, or null when unpublished.
+     */
+    publication: PublicationInfo | null;
+    /**
+     * Summary
+     *
+     * Distinct zone labels and types in the commune, independent of pagination.
+     */
+    summary: Array<UrbanZoneSummary>;
+    /**
+     * Total
+     *
+     * Total number of zones matching the filters.
+     */
+    total: number;
+};
+
+/**
+ * UrbanZoneSummary
+ *
+ * Aggregated summary of a zone label and type within a commune.
+ */
+export type UrbanZoneSummary = {
+    /**
+     * Label
+     *
+     * Zone label in the plan.
+     */
+    label: string;
+    /**
+     * Total Area Ha
+     *
+     * Combined spheroidal area in hectares.
+     */
+    total_area_ha: number;
+    /**
+     * Zone Type
+     *
+     * CNIG zoning category.
+     */
+    zone_type: 'U' | 'AUc' | 'AUs' | 'A' | 'Ah' | 'N' | 'Nh';
+    /**
+     * Zones Count
+     *
+     * Number of polygons for this label and category.
+     */
+    zones_count: number;
 };
 
 /**
@@ -1825,6 +2401,287 @@ export type ListTerritoriesResponses = {
 
 export type ListTerritoriesResponse = ListTerritoriesResponses[keyof ListTerritoriesResponses];
 
+export type GetTerritoryProfileData = {
+    body?: never;
+    path: {
+        /**
+         * Level
+         *
+         * Geographic level.
+         */
+        level: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement';
+        /**
+         * Code
+         *
+         * Official geographic code, kept as a string.
+         */
+        code: string;
+    };
+    query?: {
+        /**
+         * Themes
+         *
+         * Optional subset of themes to include. Defaults to all themes.
+         */
+        themes?: Array<'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses'> | null;
+        /**
+         * Year
+         *
+         * Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.
+         */
+        year?: number | null;
+    };
+    url: '/v1/territories/{level}/{code}/profile';
+};
+
+export type GetTerritoryProfileErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type GetTerritoryProfileError = GetTerritoryProfileErrors[keyof GetTerritoryProfileErrors];
+
+export type GetTerritoryProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: TerritoryProfile;
+};
+
+export type GetTerritoryProfileResponse = GetTerritoryProfileResponses[keyof GetTerritoryProfileResponses];
+
+export type ListThemesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Category
+         *
+         * Optional functional category filter.
+         */
+        category?: 'market' | 'demographics' | 'housing' | 'economy' | 'services' | 'environment_risks' | 'territory' | null;
+    };
+    url: '/v1/themes';
+};
+
+export type ListThemesErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListThemesError = ListThemesErrors[keyof ListThemesErrors];
+
+export type ListThemesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThemeList;
+};
+
+export type ListThemesResponse = ListThemesResponses[keyof ListThemesResponses];
+
+export type CompareThemeCommunesData = {
+    body?: never;
+    path: {
+        /**
+         * Theme
+         *
+         * Indicator theme code.
+         */
+        theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+    };
+    query: {
+        /**
+         * Codes
+         *
+         * Two to four distinct commune codes to compare in the requested order.
+         */
+        codes: Array<string>;
+        /**
+         * Year
+         *
+         * Year shared by all communes. Defaults to the latest published year.
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         *
+         * Dwelling type breakdown for `sales` and `energy` (defaults to `Appartement`).
+         */
+        dwelling_type?: 'Maison' | 'Appartement' | null;
+        /**
+         * Sale Type
+         *
+         * Sale type breakdown for `sales` (defaults to `Vente`).
+         */
+        sale_type?: 'Vente' | 'VEFA' | null;
+        /**
+         * Segment
+         *
+         * Rent segment breakdown for `rents` (defaults to `flat`).
+         */
+        segment?: 'flat' | 'flat_1_2_rooms' | 'flat_3_rooms_plus' | 'house' | null;
+    };
+    url: '/v1/themes/{theme}/comparison';
+};
+
+export type CompareThemeCommunesErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type CompareThemeCommunesError = CompareThemeCommunesErrors[keyof CompareThemeCommunesErrors];
+
+export type CompareThemeCommunesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThemeComparison;
+};
+
+export type CompareThemeCommunesResponse = CompareThemeCommunesResponses[keyof CompareThemeCommunesResponses];
+
+export type ListThemeIndicatorsData = {
+    body?: never;
+    path: {
+        /**
+         * Theme
+         *
+         * Indicator theme code.
+         */
+        theme: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Level
+         *
+         * Geographic level filter.
+         */
+        level?: 'national' | 'region' | 'departement' | 'commune' | 'arrondissement' | null;
+        /**
+         * Code
+         *
+         * Single territory code filter.
+         */
+        code?: string | null;
+        /**
+         * Codes
+         *
+         * Repeatable list of up to 100 territory codes.
+         */
+        codes?: Array<string>;
+        /**
+         * Year
+         *
+         * Reference year filter.
+         */
+        year?: number | null;
+        /**
+         * Dwelling Type
+         *
+         * Dwelling type breakdown (supported by `sales` and `energy`).
+         */
+        dwelling_type?: 'Maison' | 'Appartement' | null;
+        /**
+         * Sale Type
+         *
+         * Sale type breakdown (supported by `sales`).
+         */
+        sale_type?: 'Vente' | 'VEFA' | null;
+        /**
+         * Segment
+         *
+         * Rent market segment breakdown (supported by `rents`).
+         */
+        segment?: 'flat' | 'flat_1_2_rooms' | 'flat_3_rooms_plus' | 'house' | null;
+        /**
+         * Sort
+         *
+         * Sort field: `year`, `code`, or an indicator code of the requested theme.
+         */
+        sort?: string;
+        /**
+         * Order
+         *
+         * Sort direction (`asc` or `desc`).
+         */
+        order?: 'asc' | 'desc';
+    };
+    url: '/v1/themes/{theme}/indicators';
+};
+
+export type ListThemeIndicatorsErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListThemeIndicatorsError = ListThemeIndicatorsErrors[keyof ListThemeIndicatorsErrors];
+
+export type ListThemeIndicatorsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThemeIndicatorPage;
+};
+
+export type ListThemeIndicatorsResponse = ListThemeIndicatorsResponses[keyof ListThemeIndicatorsResponses];
+
 export type GetUrbanPlanningCoverageData = {
     body?: never;
     path?: never;
@@ -1928,3 +2785,75 @@ export type ListUrbanPlanningPassagesResponses = {
 };
 
 export type ListUrbanPlanningPassagesResponse = ListUrbanPlanningPassagesResponses[keyof ListUrbanPlanningPassagesResponses];
+
+export type ListUrbanPlanningZonesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Commune
+         *
+         * Official commune code whose published zoning polygons are queried.
+         */
+        commune: string;
+        /**
+         * Zone Type
+         *
+         * CNIG zoning category (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`).
+         */
+        zone_type?: 'U' | 'AUc' | 'AUs' | 'A' | 'Ah' | 'N' | 'Nh' | null;
+        /**
+         * Label
+         *
+         * Exact zone label in the plan (for example `UA` or `UA1`).
+         */
+        label?: string | null;
+        /**
+         * Include Geometry
+         *
+         * Include WGS 84 GeoJSON geometry for each returned zone. Limits page size to at most 25 zones (or 10 when `simplify_tolerance` is 0).
+         */
+        include_geometry?: boolean;
+        /**
+         * Simplify Tolerance
+         *
+         * PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied when `include_geometry` is true. Set to `0` to disable simplification (max 10 zones).
+         */
+        simplify_tolerance?: number;
+    };
+    url: '/v1/urban-planning/zones';
+};
+
+export type ListUrbanPlanningZonesErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ListUrbanPlanningZonesError = ListUrbanPlanningZonesErrors[keyof ListUrbanPlanningZonesErrors];
+
+export type ListUrbanPlanningZonesResponses = {
+    /**
+     * Successful Response
+     */
+    200: UrbanZonePage;
+};
+
+export type ListUrbanPlanningZonesResponse = ListUrbanPlanningZonesResponses[keyof ListUrbanPlanningZonesResponses];

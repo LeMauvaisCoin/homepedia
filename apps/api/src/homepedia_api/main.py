@@ -19,6 +19,7 @@ from homepedia_api.routes import (
     public,
     saved_selections,
     territories,
+    themes,
     urban_planning,
 )
 from homepedia_api.routes.admin_collection import QueueAccess
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(territories.router)
     app.include_router(public.router)
+    app.include_router(themes.router)
     app.include_router(saved_selections.router)
     app.include_router(urban_planning.router)
     return app
