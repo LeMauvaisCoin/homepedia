@@ -166,7 +166,8 @@ def georisques_batch(base_url: str, codes: list[str]) -> list[dict]:
 def georisques(
     s3: BaseClient, today: str, only: str, progress: Progress | None = None
 ) -> list[Entry]:
-    codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] == "COM"]
+    # Paris is indexed by municipal arrondissement (75101..75120) in zonage_sismique.
+    codes = [r["COM"] for r in cog_rows("v_commune_2025.csv") if r["TYPECOM"] in ("COM", "ARM")]
     batches = [codes[i : i + GEORISQUES_BATCH] for i in range(0, len(codes), GEORISQUES_BATCH)]
     targets = [
         (

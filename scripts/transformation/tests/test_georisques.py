@@ -49,7 +49,8 @@ def check_seismic_tri() -> None:
                 "code_insee code_zone zone_sismicite",
                 [
                     ("01001", "2", "2 - FAIBLE"),
-                    ("75056", "1", "1 - TRES FAIBLE"),
+                    # Paris is indexed by arrondissement (75101..75120) in zonage_sismique.
+                    ("75101", "1", "1 - TRES FAIBLE"),
                     ("97501", "1", "1 - TRES FAIBLE"),
                 ],
             ),
