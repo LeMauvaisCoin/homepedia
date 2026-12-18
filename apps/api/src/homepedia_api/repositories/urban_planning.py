@@ -1,14 +1,21 @@
+from collections.abc import Sequence
 from typing import Any
 
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
-from sqlalchemy import select
+from sqlalchemy import RowMapping, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from homepedia_api.db import postgis
 from homepedia_api.pagination import Pagination
 from homepedia_api.tables import t_publications as publications
 from homepedia_api.tables import t_urban_zones as urban_zones
-from homepedia_api.urban_planning_models import Passage, PassageQuery, UrbanPlanningCoverage
+from homepedia_api.urban_planning_models import (
+    Passage,
+    PassageQuery,
+    UrbanPlanningCoverage,
+    UrbanZoneQuery,
+)
 
 
 def _corpus(mongo: AsyncMongoClient) -> AsyncCollection:
@@ -50,6 +57,95 @@ async def zoned_communes(
     for plan, code in await connection.execute(statement):
         communes.setdefault(document_plan(plan), set()).add(code)
     return communes
+
+
+async def get_zoning_publication(connection: AsyncConnection) -> RowMapping | None:
+    """Return the active published zoning release, if any."""
+    statement = select(
+        publications.c.id,
+        publications.c.geography_version,
+        publications.c.published_at,
+    ).where(
+        publications.c.scope == "zoning",
+        publications.c.status == "published",
+    )
+    return (await connection.execute(statement)).mappings().one_or_none()
+
+
+def zone_selection(publication_id: int, query: UrbanZoneQuery) -> Select[Any]:
+    """Filtered PostGIS selection of urban zones for one commune."""
+    area_ha = (postgis.st_area(urban_zones.c.geometry, True) / 10000.0).label("area_ha")
+    columns: list[Any] = [
+        urban_zones.c.gid,
+        urban_zones.c.plan,
+        urban_zones.c.commune_code,
+        urban_zones.c.label,
+        urban_zones.c.description,
+        urban_zones.c.zone_type,
+        urban_zones.c.validated_on,
+        area_ha,
+    ]
+    if query.include_geometry:
+        geometry = (
+            postgis.st_simplifypreservetopology(urban_zones.c.geometry, query.simplify_tolerance)
+            if query.simplify_tolerance > 0
+            else urban_zones.c.geometry
+        )
+        columns.append(postgis.st_asgeojson(geometry, 6).label("geometry_json"))
+    statement = select(*columns).where(
+        urban_zones.c.publication_id == publication_id,
+        urban_zones.c.commune_code == query.commune,
+    )
+    if query.zone_type is not None:
+        statement = statement.where(urban_zones.c.zone_type == query.zone_type)
+    if query.label is not None:
+        statement = statement.where(urban_zones.c.label == query.label)
+    return statement
+
+
+async def list_zones(
+    connection: AsyncConnection,
+    publication_id: int,
+    query: UrbanZoneQuery,
+    pagination: Pagination,
+) -> tuple[Sequence[RowMapping], int]:
+    """Return paginated urban zoning polygons and total matching count."""
+    selection = zone_selection(publication_id, query)
+    page = (
+        selection.order_by(
+            urban_zones.c.zone_type,
+            urban_zones.c.label,
+            urban_zones.c.gid,
+        )
+        .limit(pagination.limit)
+        .offset(pagination.offset)
+    )
+    total = select(func.count()).select_from(selection.subquery())
+    rows = (await connection.execute(page)).mappings().all()
+    return rows, (await connection.execute(total)).scalar_one()
+
+
+async def zone_summary(
+    connection: AsyncConnection, publication_id: int, commune: str
+) -> Sequence[RowMapping]:
+    """Summarize distinct zone labels and types for a commune."""
+    statement = (
+        select(
+            urban_zones.c.label,
+            urban_zones.c.zone_type,
+            func.count().label("zones_count"),
+            (func.sum(postgis.st_area(urban_zones.c.geometry, True)) / 10000.0).label(
+                "total_area_ha"
+            ),
+        )
+        .where(
+            urban_zones.c.publication_id == publication_id,
+            urban_zones.c.commune_code == commune,
+        )
+        .group_by(urban_zones.c.zone_type, urban_zones.c.label)
+        .order_by(urban_zones.c.zone_type, urban_zones.c.label)
+    )
+    return (await connection.execute(statement)).mappings().all()
 
 
 async def list_passages(

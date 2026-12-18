@@ -1,8 +1,10 @@
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
 from homepedia_api.pagination import PageParameters
+from homepedia_api.theme_models import PublicationInfo
 
 # The themes of scripts/transformation/plu_passages.py, which assigns them.
 UrbanTheme = Literal[
@@ -95,3 +97,98 @@ class UrbanPlanningCoverage(BaseModel):
     ocr_pages: int = Field(description="Scanned pages read by OCR.")
     split_pages: int = Field(description="Pages split into passages.")
     passage_methods: list[str] = Field(description="Versions of the splitting rules in use.")
+
+
+UrbanZoneType = Literal["U", "AUc", "AUs", "A", "Ah", "N", "Nh"]
+
+
+class GeoJsonGeometry(BaseModel):
+    """WGS 84 GeoJSON polygonal geometry."""
+
+    type: Literal["Polygon", "MultiPolygon"]
+    coordinates: list[Any]
+
+
+class UrbanZoneQuery(PageParameters):
+    """Filter and paginate published PostGIS zoning polygons for a commune."""
+
+    commune: CommuneCode = Field(
+        description="Official commune code whose published zoning polygons are queried.",
+        examples=["01053"],
+    )
+    zone_type: UrbanZoneType | None = Field(
+        default=None,
+        description="CNIG zoning category (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`).",
+    )
+    label: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=40,
+        description="Exact zone label in the plan (for example `UA` or `UA1`).",
+        examples=["UA"],
+    )
+    include_geometry: bool = Field(
+        default=False,
+        description="Include WGS 84 GeoJSON geometry for each returned zone.",
+    )
+    simplify_tolerance: float = Field(
+        default=0.0001,
+        ge=0.0,
+        le=0.01,
+        description="PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied "
+        "when `include_geometry` is true. Set to `0` to disable simplification.",
+    )
+
+
+class UrbanZone(BaseModel):
+    """Published local urban plan zoning polygon from PostGIS."""
+
+    gid: int = Field(description="Polygon identifier within the zoning publication.", examples=[1])
+    plan: str = Field(
+        description="Plan identifier as published in the zoning layer.",
+        examples=["200046977_PLUI_20261103"],
+    )
+    document_plan: str = Field(
+        description="Géoportail de l'Urbanisme partition matching `/v1/urban-planning/passages`.",
+        examples=["DU_200046977"],
+    )
+    commune_code: str = Field(
+        description="Official commune code containing the polygon.", examples=["01053"]
+    )
+    label: str = Field(description="Zone label in the plan.", examples=["UA"])
+    description: str | None = Field(description="Optional description from the zoning layer.")
+    zone_type: UrbanZoneType = Field(description="CNIG zoning category.")
+    validated_on: date | None = Field(description="Validation date of the plan, if provided.")
+    area_ha: float = Field(
+        description="Polygon area in hectares computed on the WGS 84 spheroid.",
+        examples=[12.45],
+    )
+    geometry: GeoJsonGeometry | None = Field(
+        default=None,
+        description="WGS 84 GeoJSON geometry, present only when `include_geometry` is true.",
+    )
+
+
+class UrbanZoneSummary(BaseModel):
+    """Aggregated summary of a zone label and type within a commune."""
+
+    label: str = Field(description="Zone label in the plan.", examples=["UA"])
+    zone_type: UrbanZoneType = Field(description="CNIG zoning category.")
+    zones_count: int = Field(description="Number of polygons for this label and category.")
+    total_area_ha: float = Field(description="Combined spheroidal area in hectares.")
+
+
+class UrbanZonePage(BaseModel):
+    """Paginated zoning polygons and full label/type summary for a commune."""
+
+    commune: str = Field(description="Requested commune code.", examples=["01053"])
+    items: list[UrbanZone]
+    summary: list[UrbanZoneSummary] = Field(
+        description="Distinct zone labels and types in the commune, independent of pagination."
+    )
+    total: int = Field(description="Total number of zones matching the filters.")
+    limit: int
+    offset: int
+    publication: PublicationInfo | None = Field(
+        description="Active zoning publication metadata, or null when unpublished."
+    )

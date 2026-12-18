@@ -7,11 +7,14 @@ from pymongo.errors import PyMongoError
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
 from homepedia_api.repositories import urban_planning
+from homepedia_api.services import urban_planning as urban_planning_service
 from homepedia_api.urban_planning_models import (
     CommuneCode,
     PassagePage,
     PassageQuery,
     UrbanPlanningCoverage,
+    UrbanZonePage,
+    UrbanZoneQuery,
 )
 
 router = APIRouter(
@@ -74,3 +77,19 @@ async def get_coverage(
         return await urban_planning.coverage(mongo, communes, commune)
     except PyMongoError as exc:
         raise HTTPException(503, "Urban planning documents are unavailable") from exc
+
+
+@router.get(
+    "/zones",
+    operation_id="listUrbanPlanningZones",
+    summary="List published PostGIS urban planning zones for a commune",
+    description="Returns paginated PLU/PLUi zoning polygons for a commune, with an optional "
+    "simplified WGS 84 GeoJSON geometry and a full summary of distinct zone labels and types. "
+    "Backed by PostgreSQL/PostGIS; does not require MongoDB.",
+    responses={422: PROBLEM_RESPONSE},
+)
+async def list_zones(
+    connection: ConnectionDep,
+    query: Annotated[UrbanZoneQuery, Query()],
+) -> UrbanZonePage:
+    return await urban_planning_service.list_urban_zones(connection, query, query.pagination)

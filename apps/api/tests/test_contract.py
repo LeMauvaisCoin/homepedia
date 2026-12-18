@@ -78,7 +78,11 @@ def test_contract_exports_offline_with_stable_operation_ids() -> None:
         "getHealth",
         "getReadiness",
         "listTerritories",
+        "getTerritoryProfile",
         "getCatalogue",
+        "listThemes",
+        "listThemeIndicators",
+        "compareThemeCommunes",
         "listIndicators",
         "compareCommunes",
         "exportTerritories",
@@ -95,14 +99,20 @@ def test_contract_exports_offline_with_stable_operation_ids() -> None:
         "listCollectionPublications",
         "listUrbanPlanningPassages",
         "getUrbanPlanningCoverage",
+        "listUrbanPlanningZones",
     } == operation_ids
 
 
 def test_paginated_filters_are_named_query_parameters_in_the_generated_client_contract() -> None:
     paths = create_app().openapi()["paths"]
-    for path, key in (("/v1/territories", "q"), ("/v1/indicators", "codes")):
+    for path, key in (
+        ("/v1/territories", "q"),
+        ("/v1/indicators", "codes"),
+        ("/v1/themes/{theme}/indicators", "codes"),
+        ("/v1/urban-planning/zones", "commune"),
+    ):
         parameters = {param["name"] for param in paths[path]["get"]["parameters"]}
-        assert {key, "level", "limit", "offset"} <= parameters
+        assert {key, "limit", "offset"} <= parameters
         assert "filters" not in parameters
 
 
@@ -112,9 +122,14 @@ def test_contract_declares_the_server_problems() -> None:
     for path in (
         "/health/ready",
         "/v1/territories",
+        "/v1/territories/{level}/{code}/profile",
         "/v1/catalogue",
+        "/v1/themes",
+        "/v1/themes/{theme}/indicators",
+        "/v1/themes/{theme}/comparison",
         "/v1/indicators",
         "/v1/comparison",
+        "/v1/urban-planning/zones",
     ):
         responses = paths[path]["get"]["responses"]
         assert "application/problem+json" in responses["500"]["content"]

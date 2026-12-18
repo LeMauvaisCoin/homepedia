@@ -14,6 +14,48 @@ TerritoryCode = Annotated[
 ]
 ObservationYear = Annotated[int, Field(ge=1900, le=9999)]
 
+ThemeCode = Literal[
+    "sales",
+    "rents",
+    "income",
+    "population",
+    "employment",
+    "housing",
+    "energy",
+    "vacancy",
+    "condominiums",
+    "construction",
+    "social_housing",
+    "businesses",
+    "business_creations",
+    "facilities",
+    "primary_schools",
+    "middle_schools",
+    "high_schools",
+    "medical_access",
+    "fibre",
+    "crime",
+    "risks",
+    "clay_risk",
+    "seismic_tri",
+    "radon",
+    "water",
+    "coastline",
+    "consumption",
+    "land_cover",
+    "addresses",
+]
+
+ThemeCategory = Literal[
+    "market",
+    "demographics",
+    "housing",
+    "economy",
+    "services",
+    "environment_risks",
+    "territory",
+]
+
 
 class TerritoryFilters(BaseModel):
     level: TerritoryLevel | None = Field(None, description="Territorial level.", frozen=True)
@@ -94,6 +136,28 @@ class DatasetVersion(BaseModel):
     collected_at: datetime
 
 
+class PublicationInfo(BaseModel):
+    """Provenance metadata for an active publication."""
+
+    id: str = Field(description="Published release identifier.", examples=["42"])
+    geography_version: str = Field(
+        description="Official geographic code vintage.", examples=["cog-2025"]
+    )
+    published_at: datetime = Field(description="UTC timestamp when the publication went live.")
+    datasets: list[DatasetVersion] = Field(
+        description="Bronze dataset versions used to compute this publication."
+    )
+
+
+class ThemePublication(PublicationInfo):
+    """Active publication for an indicator theme, including covered years."""
+
+    years: list[int] = Field(
+        description="Years with observations in this publication, newest first.",
+        examples=[[2025, 2024]],
+    )
+
+
 class SalesPublication(BaseModel):
     id: str
     geography_version: str
@@ -111,11 +175,44 @@ class IndicatorDefinition(BaseModel):
     source: Source
 
 
+class ThemeSummary(BaseModel):
+    """Metadata, coverage and active publication for one indicator theme."""
+
+    theme: ThemeCode = Field(description="Stable theme identifier.", examples=["income"])
+    label: str = Field(
+        description="Display label for the theme.", examples=["Revenus et pauvreté (Filosofi)"]
+    )
+    category: ThemeCategory = Field(
+        description="Functional category grouping related themes.", examples=["demographics"]
+    )
+    levels: list[TerritoryLevel] = Field(
+        description="Geographic levels published for this theme.",
+        examples=[["region", "departement", "commune", "arrondissement"]],
+    )
+    dimensions: list[str] = Field(
+        description="Extra breakdown dimensions beyond territory and year.",
+        examples=[["dwelling_type", "sale_type"]],
+    )
+    publication: ThemePublication | None = Field(
+        description="Current active publication in the active geography vintage, or null."
+    )
+    indicators: list[IndicatorDefinition] = Field(
+        description="Indicator definitions, units and sources belonging to this theme."
+    )
+    method: str = Field(description="Methodology note for this theme.")
+    limits: str = Field(description="Known coverage limits and interpretation caveats.")
+
+
 class Catalogue(BaseModel):
     indicators: list[IndicatorDefinition]
     sales_publication: SalesPublication | None
     method: str
     limits: str
+    themes: list[ThemeSummary] = Field(
+        default_factory=list,
+        description="All published indicator themes, their active publications, metadata and "
+        "coverage.",
+    )
 
 
 class SalesObservation(BaseModel):

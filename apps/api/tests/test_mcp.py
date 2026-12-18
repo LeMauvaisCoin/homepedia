@@ -108,6 +108,11 @@ def test_discovery_and_token_checks(
                     "list_territories",
                     "list_indicators",
                     "compare_communes",
+                    "list_themes",
+                    "list_theme_indicators",
+                    "compare_theme_communes",
+                    "get_territory_profile",
+                    "list_urban_planning_zones",
                 }
                 assert all(tool.annotations and tool.annotations.read_only_hint for tool in tools)
 
@@ -138,8 +143,30 @@ def test_sdk_matches_public_api_on_local_dataset(token_factory: Callable[..., st
                         {"selection": {"codes": ["01053", "69123"]}},
                         "/v1/comparison?codes=01053&codes=69123",
                     ),
+                    ("list_themes", {}, "/v1/themes"),
+                    (
+                        "list_theme_indicators",
+                        {"theme": "income", "filters": {"level": "commune", "code": "69123"}},
+                        "/v1/themes/income/indicators?level=commune&code=69123",
+                    ),
+                    (
+                        "compare_theme_communes",
+                        {"theme": "rents", "selection": {"codes": ["01053", "69123"]}},
+                        "/v1/themes/rents/comparison?codes=01053&codes=69123",
+                    ),
+                    (
+                        "get_territory_profile",
+                        {"level": "commune", "code": "69123", "themes": ["income", "risks"]},
+                        "/v1/territories/commune/69123/profile?themes=income&themes=risks",
+                    ),
+                    (
+                        "list_urban_planning_zones",
+                        {"commune": "01053"},
+                        "/v1/urban-planning/zones?commune=01053",
+                    ),
                 ]
                 catalogue = None
+                themes_payload = None
                 for tool, args, path in calls:
                     result = await client.call_tool(tool, args)
                     http_result = await http.get(path)
@@ -148,15 +175,23 @@ def test_sdk_matches_public_api_on_local_dataset(token_factory: Callable[..., st
                     assert result.structured_content == http_result.json()
                     if tool == "get_catalogue":
                         catalogue = result.structured_content
+                    if tool == "list_themes":
+                        themes_payload = result.structured_content
 
-                uri = "homepedia://catalogue/sales"
-                assert [resource.uri for resource in (await client.list_resources()).resources] == [
-                    uri
-                ]
-                contents = (await client.read_resource(uri)).contents
+                sales_uri = "homepedia://catalogue/sales"
+                themes_uri = "homepedia://catalogue/themes"
+                assert {
+                    str(resource.uri) for resource in (await client.list_resources()).resources
+                } == {sales_uri, themes_uri}
+                contents = (await client.read_resource(sales_uri)).contents
                 assert len(contents) == 1
                 assert isinstance(contents[0], TextResourceContents)
                 assert json.loads(contents[0].text) == catalogue
+
+                themes_contents = (await client.read_resource(themes_uri)).contents
+                assert len(themes_contents) == 1
+                assert isinstance(themes_contents[0], TextResourceContents)
+                assert json.loads(themes_contents[0].text) == themes_payload
 
                 invalid = await client.call_tool("list_territories", {"limit": 101})
                 assert invalid.is_error
@@ -164,5 +199,14 @@ def test_sdk_matches_public_api_on_local_dataset(token_factory: Callable[..., st
                     "compare_communes", {"selection": {"codes": ["01053", "ZZZ"]}}
                 )
                 assert missing.is_error
+                bad_sort = await client.call_tool(
+                    "list_theme_indicators",
+                    {"theme": "income", "filters": {"sort": "unknown_col"}},
+                )
+                assert bad_sort.is_error
+                missing_territory = await client.call_tool(
+                    "get_territory_profile", {"level": "commune", "code": "99999"}
+                )
+                assert missing_territory.is_error
 
     asyncio.run(verify())

@@ -36,6 +36,15 @@ class Problem(BaseModel):
 PROBLEM_RESPONSE: dict[str, Any] = {"model": Problem, "content": {PROBLEM_MEDIA_TYPE: {}}}
 
 
+class QueryValidationError(ValueError):
+    """Structured domain validation error for query parameters."""
+
+    def __init__(self, location: str, message: str) -> None:
+        super().__init__(message)
+        self.location = location
+        self.message = message
+
+
 def _problem_response(problem: Problem, headers: Mapping[str, str] | None = None) -> JSONResponse:
     return JSONResponse(
         problem.model_dump(),
@@ -108,8 +117,21 @@ class UnhandledErrorMiddleware:
             await response(scope, receive, send)
 
 
+async def _query_validation_handler(_request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, QueryValidationError):
+        raise exc
+    return _problem_response(
+        Problem(
+            title="Invalid parameters",
+            status=422,
+            errors=[InvalidParameter(location=exc.location, message=exc.message)],
+        )
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_handler)
+    app.add_exception_handler(QueryValidationError, _query_validation_handler)
     app.add_exception_handler(HTTPException, _http_handler)
     app.add_exception_handler(OperationalError, _database_unavailable_handler)
     app.add_exception_handler(PoolTimeoutError, _database_unavailable_handler)

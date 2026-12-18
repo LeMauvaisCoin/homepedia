@@ -19,18 +19,11 @@ from homepedia_api.public_models import (
     TerritoryPage,
 )
 from homepedia_api.repositories import sales, territories
+from homepedia_api.repositories.themes import SALES_LIMITS, SALES_METHOD
+from homepedia_api.services import themes as themes_service
 
-_SALES_METHOD = (
-    "DVF géolocalisée. Les ventes retenues sont regroupées par année, territoire, type de "
-    "logement et type de vente. Le prix au m² divise le prix (dépendances comprises) par "
-    "la surface bâtie du logement. Chaque niveau est calculé directement à partir des ventes."
-)
-_SALES_LIMITS = (
-    "La DVF ne couvre pas la Moselle, le Bas-Rhin, le Haut-Rhin ni Mayotte. "
-    "La première et la dernière année de la source peuvent être incomplètes. "
-    "Les médianes sont publiées à partir de 5 ventes et les quartiles à partir de 15. "
-    "Une valeur absente ne correspond pas à zéro."
-)
+_SALES_METHOD = SALES_METHOD
+_SALES_LIMITS = SALES_LIMITS
 
 
 class UnknownCommunesError(ValueError):
@@ -50,6 +43,26 @@ async def list_territories(
 
 
 async def get_catalogue(connection: AsyncConnection, *, theme: str | None = None) -> Catalogue:
+    if theme is None:
+        theme_list = await themes_service.list_themes(connection)
+        sales_theme = next((item for item in theme_list.items if item.theme == "sales"), None)
+        sales_publication = (
+            SalesPublication.model_validate(sales_theme.publication.model_dump())
+            if sales_theme is not None and sales_theme.publication is not None
+            else None
+        )
+        all_indicators = sorted(
+            (indicator for item in theme_list.items for indicator in item.indicators),
+            key=lambda indicator: (indicator.theme, indicator.code),
+        )
+        return Catalogue(
+            indicators=all_indicators,
+            sales_publication=sales_publication,
+            method=_SALES_METHOD,
+            limits=_SALES_LIMITS,
+            themes=theme_list.items,
+        )
+
     publication = await sales.get_publication(connection)
     sales_publication = None
     if publication is not None:
