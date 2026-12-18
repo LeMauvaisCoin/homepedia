@@ -50,8 +50,10 @@ remplace la précédente en une transaction.
   remplacée entièrement). Amendement du 2 décembre 2026 : le silver et le gold
   d'un thème sortent du même Job (`spark_job.py`, un run par thème) ; la
   publication reste une étape à part ([pipeline.md](../pipeline.md)).
-- La Free Edition ne montre qu'un calcul serverless : la preuve multi-nœuds
-  reste celle de LEM-13 (Spark standalone).
+- La Free Edition n'offre qu'un calcul serverless : son Query Profile montre le
+  parallélisme des tâches, mais ne permet pas de lister les nœuds. La preuve
+  d'exécution distribuée sur plusieurs workers distincts est donc portée par
+  l'essai sur cluster Spark Docker ([LEM-80](../trials/lem-80-spark-cluster.md)).
 - Non vérifié : la disponibilité des ETL pipelines en Free Edition et leur
   écriture vers R2. Réviser cet ADR si le projet passe sur un catalogue
   Databricks.

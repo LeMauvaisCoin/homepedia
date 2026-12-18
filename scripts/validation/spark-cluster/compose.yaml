@@ -1,0 +1,87 @@
+# LEM-80: local multi-node Spark standalone cluster (1 master + 3 workers + History Server)
+# to prove task distribution across distinct workers on the same PySpark job as Databricks.
+
+x-spark-common: &spark-common
+  build: .
+  image: homepedia-spark:3.5.5
+  volumes:
+    - ../../../.cache/lem-80:/data
+    - ../../../scripts/exploration:/jobs:ro
+    - spark-events:/opt/spark/events
+
+services:
+  spark-master:
+    <<: *spark-common
+    hostname: spark-master
+    command:
+      ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    environment:
+      SPARK_MASTER_HOST: spark-master
+      SPARK_MASTER_PORT: "7077"
+      SPARK_MASTER_WEBUI_PORT: "8080"
+    ports:
+      - 127.0.0.1:8080:8080
+
+  spark-worker-1:
+    <<: *spark-common
+    hostname: spark-worker-1
+    depends_on:
+      - spark-master
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.worker.Worker",
+        "spark://spark-master:7077",
+      ]
+    environment:
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: "1g"
+      SPARK_WORKER_WEBUI_PORT: "8081"
+
+  spark-worker-2:
+    <<: *spark-common
+    hostname: spark-worker-2
+    depends_on:
+      - spark-master
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.worker.Worker",
+        "spark://spark-master:7077",
+      ]
+    environment:
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: "1g"
+      SPARK_WORKER_WEBUI_PORT: "8082"
+
+  spark-worker-3:
+    <<: *spark-common
+    hostname: spark-worker-3
+    depends_on:
+      - spark-master
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.worker.Worker",
+        "spark://spark-master:7077",
+      ]
+    environment:
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: "1g"
+      SPARK_WORKER_WEBUI_PORT: "8083"
+
+  spark-history:
+    <<: *spark-common
+    hostname: spark-history
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.history.HistoryServer",
+      ]
+    environment:
+      SPARK_HISTORY_OPTS: "-Dspark.history.fs.logDirectory=file:/opt/spark/events"
+    ports:
+      - 127.0.0.1:18080:18080
+
+volumes:
+  spark-events:
