@@ -13,11 +13,20 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import TypedDict
 
 import duckdb
 
 MIN_PRICE_M2 = 100
 MAX_PRICE_M2 = 50_000
+MEDIAN_TOLERANCE = 1e-6
+
+
+class DuckDBReport(TypedDict):
+    duckdb_seconds: float
+    expected_rows: int
+    comparisons: dict[str, dict[str, int | float]]
+
 
 # Same rules as `price_per_m2` in scripts/exploration/databricks_trial_job.py.
 EXPECTED = """
@@ -63,13 +72,13 @@ def fetch_json(host: str, port: int, path: str) -> object | None:
         if resp.status != 200:
             return None
         return json.loads(resp.read().decode("utf-8"))
-    except OSError:
+    except (OSError, http.client.HTTPException, ValueError):
         return None
     finally:
         conn.close()
 
 
-def compare_outputs(dvf_path: Path, parquet_dirs: list[Path]) -> dict[str, object]:
+def compare_outputs(dvf_path: Path, parquet_dirs: list[Path]) -> DuckDBReport:
     """Compute DuckDB reference once and compare each Spark Parquet directory against it."""
     db = duckdb.connect()
     started = time.monotonic()
@@ -145,6 +154,17 @@ def history_executors() -> list[dict[str, object]]:
     return summaries
 
 
+def has_differences(comparisons: dict[str, dict[str, int | float]]) -> bool:
+    """Return True if any Parquet output diverges from the DuckDB reference."""
+    return any(
+        comp["missing"] > 0
+        or comp["sales_diff"] > 0
+        or comp["bad_codes"] > 0
+        or comp["max_median_diff"] > MEDIAN_TOLERANCE
+        for comp in comparisons.values()
+    )
+
+
 def main() -> None:
     if len(sys.argv) < 3:
         sys.stderr.write(
@@ -153,11 +173,14 @@ def main() -> None:
         raise SystemExit(2)
     dvf_path = Path(sys.argv[1])
     parquet_dirs = [Path(arg) for arg in sys.argv[2:]]
+    duckdb_report = compare_outputs(dvf_path, parquet_dirs)
     result = {
-        "duckdb": compare_outputs(dvf_path, parquet_dirs),
+        "duckdb": duckdb_report,
         "history": history_executors(),
     }
     sys.stdout.write(json.dumps(result, indent=2) + "\n")
+    if has_differences(duckdb_report["comparisons"]):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

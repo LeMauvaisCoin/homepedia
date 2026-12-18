@@ -83,10 +83,14 @@ et ~95 s bout en bout.)_
 ## Reproduire
 
 ```sh
-# 1. Démarrer le cluster (1 master + 3 workers + History Server)
+# 1. Créer le dossier de données avant de démarrer Docker (évite une création en root:root sous Linux)
+#    et y placer dvf.csv.gz (.cache/lem-80/dvf.csv.gz)
+mkdir -p .cache/lem-80
+
+# 2. Démarrer le cluster (1 master + 3 workers + History Server)
 docker compose -f scripts/validation/spark-cluster/compose.yaml up -d --build
 
-# 2. Placer dvf.csv.gz dans .cache/lem-80/dvf.csv.gz, puis lancer le job sur le cluster
+# 3. Lancer le job sur le cluster
 docker compose -f scripts/validation/spark-cluster/compose.yaml exec -T spark-master \
   /opt/spark/bin/spark-submit \
   --master spark://spark-master:7077 \
@@ -96,10 +100,10 @@ docker compose -f scripts/validation/spark-cluster/compose.yaml exec -T spark-ma
   --conf spark.sql.shuffle.partitions=24 \
   /jobs/databricks_trial_job.py /data/dvf.csv.gz /data/out-cluster 18
 
-# 3. Vérifier l'égalité avec DuckDB et lire les métriques du History Server
+# 4. Vérifier l'égalité avec DuckDB et lire les métriques du History Server
 uv run scripts/validation/verify_spark_cluster.py .cache/lem-80/dvf.csv.gz .cache/lem-80/out-cluster
 
-# 4. Spark UI : http://localhost:8080 (Master) et http://localhost:18080 (History Server)
-# 5. Arrêter le cluster
+# 5. Spark UI : http://localhost:8080 (Master) et http://localhost:18080 (History Server)
+# 6. Arrêter le cluster
 docker compose -f scripts/validation/spark-cluster/compose.yaml down
 ```
