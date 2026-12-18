@@ -49,18 +49,18 @@ SEISMIC_TRI_SILVER_SQL = """
 with records as (
   select
     'seismic' as register,
-    code_insee as source_code,
+    nullif(trim(code_insee), '') as source_code,
     try_cast(code_zone as int) as seismic_zone,
-    zone_sismicite as seismic_label,
+    nullif(trim(zone_sismicite), '') as seismic_label,
     cast(null as string) as tri_code
   from seismic
   union all
   select
     'tri' as register,
-    code_insee as source_code,
+    nullif(trim(code_insee), '') as source_code,
     cast(null as int) as seismic_zone,
     cast(null as string) as seismic_label,
-    code_national_tri as tri_code
+    nullif(trim(code_national_tri), '') as tri_code
   from tri
 )
 select
@@ -75,6 +75,13 @@ select
   case
     when r.source_code is null then 'missing_commune'
     when c.source_code is null then 'out_of_cog'
+    when r.register = 'seismic'
+      and (
+        r.seismic_zone is null
+        or r.seismic_zone not between 1 and 5
+        or r.seismic_label is null
+      ) then 'invalid_seismic'
+    when r.register = 'tri' and r.tri_code is null then 'missing_tri_code'
   end as exclusion
 from records r
 left join codes c on c.source_code = r.source_code
@@ -86,18 +93,38 @@ with communes as (
 ),
 kept as (
   select * from silver where exclusion is null
+),
+seismic_ranked as (
+  select
+    code,
+    seismic_zone,
+    seismic_label,
+    row_number() over (
+      partition by code
+      order by seismic_zone desc, seismic_label desc
+    ) as rn
+  from kept
+  where register = 'seismic'
+),
+tri_counts as (
+  select
+    code,
+    cast(count(distinct tri_code) as int) as tri_count
+  from kept
+  where register = 'tri'
+  group by code
 )
 select
   'commune' as level,
   t.code,
   2026 as year,
-  max(case when k.register = 'seismic' then k.seismic_zone end) as seismic_zone,
-  max(case when k.register = 'seismic' then k.seismic_label end) as seismic_label,
-  coalesce(max(case when k.register = 'tri' then true end), false) as in_flood_tri,
-  cast(count(distinct case when k.register = 'tri' then k.tri_code end) as int) as tri_count
+  s.seismic_zone,
+  s.seismic_label,
+  coalesce(tr.tri_count, 0) > 0 as in_flood_tri,
+  coalesce(tr.tri_count, 0) as tri_count
 from communes t
-left join kept k on k.code = t.code
-group by t.code
+left join seismic_ranked s on s.code = t.code and s.rn = 1
+left join tri_counts tr on tr.code = t.code
 """
 
 THEMES = {

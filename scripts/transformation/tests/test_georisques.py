@@ -27,6 +27,8 @@ def check_clay_risk() -> None:
                     ("49069", "100", "50.0", "50.0", "0.0", "0.0", "fort"),
                     # Out of COG excluded.
                     ("97501", "200", "0.0", "0.0", "0.0", "100.0", "nulle"),
+                    # Missing commune code excluded.
+                    (None, "50", "0.0", "0.0", "0.0", "100.0", "nulle"),
                 ],
             )
         },
@@ -38,7 +40,7 @@ def check_clay_risk() -> None:
         "01001": (596, 0.0, 100.0, 0.0, 0.0, "moyen"),
         "01002": (337, 8.3, 85.2, 3.3, 3.2, "moyen"),
     }, gold
-    assert reasons == {"kept": 2, "former_code": 1, "out_of_cog": 1}, reasons
+    assert reasons == {"kept": 2, "former_code": 1, "out_of_cog": 1, "missing_commune": 1}, reasons
 
 
 def check_seismic_tri() -> None:
@@ -49,9 +51,16 @@ def check_seismic_tri() -> None:
                 "code_insee code_zone zone_sismicite",
                 [
                     ("01001", "2", "2 - FAIBLE"),
+                    # Lower zone with larger label must not override zone 2's label.
+                    ("01001", "1", "TRES FAIBLE"),
+                    # Incomplete or out-of-range seismic rows excluded so zone and label stay valid.
+                    ("01002", "", "2 - FAIBLE"),
+                    ("01002", "0", "0 - INVALIDE"),
+                    ("01002", "3", None),
                     # Paris is indexed by arrondissement (75101..75120) in zonage_sismique.
                     ("75101", "1", "1 - TRES FAIBLE"),
                     ("97501", "1", "1 - TRES FAIBLE"),
+                    (None, "2", "2 - FAIBLE"),
                 ],
             ),
             "tri": (
@@ -59,8 +68,14 @@ def check_seismic_tri() -> None:
                 [
                     ("75056", "01IDF20160001"),
                     ("75056", "01IDF20160001"),
+                    # Second distinct TRI covering the same commune.
+                    ("75056", "01IDF20160002"),
                     # Former code resolves to current commune 49126.
                     ("49069", "01PDL20160002"),
+                    # TRI rows without a code must be excluded and keep in_flood_tri False.
+                    ("01002", None),
+                    ("01002", ""),
+                    (None, "01IDF20160099"),
                 ],
             ),
         },
@@ -72,9 +87,15 @@ def check_seismic_tri() -> None:
         "01001": (2, "2 - FAIBLE", False, 0),
         "01002": (None, None, False, 0),
         "49126": (None, None, True, 1),
-        "75056": (1, "1 - TRES FAIBLE", True, 1),
+        "75056": (1, "1 - TRES FAIBLE", True, 2),
     }, gold
-    assert reasons == {"kept": 5, "out_of_cog": 1}, reasons
+    assert reasons == {
+        "kept": 7,
+        "out_of_cog": 1,
+        "invalid_seismic": 3,
+        "missing_tri_code": 2,
+        "missing_commune": 2,
+    }, reasons
 
 
 def main() -> None:

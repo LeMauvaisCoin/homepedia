@@ -357,17 +357,24 @@ HANDLERS: dict[str, Callable[[BaseClient, str, str, Progress | None], list[Entry
 }
 
 
-PARTITIONED = ("dpe", "zonage")
+GEORISQUES_PARTITIONS = ("sismique", "tri")
+PARTITIONED = ("dpe", "georisques", "zonage")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
-    parser.add_argument("sources", nargs="+", help="source, or source:partition for dpe and zonage")
+    parser.add_argument(
+        "sources", nargs="+", help="source, or source:partition for dpe, georisques and zonage"
+    )
     parser.add_argument("--day", help="YYYYMMDD used in the dated keys, default today (UTC)")
     args = parser.parse_args()
     wanted = [source.partition(":")[::2] for source in args.sources]
     for name, only in wanted:
-        if name not in HANDLERS or (only and name not in PARTITIONED):
+        if (
+            name not in HANDLERS
+            or (only and name not in PARTITIONED)
+            or (name == "georisques" and only and only not in GEORISQUES_PARTITIONS)
+        ):
             parser.error(f"unknown source or partition: {name}:{only}".rstrip(":"))
     s3 = client()
     started = datetime.now(UTC)

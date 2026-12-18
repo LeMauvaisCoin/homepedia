@@ -61,7 +61,7 @@ les téléchargements.
 
 ## Périmètre au 1er décembre 2026
 
-33 sources, téléchargées chez leur producteur ou chez son hébergeur. Les
+34 sources, téléchargées chez leur producteur ou chez son hébergeur. Les
 adresses exactes sont dans `scripts/ingestion/sources.json` et `collect_paged.py`.
 
 | Origine                        | Nombre | Sources                                                                                       | Accès                |
@@ -71,9 +71,10 @@ adresses exactes sont dans `scripts/ingestion/sources.json` et `collect_paged.py
 | Ministère de l'Écologie (SDES) | 3      | Sitadel, RPLS, Corine Land Cover                                                              | API DiDo, fichiers   |
 | Éducation nationale            | 3      | IPS écoles, IPS collèges, indicateurs des lycées                                              | Exports Opendatasoft |
 | Géoportail de l'urbanisme      | 2      | Règlements PLU, zonage                                                                        | API paginée, WFS     |
-| Géorisques                     | 2      | Gaspar, rapport de risques par commune                                                        | Fichier, API paginée |
+| Géorisques                     | 2      | Gaspar, zonage sismique et TRI                                                                | Fichier, API paginée |
 | Etalab (hors data.gouv.fr)     | 2      | BAN, contours administratifs                                                                  | Fichiers             |
 | ADEME                          | 1      | DPE des logements existants                                                                   | API paginée          |
+| ClimaScore / BRGM              | 1      | Retrait-gonflement des argiles (`rga`)                                                        | Fichier              |
 | DREES                          | 1      | APL aux médecins généralistes                                                                 | Fichier              |
 | Agence ORE                     | 1      | Consommation d'électricité et de gaz par commune                                              | Fichier              |
 
