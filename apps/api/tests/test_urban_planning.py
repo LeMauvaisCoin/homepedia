@@ -1,10 +1,15 @@
+from collections.abc import AsyncIterator, Iterator
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
 
-from homepedia_api.db import get_connection
+from homepedia_api.db import create_database_engine, get_connection
 from homepedia_api.main import create_app
 from homepedia_api.repositories import urban_planning
+from homepedia_api.settings import get_settings
 from homepedia_api.urban_planning_models import Passage
 
 
@@ -146,3 +151,188 @@ def test_searches_the_regulations_only(app: FastAPI, monkeypatch: pytest.MonkeyP
 
     assert response.json()["total"] == 0
     assert corpus.pipelines[0][0]["$match"]["kind"] == "plu"
+
+
+def test_zones_rejects_invalid_query_parameters(offline_client: TestClient) -> None:
+    assert (
+        offline_client.get("/v1/urban-planning/zones", params={"commune": "1053"}).status_code
+        == 422
+    )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones", params={"commune": "01053", "zone_type": "INVALID"}
+        ).status_code
+        == 422
+    )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones", params={"commune": "01053", "simplify_tolerance": 0.5}
+        ).status_code
+        == 422
+    )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones",
+            params={"commune": "01053", "include_geometry": True, "limit": 26},
+        ).status_code
+        == 422
+    )
+    assert (
+        offline_client.get(
+            "/v1/urban-planning/zones",
+            params={
+                "commune": "01053",
+                "include_geometry": True,
+                "simplify_tolerance": 0,
+                "limit": 11,
+            },
+        ).status_code
+        == 422
+    )
+
+
+@pytest.fixture
+def published_zones_client() -> Iterator[TestClient]:
+    app = create_app()
+
+    async def get_test_connection() -> AsyncIterator[AsyncConnection]:
+        engine = create_database_engine(get_settings().sqlalchemy_url)
+        try:
+            async with engine.connect() as connection:
+                await connection.execute(
+                    text("""
+                    with pub as (
+                        insert into public.publications
+                            (scope, geography_version, status, published_at)
+                        values ('zoning', 'cog-2025', 'published', now())
+                        returning id
+                    ),
+                    dataset as (
+                        insert into public.datasets
+                            (source_code, version, collected_at, bronze_prefix)
+                        values ('gpu-zonage', 'fixture-zoning-2026', now(), 'test/zoning')
+                        returning id
+                    ),
+                    linked as (
+                        insert into public.publication_datasets (publication_id, dataset_id)
+                        select pub.id, dataset.id from pub cross join dataset
+                    )
+                    insert into public.urban_zones
+                        (publication_id, gid, plan, geography_version, level, commune_code,
+                         label, description, zone_type, validated_on, geometry)
+                    select pub.id, gid, plan, 'cog-2025', 'commune', commune_code,
+                           label, description, zone_type, validated_on,
+                           extensions.st_geomfromtext(wkt, 4326)
+                    from pub
+                    cross join (
+                        values
+                            (
+                                1, '200046977_PLUI_20261103', '01053', 'UA', 'Centre urbain', 'U',
+                                date '2025-06-23',
+                                'MULTIPOLYGON(((5.24 46.20, 5.25 46.20, 5.25 46.21, '
+                                || '5.24 46.21, 5.24 46.20)))'
+                            ),
+                            (
+                                2, '200046977_PLUI_20261103', '01053', 'UA',
+                                'Centre urbain nord', 'U', date '2025-06-23',
+                                'MULTIPOLYGON(((5.25 46.20, 5.26 46.20, 5.26 46.21, '
+                                || '5.25 46.21, 5.25 46.20)))'
+                            ),
+                            (
+                                3, '200046977_PLUI_20261103', '01053', 'N', 'Zone naturelle', 'N',
+                                date '2025-06-23',
+                                'MULTIPOLYGON(((5.26 46.20, 5.28 46.20, 5.28 46.22, '
+                                || '5.26 46.22, 5.26 46.20)))'
+                            ),
+                            (
+                                4, 'DU_69123', '69123', 'UB', 'Quartier mixte', 'U',
+                                date '2025-01-10',
+                                'MULTIPOLYGON(((4.83 45.75, 4.84 45.75, 4.84 45.76, '
+                                || '4.83 45.76, 4.83 45.75)))'
+                            )
+                    ) as v(gid, plan, commune_code, label, description,
+                           zone_type, validated_on, wkt)
+                """)
+                )
+                yield connection
+        finally:
+            await engine.dispose()
+
+    app.dependency_overrides[get_connection] = get_test_connection
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.mark.integration
+def test_zones_returns_empty_page_when_unpublished(database_client: TestClient) -> None:
+    response = database_client.get("/v1/urban-planning/zones", params={"commune": "01053"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload == {
+        "commune": "01053",
+        "items": [],
+        "summary": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0,
+        "publication": None,
+    }
+
+
+@pytest.mark.integration
+def test_zones_lists_summary_filters_and_optional_geojson_without_mongodb(
+    published_zones_client: TestClient,
+) -> None:
+    # Works even without MongoDB configured.
+    response = published_zones_client.get(
+        "/v1/urban-planning/zones",
+        params={"commune": "01053", "zone_type": "U", "limit": 1, "offset": 0},
+    )
+
+    assert response.status_code == 200
+    page = response.json()
+    assert page["commune"] == "01053"
+    assert page["total"] == 2
+    assert len(page["items"]) == 1
+    assert page["items"][0]["label"] == "UA"
+    assert page["items"][0]["document_plan"] == "DU_200046977"
+    assert page["items"][0]["area_ha"] > 50
+    assert page["items"][0]["geometry"] is None
+    assert page["publication"]["datasets"][0]["version"] == "fixture-zoning-2026"
+    # Summary covers all zones in the commune regardless of pagination and zone_type filter.
+    assert [
+        (entry["zone_type"], entry["label"], entry["zones_count"]) for entry in page["summary"]
+    ] == [
+        ("N", "N", 1),
+        ("U", "UA", 2),
+    ]
+
+    with_geom = published_zones_client.get(
+        "/v1/urban-planning/zones",
+        params={
+            "commune": "01053",
+            "label": "N",
+            "include_geometry": True,
+            "simplify_tolerance": 0.0001,
+        },
+    )
+    assert with_geom.status_code == 200
+    geom_page = with_geom.json()
+    assert geom_page["total"] == 1
+    geometry = geom_page["items"][0]["geometry"]
+    assert geometry is not None
+    assert geometry["type"] in ("Polygon", "MultiPolygon")
+    assert geometry["coordinates"]
+
+    unsimplified = published_zones_client.get(
+        "/v1/urban-planning/zones",
+        params={
+            "commune": "69123",
+            "include_geometry": True,
+            "simplify_tolerance": 0,
+            "limit": 10,
+        },
+    )
+    assert unsimplified.status_code == 200
+    assert unsimplified.json()["items"][0]["geometry"]["type"] == "MultiPolygon"

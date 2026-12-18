@@ -27,6 +27,14 @@
                 "type": "null"
               }
             ]
+          },
+          "themes": {
+            "description": "All published indicator themes, their active publications, metadata and indicator codes (full definitions are in `indicators`).",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueTheme"
+            },
+            "title": "Themes",
+            "type": "array"
           }
         },
         "required": [
@@ -36,6 +44,160 @@
           "limits"
         ],
         "title": "Catalogue",
+        "type": "object"
+      },
+      "CatalogueTheme": {
+        "description": "Compact theme summary in `/v1/catalogue` referencing definitions in `indicators`.",
+        "properties": {
+          "category": {
+            "description": "Functional category grouping related themes.",
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "examples": [
+              "demographics"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Extra breakdown dimensions beyond territory and year.",
+            "examples": [
+              [
+                "dwelling_type",
+                "sale_type"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "indicator_codes": {
+            "description": "Codes of the indicators belonging to this theme (detailed in `indicators`).",
+            "examples": [
+              [
+                "median_living_standard",
+                "poverty_rate"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Indicator Codes",
+            "type": "array"
+          },
+          "label": {
+            "description": "Display label for the theme.",
+            "examples": [
+              "Revenus et pauvreté (Filosofi)"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "levels": {
+            "description": "Geographic levels published for this theme.",
+            "examples": [
+              [
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ]
+            ],
+            "items": {
+              "enum": [
+                "national",
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ],
+              "type": "string"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "limits": {
+            "description": "Known coverage limits and interpretation caveats.",
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "description": "Methodology note for this theme.",
+            "title": "Method",
+            "type": "string"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current active publication in the active geography vintage, or null."
+          },
+          "theme": {
+            "description": "Stable theme identifier.",
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "examples": [
+              "income"
+            ],
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "label",
+          "category",
+          "levels",
+          "dimensions",
+          "publication",
+          "indicator_codes",
+          "method",
+          "limits"
+        ],
+        "title": "CatalogueTheme",
         "type": "object"
       },
       "CollectionPublication": {
@@ -616,6 +778,57 @@
         "title": "ExplorerSelection",
         "type": "object"
       },
+      "GeoJsonGeometry": {
+        "description": "WGS 84 GeoJSON polygonal geometry.",
+        "properties": {
+          "coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Coordinates"
+          },
+          "type": {
+            "enum": [
+              "Polygon",
+              "MultiPolygon"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "GeoJsonGeometry",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1057,6 +1270,49 @@
           "status"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "PublicationInfo": {
+        "description": "Provenance metadata for an active publication.",
+        "properties": {
+          "datasets": {
+            "description": "Bronze dataset versions used to compute this publication.",
+            "items": {
+              "$ref": "#/components/schemas/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "description": "Official geographic code vintage.",
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "description": "Published release identifier.",
+            "examples": [
+              "42"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "UTC timestamp when the publication went live.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "datasets"
+        ],
+        "title": "PublicationInfo",
         "type": "object"
       },
       "QueuedCollection": {
@@ -1552,6 +1808,708 @@
         "title": "TerritoryPage",
         "type": "object"
       },
+      "TerritoryProfile": {
+        "description": "Multi-theme profile aggregating published indicators for a single territory.",
+        "properties": {
+          "territory": {
+            "$ref": "#/components/schemas/Territory"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryThemeEntry"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Requested year filter, or null when each theme uses its latest year.",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "territory",
+          "year",
+          "themes"
+        ],
+        "title": "TerritoryProfile",
+        "type": "object"
+      },
+      "TerritoryThemeEntry": {
+        "description": "Latest (or requested-year) observations for one theme on a territory profile.",
+        "properties": {
+          "category": {
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limits": {
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "observations": {
+            "description": "Observations for this territory and year (one entry per dimension slice).",
+            "items": {
+              "$ref": "#/components/schemas/ThemeObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "`available` when at least one observation exists, `missing` when the theme is published but has no row for this territory or year, `unpublished` when no active publication exists.",
+            "enum": [
+              "available",
+              "missing",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theme": {
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observation year returned for this theme, or null if unavailable.",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "theme",
+          "label",
+          "category",
+          "status",
+          "year",
+          "observations",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "TerritoryThemeEntry",
+        "type": "object"
+      },
+      "ThemeComparison": {
+        "description": "Side-by-side comparison of two to four communes on a single indicator theme.",
+        "properties": {
+          "dimensions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Effective dimension slice shared by every row in the comparison.",
+            "title": "Dimensions",
+            "type": "object"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeComparisonRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limits": {
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme": {
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "theme",
+          "items",
+          "year",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "ThemeComparison",
+        "type": "object"
+      },
+      "ThemeComparisonRow": {
+        "description": "Comparison entry for one commune in the requested order.",
+        "properties": {
+          "observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemeObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "`available` when published, `low_count` when sample-size thresholds hide summary statistics, or `missing` when no observation exists for the shared criteria.",
+            "enum": [
+              "available",
+              "low_count",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "territory": {
+            "$ref": "#/components/schemas/Territory"
+          }
+        },
+        "required": [
+          "territory",
+          "observation",
+          "status"
+        ],
+        "title": "ThemeComparisonRow",
+        "type": "object"
+      },
+      "ThemeIndicatorPage": {
+        "description": "Paginated observations of one indicator theme with provenance and definitions.",
+        "properties": {
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeObservation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "limits": {
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme": {
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "total": {
+            "description": "Total number of observations matching the filters.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "theme",
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "ThemeIndicatorPage",
+        "type": "object"
+      },
+      "ThemeList": {
+        "description": "Catalogue of all published indicator themes.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ThemeList",
+        "type": "object"
+      },
+      "ThemeObservation": {
+        "description": "Single published indicator observation for a territory, year and dimension slice.",
+        "properties": {
+          "code": {
+            "description": "Official geographic code, kept as a string (leading zeros).",
+            "examples": [
+              "01053"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "dimensions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra breakdown dimensions (empty for non-dimensional themes).",
+            "examples": [
+              {
+                "segment": "flat"
+              }
+            ],
+            "title": "Dimensions",
+            "type": "object"
+          },
+          "level": {
+            "description": "Geographic level of the observation.",
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Indicator values keyed by indicator code. Null means withheld or absent, never substituted with zero.",
+            "examples": [
+              {
+                "median_living_standard": 22500.0,
+                "poverty_rate": 14.2
+              }
+            ],
+            "title": "Values",
+            "type": "object"
+          },
+          "year": {
+            "description": "Reference year of the observation.",
+            "examples": [
+              2025
+            ],
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "year",
+          "values"
+        ],
+        "title": "ThemeObservation",
+        "type": "object"
+      },
+      "ThemePublication": {
+        "description": "Active publication for an indicator theme, including covered years.",
+        "properties": {
+          "datasets": {
+            "description": "Bronze dataset versions used to compute this publication.",
+            "items": {
+              "$ref": "#/components/schemas/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "description": "Official geographic code vintage.",
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "description": "Published release identifier.",
+            "examples": [
+              "42"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "UTC timestamp when the publication went live.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with observations in this publication, newest first.",
+            "examples": [
+              [
+                2025,
+                2024
+              ]
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "datasets",
+          "years"
+        ],
+        "title": "ThemePublication",
+        "type": "object"
+      },
+      "ThemeSummary": {
+        "description": "Metadata, coverage and active publication for one indicator theme.",
+        "properties": {
+          "category": {
+            "description": "Functional category grouping related themes.",
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "examples": [
+              "demographics"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Extra breakdown dimensions beyond territory and year.",
+            "examples": [
+              [
+                "dwelling_type",
+                "sale_type"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "indicators": {
+            "description": "Indicator definitions, units and sources belonging to this theme.",
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "label": {
+            "description": "Display label for the theme.",
+            "examples": [
+              "Revenus et pauvreté (Filosofi)"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "levels": {
+            "description": "Geographic levels published for this theme.",
+            "examples": [
+              [
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ]
+            ],
+            "items": {
+              "enum": [
+                "national",
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ],
+              "type": "string"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "limits": {
+            "description": "Known coverage limits and interpretation caveats.",
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "description": "Methodology note for this theme.",
+            "title": "Method",
+            "type": "string"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current active publication in the active geography vintage, or null."
+          },
+          "theme": {
+            "description": "Stable theme identifier.",
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "examples": [
+              "income"
+            ],
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "label",
+          "category",
+          "levels",
+          "dimensions",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "ThemeSummary",
+        "type": "object"
+      },
       "UrbanPlanningCoverage": {
         "description": "What the published regulations cover, for France or for one commune.",
         "properties": {
@@ -1627,6 +2585,230 @@
           "passage_methods"
         ],
         "title": "UrbanPlanningCoverage",
+        "type": "object"
+      },
+      "UrbanZone": {
+        "description": "Published local urban plan zoning polygon from PostGIS.",
+        "properties": {
+          "area_ha": {
+            "description": "Polygon area in hectares computed on the WGS 84 spheroid.",
+            "examples": [
+              12.45
+            ],
+            "title": "Area Ha",
+            "type": "number"
+          },
+          "commune_code": {
+            "description": "Official commune code containing the polygon.",
+            "examples": [
+              "01053"
+            ],
+            "title": "Commune Code",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional description from the zoning layer.",
+            "title": "Description"
+          },
+          "document_plan": {
+            "description": "Géoportail de l'Urbanisme partition matching `/v1/urban-planning/passages`.",
+            "examples": [
+              "DU_200046977"
+            ],
+            "title": "Document Plan",
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJsonGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WGS 84 GeoJSON geometry, present only when `include_geometry` is true."
+          },
+          "gid": {
+            "description": "Polygon identifier within the zoning publication.",
+            "examples": [
+              1
+            ],
+            "title": "Gid",
+            "type": "integer"
+          },
+          "label": {
+            "description": "Zone label in the plan.",
+            "examples": [
+              "UA"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "plan": {
+            "description": "Plan identifier as published in the zoning layer.",
+            "examples": [
+              "200046977_PLUI_20261103"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "validated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validation date of the plan, if provided.",
+            "title": "Validated On"
+          },
+          "zone_type": {
+            "description": "CNIG zoning category.",
+            "enum": [
+              "U",
+              "AUc",
+              "AUs",
+              "A",
+              "Ah",
+              "N",
+              "Nh"
+            ],
+            "title": "Zone Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gid",
+          "plan",
+          "document_plan",
+          "commune_code",
+          "label",
+          "description",
+          "zone_type",
+          "validated_on",
+          "area_ha"
+        ],
+        "title": "UrbanZone",
+        "type": "object"
+      },
+      "UrbanZonePage": {
+        "description": "Paginated zoning polygons and full label/type summary for a commune.",
+        "properties": {
+          "commune": {
+            "description": "Requested commune code.",
+            "examples": [
+              "01053"
+            ],
+            "title": "Commune",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UrbanZone"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Active zoning publication metadata, or null when unpublished."
+          },
+          "summary": {
+            "description": "Distinct zone labels and types in the commune, independent of pagination.",
+            "items": {
+              "$ref": "#/components/schemas/UrbanZoneSummary"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "total": {
+            "description": "Total number of zones matching the filters.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commune",
+          "items",
+          "summary",
+          "total",
+          "limit",
+          "offset",
+          "publication"
+        ],
+        "title": "UrbanZonePage",
+        "type": "object"
+      },
+      "UrbanZoneSummary": {
+        "description": "Aggregated summary of a zone label and type within a commune.",
+        "properties": {
+          "label": {
+            "description": "Zone label in the plan.",
+            "examples": [
+              "UA"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "total_area_ha": {
+            "description": "Combined spheroidal area in hectares.",
+            "title": "Total Area Ha",
+            "type": "number"
+          },
+          "zone_type": {
+            "description": "CNIG zoning category.",
+            "enum": [
+              "U",
+              "AUc",
+              "AUs",
+              "A",
+              "Ah",
+              "N",
+              "Nh"
+            ],
+            "title": "Zone Type",
+            "type": "string"
+          },
+          "zones_count": {
+            "description": "Number of polygons for this label and category.",
+            "title": "Zones Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "zone_type",
+          "zones_count",
+          "total_area_ha"
+        ],
+        "title": "UrbanZoneSummary",
         "type": "object"
       },
       "ValidationError": {
@@ -3721,6 +4903,823 @@
         ]
       }
     },
+    "/v1/territories/{level}/{code}/profile": {
+      "get": {
+        "description": "Aggregates the latest published observations (or a requested year) across all 29 indicator themes, or a filtered subset of themes, for one territory in the current geography.",
+        "operationId": "getTerritoryProfile",
+        "parameters": [
+          {
+            "description": "Geographic level.",
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "description": "Geographic level.",
+              "enum": [
+                "national",
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ],
+              "examples": [
+                "commune"
+              ],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Official geographic code, kept as a string.",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "Official geographic code, kept as a string.",
+              "examples": [
+                "01053"
+              ],
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9]+$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional subset of themes to include. Defaults to all themes.",
+            "in": "query",
+            "name": "themes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "sales",
+                      "rents",
+                      "income",
+                      "population",
+                      "employment",
+                      "housing",
+                      "energy",
+                      "vacancy",
+                      "condominiums",
+                      "construction",
+                      "social_housing",
+                      "businesses",
+                      "business_creations",
+                      "facilities",
+                      "primary_schools",
+                      "middle_schools",
+                      "high_schools",
+                      "medical_access",
+                      "fibre",
+                      "crime",
+                      "risks",
+                      "clay_risk",
+                      "seismic_tri",
+                      "radon",
+                      "water",
+                      "coastline",
+                      "consumption",
+                      "land_cover",
+                      "addresses"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 29,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional subset of themes to include. Defaults to all themes.",
+              "examples": [
+                [
+                  "income",
+                  "risks"
+                ]
+              ],
+              "title": "Themes"
+            }
+          },
+          {
+            "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerritoryProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get the complete multi-theme indicator profile for a territory",
+        "tags": [
+          "territories"
+        ]
+      }
+    },
+    "/v1/themes": {
+      "get": {
+        "description": "Returns all 29 indicator themes with their categories, supported geographic levels, dimensions, indicator definitions, sources, methods, limits and active publications.",
+        "operationId": "listThemes",
+        "parameters": [
+          {
+            "description": "Optional functional category filter.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "market",
+                    "demographics",
+                    "housing",
+                    "economy",
+                    "services",
+                    "environment_risks",
+                    "territory"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional functional category filter.",
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List all published indicator themes and their active publications",
+        "tags": [
+          "themes"
+        ]
+      }
+    },
+    "/v1/themes/{theme}/comparison": {
+      "get": {
+        "description": "Compares two to four distinct communes on the same year and dimension slice in the requested order, preserving missing and withheld values without substituting zero.",
+        "operationId": "compareThemeCommunes",
+        "parameters": [
+          {
+            "description": "Indicator theme code.",
+            "in": "path",
+            "name": "theme",
+            "required": true,
+            "schema": {
+              "description": "Indicator theme code.",
+              "enum": [
+                "sales",
+                "rents",
+                "income",
+                "population",
+                "employment",
+                "housing",
+                "energy",
+                "vacancy",
+                "condominiums",
+                "construction",
+                "social_housing",
+                "businesses",
+                "business_creations",
+                "facilities",
+                "primary_schools",
+                "middle_schools",
+                "high_schools",
+                "medical_access",
+                "fibre",
+                "crime",
+                "risks",
+                "clay_risk",
+                "seismic_tri",
+                "radon",
+                "water",
+                "coastline",
+                "consumption",
+                "land_cover",
+                "addresses"
+              ],
+              "examples": [
+                "income"
+              ],
+              "title": "Theme",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Two to four distinct commune codes to compare in the requested order.",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "Two to four distinct commune codes to compare in the requested order.",
+              "examples": [
+                [
+                  "01053",
+                  "69123"
+                ]
+              ],
+              "items": {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 2,
+              "title": "Codes",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Year shared by all communes. Defaults to the latest published year.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Year shared by all communes. Defaults to the latest published year.",
+              "title": "Year"
+            }
+          },
+          {
+            "description": "Dwelling type breakdown for `sales` and `energy` (defaults to `Appartement`).",
+            "in": "query",
+            "name": "dwelling_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Maison",
+                    "Appartement"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dwelling type breakdown for `sales` and `energy` (defaults to `Appartement`).",
+              "title": "Dwelling Type"
+            }
+          },
+          {
+            "description": "Sale type breakdown for `sales` (defaults to `Vente`).",
+            "in": "query",
+            "name": "sale_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Vente",
+                    "VEFA"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sale type breakdown for `sales` (defaults to `Vente`).",
+              "title": "Sale Type"
+            }
+          },
+          {
+            "description": "Rent segment breakdown for `rents` (defaults to `flat`).",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "flat",
+                    "flat_1_2_rooms",
+                    "flat_3_rooms_plus",
+                    "house"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rent segment breakdown for `rents` (defaults to `flat`).",
+              "title": "Segment"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Compare two to four communes on any indicator theme",
+        "tags": [
+          "themes"
+        ]
+      }
+    },
+    "/v1/themes/{theme}/indicators": {
+      "get": {
+        "description": "Returns paginated observations for the requested theme from its active publication, with dynamic sorting restricted to the theme's columns and full provenance.",
+        "operationId": "listThemeIndicators",
+        "parameters": [
+          {
+            "description": "Indicator theme code.",
+            "in": "path",
+            "name": "theme",
+            "required": true,
+            "schema": {
+              "description": "Indicator theme code.",
+              "enum": [
+                "sales",
+                "rents",
+                "income",
+                "population",
+                "employment",
+                "housing",
+                "energy",
+                "vacancy",
+                "condominiums",
+                "construction",
+                "social_housing",
+                "businesses",
+                "business_creations",
+                "facilities",
+                "primary_schools",
+                "middle_schools",
+                "high_schools",
+                "medical_access",
+                "fibre",
+                "crime",
+                "risks",
+                "clay_risk",
+                "seismic_tri",
+                "radon",
+                "water",
+                "coastline",
+                "consumption",
+                "land_cover",
+                "addresses"
+              ],
+              "examples": [
+                "income"
+              ],
+              "title": "Theme",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Geographic level filter.",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "national",
+                    "region",
+                    "departement",
+                    "commune",
+                    "arrondissement"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Geographic level filter.",
+              "title": "Level"
+            }
+          },
+          {
+            "description": "Single territory code filter.",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "minLength": 1,
+                  "pattern": "^[a-zA-Z0-9]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Single territory code filter.",
+              "examples": [
+                "01053"
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "description": "Repeatable list of up to 100 territory codes.",
+            "in": "query",
+            "name": "codes",
+            "required": false,
+            "schema": {
+              "description": "Repeatable list of up to 100 territory codes.",
+              "examples": [
+                [
+                  "01053",
+                  "69123"
+                ]
+              ],
+              "items": {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Codes",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Reference year filter.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reference year filter.",
+              "examples": [
+                2025
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "description": "Dwelling type breakdown (supported by `sales` and `energy`).",
+            "in": "query",
+            "name": "dwelling_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Maison",
+                    "Appartement"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dwelling type breakdown (supported by `sales` and `energy`).",
+              "title": "Dwelling Type"
+            }
+          },
+          {
+            "description": "Sale type breakdown (supported by `sales`).",
+            "in": "query",
+            "name": "sale_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Vente",
+                    "VEFA"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sale type breakdown (supported by `sales`).",
+              "title": "Sale Type"
+            }
+          },
+          {
+            "description": "Rent market segment breakdown (supported by `rents`).",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "flat",
+                    "flat_1_2_rooms",
+                    "flat_3_rooms_plus",
+                    "house"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rent market segment breakdown (supported by `rents`).",
+              "title": "Segment"
+            }
+          },
+          {
+            "description": "Sort field: `year`, `code`, or an indicator code of the requested theme.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "year",
+              "description": "Sort field: `year`, `code`, or an indicator code of the requested theme.",
+              "examples": [
+                "year"
+              ],
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction (`asc` or `desc`).",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "description": "Sort direction (`asc` or `desc`).",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeIndicatorPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List published indicator observations for any theme",
+        "tags": [
+          "themes"
+        ]
+      }
+    },
     "/v1/urban-planning/coverage": {
       "get": {
         "operationId": "getUrbanPlanningCoverage",
@@ -3962,6 +5961,177 @@
           }
         },
         "summary": "Search the passages of the PLU regulations that apply to a commune",
+        "tags": [
+          "urban planning"
+        ]
+      }
+    },
+    "/v1/urban-planning/zones": {
+      "get": {
+        "description": "Returns paginated PLU/PLUi zoning polygons for a commune, with an optional simplified WGS 84 GeoJSON geometry and a full summary of distinct zone labels and types. Backed by PostgreSQL/PostGIS; does not require MongoDB.",
+        "operationId": "listUrbanPlanningZones",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Official commune code whose published zoning polygons are queried.",
+            "in": "query",
+            "name": "commune",
+            "required": true,
+            "schema": {
+              "description": "Official commune code whose published zoning polygons are queried.",
+              "examples": [
+                "01053"
+              ],
+              "pattern": "^(?:\\d{5}|2[AB]\\d{3})$",
+              "title": "Commune",
+              "type": "string"
+            }
+          },
+          {
+            "description": "CNIG zoning category (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`).",
+            "in": "query",
+            "name": "zone_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "U",
+                    "AUc",
+                    "AUs",
+                    "A",
+                    "Ah",
+                    "N",
+                    "Nh"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CNIG zoning category (`U`, `AUc`, `AUs`, `A`, `Ah`, `N`, `Nh`).",
+              "title": "Zone Type"
+            }
+          },
+          {
+            "description": "Exact zone label in the plan (for example `UA` or `UA1`).",
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact zone label in the plan (for example `UA` or `UA1`).",
+              "examples": [
+                "UA"
+              ],
+              "title": "Label"
+            }
+          },
+          {
+            "description": "Include WGS 84 GeoJSON geometry for each returned zone. Limits page size to at most 25 zones (or 10 when `simplify_tolerance` is 0).",
+            "in": "query",
+            "name": "include_geometry",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Include WGS 84 GeoJSON geometry for each returned zone. Limits page size to at most 25 zones (or 10 when `simplify_tolerance` is 0).",
+              "title": "Include Geometry",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied when `include_geometry` is true. Set to `0` to disable simplification (max 10 zones).",
+            "in": "query",
+            "name": "simplify_tolerance",
+            "required": false,
+            "schema": {
+              "default": 0.0001,
+              "description": "PostGIS ST_SimplifyPreserveTopology tolerance in degrees (WGS 84) applied when `include_geometry` is true. Set to `0` to disable simplification (max 10 zones).",
+              "maximum": 0.01,
+              "minimum": 0.0,
+              "title": "Simplify Tolerance",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanZonePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List published PostGIS urban planning zones for a commune",
         "tags": [
           "urban planning"
         ]

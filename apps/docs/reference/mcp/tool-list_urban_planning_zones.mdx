@@ -1,0 +1,451 @@
+---
+title: "list_urban_planning_zones"
+---
+
+List published PostGIS urban planning zones and zone summaries for a commune.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "commune": "01053",
+    "include_geometry": false,
+    "limit": 10
+  },
+  "name": "list_urban_planning_zones"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "List published PostGIS urban planning zones and zone summaries for a commune.",
+  "inputSchema": {
+    "properties": {
+      "commune": {
+        "pattern": "^(?:\\d{5}|2[AB]\\d{3})$",
+        "title": "Commune",
+        "type": "string"
+      },
+      "include_geometry": {
+        "default": false,
+        "title": "Include Geometry",
+        "type": "boolean"
+      },
+      "label": {
+        "anyOf": [
+          {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Label"
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "simplify_tolerance": {
+        "default": 0.0001,
+        "maximum": 0.01,
+        "minimum": 0.0,
+        "title": "Simplify Tolerance",
+        "type": "number"
+      },
+      "zone_type": {
+        "anyOf": [
+          {
+            "enum": [
+              "U",
+              "AUc",
+              "AUs",
+              "A",
+              "Ah",
+              "N",
+              "Nh"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Zone Type"
+      }
+    },
+    "required": [
+      "commune"
+    ],
+    "title": "list_urban_planning_zonesArguments",
+    "type": "object"
+  },
+  "name": "list_urban_planning_zones",
+  "outputSchema": {
+    "$defs": {
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "GeoJsonGeometry": {
+        "description": "WGS 84 GeoJSON polygonal geometry.",
+        "properties": {
+          "coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Coordinates"
+          },
+          "type": {
+            "enum": [
+              "Polygon",
+              "MultiPolygon"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "GeoJsonGeometry",
+        "type": "object"
+      },
+      "PublicationInfo": {
+        "description": "Provenance metadata for an active publication.",
+        "properties": {
+          "datasets": {
+            "description": "Bronze dataset versions used to compute this publication.",
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "description": "Official geographic code vintage.",
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "description": "Published release identifier.",
+            "examples": [
+              "42"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "UTC timestamp when the publication went live.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "datasets"
+        ],
+        "title": "PublicationInfo",
+        "type": "object"
+      },
+      "UrbanZone": {
+        "description": "Published local urban plan zoning polygon from PostGIS.",
+        "properties": {
+          "area_ha": {
+            "description": "Polygon area in hectares computed on the WGS 84 spheroid.",
+            "examples": [
+              12.45
+            ],
+            "title": "Area Ha",
+            "type": "number"
+          },
+          "commune_code": {
+            "description": "Official commune code containing the polygon.",
+            "examples": [
+              "01053"
+            ],
+            "title": "Commune Code",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional description from the zoning layer.",
+            "title": "Description"
+          },
+          "document_plan": {
+            "description": "Géoportail de l'Urbanisme partition matching `/v1/urban-planning/passages`.",
+            "examples": [
+              "DU_200046977"
+            ],
+            "title": "Document Plan",
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GeoJsonGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "WGS 84 GeoJSON geometry, present only when `include_geometry` is true."
+          },
+          "gid": {
+            "description": "Polygon identifier within the zoning publication.",
+            "examples": [
+              1
+            ],
+            "title": "Gid",
+            "type": "integer"
+          },
+          "label": {
+            "description": "Zone label in the plan.",
+            "examples": [
+              "UA"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "plan": {
+            "description": "Plan identifier as published in the zoning layer.",
+            "examples": [
+              "200046977_PLUI_20261103"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "validated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validation date of the plan, if provided.",
+            "title": "Validated On"
+          },
+          "zone_type": {
+            "description": "CNIG zoning category.",
+            "enum": [
+              "U",
+              "AUc",
+              "AUs",
+              "A",
+              "Ah",
+              "N",
+              "Nh"
+            ],
+            "title": "Zone Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gid",
+          "plan",
+          "document_plan",
+          "commune_code",
+          "label",
+          "description",
+          "zone_type",
+          "validated_on",
+          "area_ha"
+        ],
+        "title": "UrbanZone",
+        "type": "object"
+      },
+      "UrbanZoneSummary": {
+        "description": "Aggregated summary of a zone label and type within a commune.",
+        "properties": {
+          "label": {
+            "description": "Zone label in the plan.",
+            "examples": [
+              "UA"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "total_area_ha": {
+            "description": "Combined spheroidal area in hectares.",
+            "title": "Total Area Ha",
+            "type": "number"
+          },
+          "zone_type": {
+            "description": "CNIG zoning category.",
+            "enum": [
+              "U",
+              "AUc",
+              "AUs",
+              "A",
+              "Ah",
+              "N",
+              "Nh"
+            ],
+            "title": "Zone Type",
+            "type": "string"
+          },
+          "zones_count": {
+            "description": "Number of polygons for this label and category.",
+            "title": "Zones Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "zone_type",
+          "zones_count",
+          "total_area_ha"
+        ],
+        "title": "UrbanZoneSummary",
+        "type": "object"
+      }
+    },
+    "description": "Paginated zoning polygons and full label/type summary for a commune.",
+    "properties": {
+      "commune": {
+        "description": "Requested commune code.",
+        "examples": [
+          "01053"
+        ],
+        "title": "Commune",
+        "type": "string"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/UrbanZone"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "limit": {
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "title": "Offset",
+        "type": "integer"
+      },
+      "publication": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PublicationInfo"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Active zoning publication metadata, or null when unpublished."
+      },
+      "summary": {
+        "description": "Distinct zone labels and types in the commune, independent of pagination.",
+        "items": {
+          "$ref": "#/$defs/UrbanZoneSummary"
+        },
+        "title": "Summary",
+        "type": "array"
+      },
+      "total": {
+        "description": "Total number of zones matching the filters.",
+        "title": "Total",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "commune",
+      "items",
+      "summary",
+      "total",
+      "limit",
+      "offset",
+      "publication"
+    ],
+    "title": "UrbanZonePage",
+    "type": "object"
+  }
+}
+```

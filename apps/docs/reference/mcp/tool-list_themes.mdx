@@ -1,0 +1,376 @@
+---
+title: "list_themes"
+---
+
+List all published indicator themes, their sources, methods, limits and publications.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "category": "environment_risks"
+  },
+  "name": "list_themes"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "List all published indicator themes, their sources, methods, limits and publications.",
+  "inputSchema": {
+    "properties": {
+      "category": {
+        "anyOf": [
+          {
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Category"
+      }
+    },
+    "title": "list_themesArguments",
+    "type": "object"
+  },
+  "name": "list_themes",
+  "outputSchema": {
+    "$defs": {
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "code",
+          "label",
+          "unit",
+          "definition",
+          "source"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "homepage_url": {
+            "title": "Homepage Url",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "publisher",
+          "license",
+          "homepage_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "ThemePublication": {
+        "description": "Active publication for an indicator theme, including covered years.",
+        "properties": {
+          "datasets": {
+            "description": "Bronze dataset versions used to compute this publication.",
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "description": "Official geographic code vintage.",
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "description": "Published release identifier.",
+            "examples": [
+              "42"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "UTC timestamp when the publication went live.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with observations in this publication, newest first.",
+            "examples": [
+              [
+                2025,
+                2024
+              ]
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "datasets",
+          "years"
+        ],
+        "title": "ThemePublication",
+        "type": "object"
+      },
+      "ThemeSummary": {
+        "description": "Metadata, coverage and active publication for one indicator theme.",
+        "properties": {
+          "category": {
+            "description": "Functional category grouping related themes.",
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "examples": [
+              "demographics"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Extra breakdown dimensions beyond territory and year.",
+            "examples": [
+              [
+                "dwelling_type",
+                "sale_type"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "indicators": {
+            "description": "Indicator definitions, units and sources belonging to this theme.",
+            "items": {
+              "$ref": "#/$defs/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "label": {
+            "description": "Display label for the theme.",
+            "examples": [
+              "Revenus et pauvreté (Filosofi)"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "levels": {
+            "description": "Geographic levels published for this theme.",
+            "examples": [
+              [
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ]
+            ],
+            "items": {
+              "enum": [
+                "national",
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ],
+              "type": "string"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "limits": {
+            "description": "Known coverage limits and interpretation caveats.",
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "description": "Methodology note for this theme.",
+            "title": "Method",
+            "type": "string"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current active publication in the active geography vintage, or null."
+          },
+          "theme": {
+            "description": "Stable theme identifier.",
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "examples": [
+              "income"
+            ],
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "label",
+          "category",
+          "levels",
+          "dimensions",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "ThemeSummary",
+        "type": "object"
+      }
+    },
+    "description": "Catalogue of all published indicator themes.",
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/ThemeSummary"
+        },
+        "title": "Items",
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "title": "ThemeList",
+    "type": "object"
+  }
+}
+```
