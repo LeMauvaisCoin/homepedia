@@ -37,10 +37,6 @@ avec GeoAlchemy2 pour les types spatiaux. L'ORM n'est pas utilisé.
   simplifiées, tuiles) s'écrit en vues ou fonctions SQL dans les migrations,
   puis se déclare dans `tables.py`.
 - Les fonctions PostGIS sont qualifiées par `extensions.` (`db.postgis`).
-- Les requêtes préparées sont désactivées (`prepare_threshold=None`) : Supabase
-  ne les garantit pas derrière son pooler en mode transaction. L'API, serveur
-  persistant, vise plutôt la connexion directe ou le mode session ; ce réglage
-  évite qu'un changement de `DATABASE_URL` ne casse la production.
 
 ## Raisons
 

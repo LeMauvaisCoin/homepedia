@@ -12,6 +12,8 @@ Then reads the Parquet back and probes which hosts run the Python tasks.
 The same rules are implemented in DuckDB by `databricks_trial.py` for the comparison.
 """
 
+from __future__ import annotations
+
 import http.client
 import importlib.metadata
 import json

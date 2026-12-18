@@ -7,8 +7,8 @@ Statut : accepté (1er décembre 2026,
 ## Contexte
 
 Le sujet impose une base relationnelle et une base non relationnelle.
-PostgreSQL/PostGIS (Supabase) sert déjà les territoires et les indicateurs à
-l'API ([ADR-0001](0001-supabase-reserve-a-l-api.md)). Une partie des données
+PostgreSQL/PostGIS sert déjà les territoires et les indicateurs à
+l'API ([ADR-0001](0001-base-reservee-a-l-api.md)). Une partie des données
 du projet n'a pas de forme tabulaire stable :
 
 - les manifestes de collecte, dont les champs varient selon la source et
@@ -47,11 +47,20 @@ règlement, `_id` = `<plan>/<version GPU>/<fichier>#<page>`, pour citer une page
 et rester loin de la limite de 16 Mo par document. Index `(plan, file, page)`
 et index plein texte en français sur `text`.
 
+`plu_corpus` (amendement du 3 décembre 2026,
+[LEM-22](https://linear.app/lemauvaiscoin/issue/LEM-22)) : les passages par
+zone et thème restent dans la page, en champ `passages` (`zone`, `theme`,
+`start`, `end`), découpage du texte de la page. Une collection de passages
+recopierait le texte et son index plein texte, qui occupe déjà l'essentiel des
+512 Mo. Le texte d'une page scannée vient de l'OCR ; `method` nomme l'outil
+et la version des règles. Index `(plan, passages.zone, passages.theme)`.
+L'API lit cette collection, comme elle lit déjà les manifestes.
+
 Ce qui n'y va pas :
 
 - les fichiers eux-mêmes (PDF, CSV, Parquet) : ils restent dans R2 ;
 - les indicateurs et les territoires servis par l'API : ils restent dans
-  Supabase.
+  PostgreSQL.
 
 ## Raisons
 

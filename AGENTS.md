@@ -13,7 +13,7 @@ Before changing:
   run `bun run generate` in the same commit. Never hand-edit
   `apps/api/openapi.json` or `packages/api-client/src/generated`;
 - the database, read
-  [ADR-0001](docs/architecture/0001-supabase-reserve-a-l-api.md) and
+  [ADR-0001](docs/architecture/0001-base-reservee-a-l-api.md) and
   [docs/database.md](docs/database.md). The frontend never talks to the
   database;
 - API queries, read

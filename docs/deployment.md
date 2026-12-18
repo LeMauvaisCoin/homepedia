@@ -39,13 +39,13 @@ Bastien transmet le mot de passe ; il ne va jamais dans Git.
 
 Le fichier `~/homepedia/.env` du VPS (mode `600`) contient les secrets :
 
-| Variable                                                    | Rôle                                                                     |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `POSTGRES_PASSWORD`                                         | Obligatoire. Mot de passe de la base, lu par `db` et `api`               |
-| `CLERK_JWT_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | Facultatif : [comptes](accounts.md)                                      |
-| `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_MAPBOX_TOKEN`           | Facultatif, public : passé au build du frontend                          |
-| `MONGODB_URI`                                               | Facultatif : [administration des collectes](administration-collectes.md) |
-| `MCP_RESOURCE_URL`, `MCP_ISSUER_URL`, `MCP_JWKS_URL`        | Facultatif : [MCP](../apps/docs/guides/mcp.mdx) sur `/api/mcp`           |
+| Variable                                                    | Rôle                                                                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                         | Obligatoire. Mot de passe de la base, lu par `db` et `api`                                                              |
+| `CLERK_JWT_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | Facultatif : [comptes](accounts.md)                                                                                     |
+| `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_MAPBOX_TOKEN`           | Facultatif, public : passé au build du frontend                                                                         |
+| `MONGODB_URI`                                               | Facultatif : [administration des collectes](administration-collectes.md) et routes `/v1/urban-planning` (503 sans elle) |
+| `MCP_RESOURCE_URL`, `MCP_ISSUER_URL`, `MCP_JWKS_URL`        | Facultatif : [MCP](../apps/docs/guides/mcp.mdx) sur `/api/mcp`                                                          |
 
 Compose fixe `ENVIRONMENT=production` et `DATABASE_URL`. Les manifestes et
 rejets restent dans MongoDB Atlas, les fichiers dans R2
@@ -97,7 +97,6 @@ sauvegardées des comptes seraient perdues.
 Pour reproduire la mesure, construire l'image avec `docker build -f apps/api/Dockerfile .` depuis la racine
 et le client avec `VITE_API_URL=http://127.0.0.1:18468 bun run build` dans
 `apps/web`. Faire tourner une instance de l'API en mode production avec la base locale démarrée par `bun run db:start`.
-Le relevé du 1er décembre utilisait l’ancienne pile Supabase locale.
 
 | Observation                                                                        |              Valeur |
 | ---------------------------------------------------------------------------------- | ------------------: |

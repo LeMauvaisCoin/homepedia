@@ -160,7 +160,5 @@ OpenAPI ne lit aucune variable et fonctionne hors ligne.
 
 ## Dépannage
 
-- **Port 55322 occupé** : l'ancienne base locale Supabase tourne encore
-  (`docker stop supabase_db_homepedia`). Le port est fixé dans `compose.yaml`.
 - **`connection refused` sur `/health/ready`** : la base n'est pas démarrée
   (`bun run db:start`). `/health` répond sans base.

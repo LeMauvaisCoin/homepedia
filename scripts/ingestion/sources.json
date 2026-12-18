@@ -278,6 +278,15 @@
     "filename": "gaspar.zip"
   },
   {
+    "source": "rga",
+    "dataset": "climascore-rga-communes",
+    "version": "20260906",
+    "title": "Bâtiments exposés au retrait-gonflement des argiles par commune (carte 2026)",
+    "url": "https://climascore.fr/donnees-publiques/argiles-batiments-communes-2026.csv",
+    "filename": "argiles-batiments-communes-2026.csv",
+    "gzip": true
+  },
+  {
     "source": "radon",
     "dataset": "connaitre-le-potentiel-radon-de-ma-commune",
     "version": "20190506",

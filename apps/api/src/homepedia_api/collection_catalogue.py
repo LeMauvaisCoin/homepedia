@@ -13,7 +13,7 @@ BRONZE_DIR = Path(
 )
 PAGED_SOURCES = {
     "dpe": "Diagnostics de performance énergétique",
-    "georisques": "Rapports communaux Géorisques",
+    "georisques": "Zonage sismique et TRI (Géorisques)",
     "plu": "Règlements d'urbanisme",
     "zonage": "Zonage d'urbanisme",
 }
