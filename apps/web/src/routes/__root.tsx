@@ -1,8 +1,10 @@
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   Link,
   Outlet,
   createRootRouteWithContext,
+  useRouterState,
 } from "@tanstack/react-router";
 import { AccountButton, useAccount } from "../auth";
 import { explorerSearchSchema } from "../explorer/search";
@@ -18,11 +20,23 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootLayout() {
   const { isAdmin } = useAccount();
 
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+
+  if (!pathname.startsWith("/admin")) {
+    return (
+      <TooltipProvider skipDelayDuration={300}>
+        <Outlet />
+      </TooltipProvider>
+    );
+  }
+
   return (
-    <div className="atlas-shell">
-      <header className="atlas-header">
+    <div className="mx-auto min-h-svh max-w-7xl px-4">
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b py-2">
         <Link to="/" search={explorerSearchSchema.parse({})}>
-          Homepedia
+          lemauvaiscoin
         </Link>
         <div className="flex items-center gap-3">
           {isAdmin && <Link to="/admin/collecte">Administration</Link>}

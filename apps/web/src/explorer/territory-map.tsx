@@ -1,254 +1,334 @@
-import type { SalesObservation, Territory } from "@homepedia/api-client";
-import type { StyleSpecification } from "mapbox-gl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import Mapbox, {
-  Marker as MapboxMarker,
-  NavigationControl as MapboxNavigation,
-  type MapRef as MapboxRef,
-} from "react-map-gl/mapbox";
-import MapLibre, {
-  Marker as LibreMarker,
-  NavigationControl as LibreNavigation,
-  type MapRef as LibreRef,
-} from "react-map-gl/maplibre";
-import "mapbox-gl/dist/mapbox-gl.css";
-import "maplibre-gl/dist/maplibre-gl.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Territory, ThemeObservation } from "@homepedia/api-client";
 import { Button } from "@/components/ui/button";
-import { env } from "@/env";
-import { salesStatus, salesStatusLabel } from "./observations";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
+import { TerritoryLayers, addBadges, featureCode } from "./territory-layers";
+import type { ExplorerSearch } from "./search";
+import { CrosshairIcon } from "@phosphor-icons/react/Crosshair";
+import { MinusIcon } from "@phosphor-icons/react/Minus";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
 
-const regionalMap = {
-  version: 8,
-  sources: {
-    regions: {
-      type: "geojson",
-      data: new URL(
-        `${import.meta.env.BASE_URL}regions-2025.geojson`,
-        window.location.origin,
-      ).href,
-    },
-  },
-  layers: [
-    {
-      id: "water",
-      type: "background",
-      paint: { "background-color": "#e6eef1" },
-    },
-    {
-      id: "land",
-      type: "fill",
-      source: "regions",
-      paint: { "fill-color": "#f8f6ea" },
-    },
-    {
-      id: "regions",
-      type: "line",
-      source: "regions",
-      paint: { "line-color": "#a8bab1" },
-    },
-  ],
-} satisfies StyleSpecification;
+import type { StyleSpecification } from "maplibre-gl";
+import MapLibre, { Layer, Source, type MapRef } from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
+import geography from "./europe.geojson?url";
 
-interface TerritoryMapProps {
+export interface MapProps {
   territories: Territory[];
-  observations: ReadonlyMap<string, SalesObservation>;
-  selected: string | undefined;
+  observations: ReadonlyMap<string, ThemeObservation>;
+  selected?: Territory;
+  theme: ExplorerSearch["theme"];
   onSelect: (code: string) => void;
-  busy: boolean;
-  missingIndicators: boolean;
-  territoriesFailed: boolean;
+}
+
+const captions = [
+  ["ESPAGNE", -1.1, 41.6],
+  ["ITALIE", 10.45, 44.4],
+  ["SUISSE", 8.2, 46.8],
+  ["ALLEMAGNE", 10.6, 49.8],
+  ["BELGIQUE", 4.8, 50.75],
+  ["ANGLETERRE", -1.8, 51.25],
+  ["La Manche", -2.15, 49.94],
+  ["Océan Atlantique", -5.3, 45.4],
+  ["Mer Méditerranée", 5.5, 41.45],
+  ["Lille", 3.06, 50.63],
+  ["Brest", -4.49, 48.39],
+  ["Rouen", 1.1, 49.44],
+  ["Tours", 0.69, 47.39],
+  ["Dijon", 5.04, 47.32],
+  ["Limoges", 1.26, 45.83],
+  ["Biarritz", -1.55, 43.48],
+  ["Bastia", 9.45, 42.7],
+  ["Nice", 7.26, 43.71],
+  ["Reims", 4.03, 49.26],
+  ["Montpellier", 3.88, 43.61],
+] as const;
+
+function baseMap() {
+  return {
+    version: 8,
+    sources: {
+      geography: {
+        type: "geojson",
+        data: new URL(geography, location.href).href,
+      },
+      regions: {
+        type: "geojson",
+        data: new URL("/regions-2025.geojson", location.href).href,
+      },
+      captions: {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: captions.map(([name, lon, lat], i) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [lon, lat] },
+            properties: {
+              name,
+              kind: i < 6 ? "country" : i < 9 ? "sea" : "city",
+            },
+          })),
+        },
+      },
+    },
+    layers: [
+      {
+        id: "water",
+        type: "background",
+        paint: {
+          "background-color": "#cee3f2",
+        },
+      },
+      {
+        id: "countries",
+        type: "fill",
+        source: "geography",
+        filter: ["==", "kind", "land"],
+        paint: {
+          "fill-color": "#edeee9",
+          "fill-outline-color": "#d4d7d2",
+        },
+      },
+      {
+        id: "france",
+        type: "fill",
+        source: "regions",
+        paint: {
+          "fill-color": "#fbfaf6",
+        },
+      },
+      {
+        id: "district",
+        type: "line",
+        source: "geography",
+        filter: ["==", "kind", "district"],
+        paint: {
+          "line-color": "#deded7",
+          "line-width": 0.8,
+        },
+      },
+      {
+        id: "rivers",
+        type: "line",
+        source: "geography",
+        filter: ["==", "kind", "river"],
+        paint: {
+          "line-color": "#b3d5eb",
+          "line-width": 1,
+          "line-opacity": 0.8,
+        },
+      },
+      {
+        id: "boundaries",
+        type: "line",
+        source: "regions",
+        paint: {
+          "line-color": "#bdc9c3",
+          "line-width": 1.1,
+        },
+      },
+      {
+        id: "captions",
+        type: "symbol",
+        source: "captions",
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ["Arial"],
+          "text-size": [
+            "step",
+            ["zoom"],
+            0,
+            4.7,
+            ["match", ["get", "kind"], "country", 12, "sea", 13, 11],
+          ],
+          "text-letter-spacing": [
+            "match",
+            ["get", "kind"],
+            "country",
+            0.16,
+            "sea",
+            0.08,
+            0.01,
+          ],
+          "text-padding": 6,
+        },
+        paint: {
+          "text-opacity": ["step", ["zoom"], 0, 4.7, 1],
+          "text-color": ["match", ["get", "kind"], "sea", "#6a96af", "#919993"],
+        },
+      },
+    ],
+    transition: { duration: 0, delay: 0 },
+  } satisfies StyleSpecification;
 }
 
 export default function TerritoryMap({
-  territories,
   observations,
+  territories,
+  theme,
   selected,
   onSelect,
-  busy,
-  missingIndicators,
-  territoriesFailed,
-}: TerritoryMapProps) {
-  const mapRef = useRef<MapboxRef | LibreRef>(null);
-  const [unavailable, setUnavailable] = useState(false);
-  const [localStyle, setLocalStyle] = useState(!env.VITE_MAPBOX_TOKEN);
+}: MapProps) {
+  const ref = useRef<MapRef>(null);
+  const [compact, setCompact] = useState(false);
   const [ready, setReady] = useState(false);
-  const Map = localStyle ? MapLibre : Mapbox;
-  const Marker = localStyle ? LibreMarker : MapboxMarker;
-  const NavigationControl = localStyle ? LibreNavigation : MapboxNavigation;
+  const [failed, setFailed] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const mapStyle = useMemo(() => baseMap(), []);
 
-  const fitPage = useCallback(() => {
-    const map = mapRef.current;
-    const first = territories[0];
+  const active = hover ?? selected?.code ?? "";
 
-    if (!map || !first) return;
+  const reset = useCallback(() => {
+    const map = ref.current;
 
-    let west = first.longitude;
-    let east = first.longitude;
-    let south = first.latitude;
-    let north = first.latitude;
+    if (!map) return;
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    setCompact(w < 650 || h < 450);
 
-    for (const { longitude, latitude } of territories) {
-      west = Math.min(west, longitude);
-      east = Math.max(east, longitude);
-      south = Math.min(south, latitude);
-      north = Math.max(north, latitude);
-    }
-
+    const margin = w < 600 ? 18 : 42;
     map.fitBounds(
       [
-        [west, south],
-        [east, north],
+        [-5.15, 41.24],
+        [9.67, 51.15],
       ],
       {
+        padding: {
+          left: margin,
+          right: margin,
+          top: Math.min(50, h / 10),
+          bottom: Math.min(50, h / 10),
+        },
         duration: 0,
-        maxZoom: 9,
-        padding: { left: 36, right: 112, top: 44, bottom: 56 },
       },
     );
-  }, [territories]);
-
-  useEffect(() => {
-    if (ready) fitPage();
-  }, [fitPage, ready]);
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
-    const territory = territories.find(({ code }) => code === selected);
-    const map = mapRef.current;
+    reset();
+  }, [ready, reset]);
 
-    if (
-      territory &&
-      map &&
-      !map.getBounds()?.contains([territory.longitude, territory.latitude])
-    ) {
-      map.jumpTo({ center: [territory.longitude, territory.latitude] });
-    }
-  }, [ready, selected, territories]);
+  useEffect(() => {
+    const map = ref.current;
+
+    if (!ready || !map || !selected) return;
+    const { x, y } = map.project([selected.longitude, selected.latitude]);
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+
+    if (x < 35 || x > w - 35 || y < 35 || y > h - 35)
+      map.jumpTo({ center: [selected.longitude, selected.latitude] });
+  }, [ready, selected]);
+
+  if (failed)
+    return (
+      <p role="status" className="p-6">
+        Carte indisponible sur cet appareil. Utilisez la liste des territoires.
+      </p>
+    );
 
   return (
-    <figure
-      className="explorer-map"
-      aria-busy={busy}
-      aria-label="Carte des communes"
+    <section
+      aria-label="Carte des territoires"
+      className="relative size-full overflow-hidden bg-paper"
     >
-      <div className="explorer-map-stage">
-        {unavailable ? (
-          <p className="explorer-map-message" role="status">
-            La carte est indisponible sur cet appareil. Utilisez la liste des
-            communes.
-          </p>
-        ) : (
-          <Map
-            ref={(map: MapboxRef | LibreRef | null) => {
-              mapRef.current = map;
-            }}
-            initialViewState={{ longitude: 4.3, latitude: 45.6, zoom: 5.2 }}
-            {...(!localStyle
-              ? { mapboxAccessToken: env.VITE_MAPBOX_TOKEN }
-              : {})}
-            mapStyle={
-              localStyle ? regionalMap : "mapbox://styles/mapbox/light-v11"
-            }
-            renderWorldCopies={false}
-            dragRotate={false}
-            pitchWithRotate={false}
-            scrollZoom={false}
-            cooperativeGestures
-            locale={{
-              "Map.Title": "Carte",
-              "NavigationControl.ZoomIn": "Zoom avant",
-              "NavigationControl.ZoomOut": "Zoom arrière",
-              "AttributionControl.ToggleAttribution": "Afficher les crédits",
-              "FullscreenControl.Enter": "Plein écran",
-              "FullscreenControl.Exit": "Quitter le plein écran",
-              "ScrollZoomBlocker.CtrlMessage":
-                "Utilisez Ctrl + défilement pour zoomer sur la carte",
-              "ScrollZoomBlocker.CmdMessage":
-                "Utilisez ⌘ + défilement pour zoomer sur la carte",
-              "TouchPanBlocker.Message":
-                "Utilisez deux doigts pour déplacer la carte",
-            }}
-            onLoad={() => setReady(true)}
-            onError={() => {
-              if (!localStyle) {
-                setReady(false);
-                setLocalStyle(true);
-              } else if (!mapRef.current) {
-                setUnavailable(true);
-              }
-            }}
-          >
-            <NavigationControl showCompass={false} position="top-right" />
-            {territories.map((territory) => {
-              const active = territory.code === selected;
-              const status = salesStatus(observations.get(territory.code));
+      <MapLibre
+        ref={ref}
+        mapStyle={mapStyle}
+        initialViewState={{ longitude: 2.25, latitude: 46.5, zoom: 5 }}
+        fadeDuration={0}
+        renderWorldCopies={false}
+        minZoom={3}
+        maxZoom={13}
+        attributionControl={false}
+        dragRotate={false}
+        touchPitch={false}
+        pitchWithRotate={false}
+        keyboard={false}
+        locale={{ "Map.Title": "Carte" }}
+        cursor={hover ? "pointer" : "grab"}
+        onLoad={() => {
+          if (ref.current) addBadges(ref.current);
+          setReady(true);
+        }}
+        onResize={reset}
+        onError={(e) => {
+          if (e.error.message.includes("WebGL")) setFailed(true);
+        }}
+        onClick={(e) => {
+          const code = featureCode(e);
 
-              return (
-                <Marker
-                  key={territory.code}
-                  longitude={territory.longitude}
-                  latitude={territory.latitude}
-                >
-                  <button
-                    className="explorer-pin"
-                    type="button"
-                    data-status={busy || missingIndicators ? "pending" : status}
-                    aria-pressed={active}
-                    aria-description={
-                      busy || missingIndicators
-                        ? undefined
-                        : salesStatusLabel[status]
-                    }
-                    aria-label={`Sélectionner ${territory.name} sur la carte`}
-                    onClick={() => onSelect(territory.code)}
-                  >
-                    <span className="explorer-dot" />
-                    <span className="explorer-pin-label">{territory.name}</span>
-                  </button>
-                </Marker>
-              );
-            })}
-          </Map>
+          if (code) onSelect(code);
+        }}
+        onMouseMove={(e) => {
+          if (!compact) setHover(featureCode(e));
+        }}
+        onMouseLeave={() => setHover(null)}
+        interactiveLayerIds={
+          ready ? ["active-name", "labels", "names", "places"] : []
+        }
+      >
+        {ready && (
+          <TerritoryLayers
+            Layer={Layer}
+            Source={Source}
+            active={active}
+            compact={compact}
+            territories={territories}
+            observations={observations}
+            theme={theme}
+            font="Arial Bold"
+          />
         )}
-        {ready && !unavailable && territories.length > 0 && (
-          <div className="explorer-map-reset">
-            <Button type="button" size="sm" variant="outline" onClick={fitPage}>
-              Recentrer
-            </Button>
-          </div>
-        )}
-        {!unavailable && territories.length === 0 && (
-          <p className="explorer-map-message" role="status">
-            {territoriesFailed
-              ? "Les communes de la carte sont indisponibles."
-              : busy
-                ? "Chargement de la carte…"
-                : "Aucune commune à placer sur la carte."}
-          </p>
-        )}
+      </MapLibre>
+      <ButtonGroup
+        className="absolute right-4 top-4"
+        orientation="vertical"
+        aria-label="Contrôles de la carte"
+      >
+        {[
+          { label: "Zoom avant", icon: PlusIcon, step: 1 },
+          { label: "Zoom arrière", icon: MinusIcon, step: -1 },
+          { label: "Recentrer sur la France", icon: CrosshairIcon, step: 0 },
+        ].map(({ label, icon: Icon, step }) => (
+          <Tooltip key={label}>
+            <TooltipTrigger asChild>
+              <Button
+                size="control"
+                variant="outline"
+                aria-label={label}
+                onClick={(event) => {
+                  const map = ref.current;
+
+                  if (!step) reset();
+                  else if (map)
+                    map.zoomTo(map.getZoom() + step, {
+                      duration:
+                        event.detail === 0 ||
+                        window.matchMedia("(prefers-reduced-motion: reduce)")
+                          .matches
+                          ? 0
+                          : 180,
+                    });
+                }}
+              >
+                <Icon weight={step ? "bold" : "duotone"} className="size-4.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left">{label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </ButtonGroup>
+      <div className="absolute bottom-1 right-2 text-xs text-body">
+        <a href="https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/">
+          Etalab 2025
+        </a>{" "}
+        · Natural Earth · MapLibre
       </div>
-      <figcaption className="explorer-map-caption">
-        {missingIndicators ? (
-          <p>Les indicateurs sont indisponibles pour le moment.</p>
-        ) : (
-          <ul className="explorer-legend" aria-label="Légende des prix au m²">
-            {Object.entries(salesStatusLabel).map(([status, label]) => (
-              <li key={status} data-status={status}>
-                <span className="explorer-dot" />
-                {label}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p>
-          Centres des communes de cette page.{" "}
-          {localStyle && (
-            <a href="https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/">
-              Contours Etalab 2025
-            </a>
-          )}
-        </p>
-      </figcaption>
-    </figure>
+    </section>
   );
 }

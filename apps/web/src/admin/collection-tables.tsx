@@ -1,13 +1,14 @@
-import type { ManifestEntry, RejectionSummary } from "@homepedia/api-client";
+import type {
+  CollectionRun,
+  ManifestEntry,
+  RejectionSummary,
+} from "@homepedia/api-client";
 import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  dataTableColumns,
+  type ServerTableControls,
+} from "@/components/ui/data-table";
 
 export const dateTime = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
@@ -46,49 +47,223 @@ export function PageButtons({
   );
 }
 
-export function ManifestTable({ items }: { items: ManifestEntry[] }) {
-  if (!items.length) return <p>Aucun fichier dans les manifestes.</p>;
+const statusNames: Record<CollectionRun["status"], string> = {
+  todo: "En attente",
+  doing: "En cours",
+  stalled: "Interrompue",
+  failed: "Échec",
+  succeeded: "Terminée",
+  cancelled: "Annulée",
+  aborted: "Arrêtée",
+};
 
+const failureNames = new Map([
+  [
+    "Worker lost before collection finished",
+    "Le service s’est arrêté avant la fin de la collecte.",
+  ],
+  [
+    "Some source files failed. See the collection manifest.",
+    "Certains fichiers ont échoué. Consultez le manifeste.",
+  ],
+  [
+    "Source is no longer in the collection catalogue.",
+    "Cette source a été retirée du catalogue.",
+  ],
+  [
+    "The source did not return any files.",
+    "La source n’a renvoyé aucun fichier.",
+  ],
+  [
+    "The collector stopped before it could finish.",
+    "Le collecteur s’est arrêté avant la fin.",
+  ],
+  ["Collection worker interrupted", "La collecte a été interrompue."],
+  [
+    "Collection exceeded its time limit",
+    "La collecte a dépassé la durée maximale.",
+  ],
+]);
+
+interface RunActions {
+  canRequest: boolean;
+  onRetry: (run: CollectionRun) => void;
+  onManifest: (manifest: string) => void;
+}
+
+const runColumn = dataTableColumns<CollectionRun & RunActions>();
+
+const runColumns = runColumn.columns([
+  runColumn.accessor("id", {
+    header: "Collecte",
+    cell: ({ row: { original: run } }) => (
+      <>
+        <strong>
+          #{run.id} {run.source}
+        </strong>
+        <div data-collection-note="">
+          {run.snapshot_day} · {run.requested_by}
+        </div>
+        {run.retry_of != null && (
+          <div>Relance de la collecte #{run.retry_of}</div>
+        )}
+      </>
+    ),
+  }),
+  runColumn.accessor("requested_at", {
+    header: "Demandée le",
+    cell: ({ getValue }) => dateTime.format(new Date(getValue())),
+  }),
+  runColumn.accessor("status", {
+    header: "État",
+    cell: ({ row: { original: run } }) => {
+      const { failure } = run;
+
+      return (
+        <>
+          <span data-collection-state="" data-state={run.status}>
+            {statusNames[run.status]}
+          </span>
+          {failure && (
+            <div data-collection-note="">
+              {failureNames.get(failure) ?? "La collecte a échoué."}
+            </div>
+          )}
+        </>
+      );
+    },
+  }),
+  runColumn.accessor("completed_files", {
+    header: "Fichiers traités",
+    cell: ({ row: { original: run } }) =>
+      run.total_files == null ? (
+        "Non disponible"
+      ) : (
+        <div data-collection-progress="">
+          <progress
+            aria-label={`Fichiers traités pour la collecte ${run.id}`}
+            max={Math.max(run.total_files, 1)}
+            value={run.completed_files}
+          />
+          <span>
+            {run.completed_files}/{run.total_files}
+          </span>
+        </div>
+      ),
+  }),
+  runColumn.display({
+    id: "actions",
+    header: "Actions",
+    cell: ({ row: { original: run } }) => {
+      const { canRequest, onRetry, onManifest, manifest_run: manifest } = run;
+
+      const retryable =
+        !run.retried && ["failed", "stalled", "aborted"].includes(run.status);
+
+      return (
+        <div className="flex items-center gap-1">
+          {retryable && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!canRequest}
+              onClick={() => onRetry(run)}
+            >
+              Relancer
+            </Button>
+          )}
+          {manifest && (
+            <Button
+              type="button"
+              size="sm"
+              variant="link"
+              onClick={() => onManifest(manifest)}
+            >
+              Manifeste
+            </Button>
+          )}
+        </div>
+      );
+    },
+  }),
+]);
+
+export function RunTable({
+  runs,
+  server,
+  ...actions
+}: RunActions & { runs: CollectionRun[]; server: ServerTableControls }) {
   return (
-    <Table aria-label="Fichiers des manifestes">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Fichier</TableHead>
-          <TableHead>État</TableHead>
-          <TableHead>Collecte</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((item) => (
-          <TableRow key={JSON.stringify([item.run, item.key])}>
-            <TableCell>
-              {item.title}
-              <details>
-                <summary>Provenance du fichier</summary>
-                <div data-collection-note="">{item.key}</div>
-                {item.source_url && (
-                  <div data-collection-note="">{item.source_url}</div>
-                )}
-                {item.last_modified && (
-                  <div>Modifié le {item.last_modified}</div>
-                )}
-                {item.sha256 && <div>SHA-256 {item.sha256}</div>}
-                {item.size != null && (
-                  <div>{item.size.toLocaleString("fr-FR")} octets</div>
-                )}
-              </details>
-            </TableCell>
-            <TableCell>
-              {item.status === "uploaded" && "Collecté"}
-              {item.status === "skipped" && "Déjà présent"}
-              {item.status === "failed" && "Échec"}
-              {item.error && <div data-collection-note="">{item.error}</div>}
-            </TableCell>
-            <TableCell>{dateTime.format(new Date(item.run_at))}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      server={server}
+      aria-label="Historique des collectes"
+      filterPlaceholder="Filtrer par source ou numéro"
+      data={runs.slice(0, 20).map((run) => ({ ...run, ...actions }))}
+      columns={runColumns}
+      getRowId={(run) => String(run.id)}
+      emptyMessage="Aucune collecte demandée depuis cette page."
+    />
+  );
+}
+
+const manifestColumn = dataTableColumns<ManifestEntry>();
+
+const manifestColumns = manifestColumn.columns([
+  manifestColumn.accessor("title", {
+    header: "Fichier",
+    cell: ({ row: { original: item } }) => (
+      <>
+        {item.title}
+        <details>
+          <summary>Provenance du fichier</summary>
+          <div data-collection-note="">{item.key}</div>
+          {item.source_url && (
+            <div data-collection-note="">{item.source_url}</div>
+          )}
+          {item.last_modified && <div>Modifié le {item.last_modified}</div>}
+          {item.sha256 && <div>SHA-256 {item.sha256}</div>}
+          {item.size != null && (
+            <div>{item.size.toLocaleString("fr-FR")} octets</div>
+          )}
+        </details>
+      </>
+    ),
+  }),
+  manifestColumn.accessor("status", {
+    header: "État",
+    cell: ({ row: { original: item } }) => (
+      <>
+        {item.status === "uploaded" && "Collecté"}
+        {item.status === "skipped" && "Déjà présent"}
+        {item.status === "failed" && "Échec"}
+        {item.error && <div data-collection-note="">{item.error}</div>}
+      </>
+    ),
+  }),
+  manifestColumn.accessor("run_at", {
+    header: "Collecte",
+    cell: ({ getValue }) => dateTime.format(new Date(getValue())),
+  }),
+]);
+
+export function ManifestTable({
+  items,
+  server,
+}: {
+  server: ServerTableControls;
+  items: ManifestEntry[];
+}) {
+  return (
+    <DataTable
+      server={server}
+      aria-label="Fichiers des manifestes"
+      filterPlaceholder="Filtrer les fichiers"
+      data={items}
+      columns={manifestColumns}
+      getRowId={(item) => JSON.stringify([item.run, item.key])}
+      emptyMessage="Aucun fichier dans les manifestes."
+    />
   );
 }
 
@@ -106,44 +281,52 @@ const rejectionReasons = new Map([
   ["price_m2_out_of_range", "Prix au m² hors limites"],
 ]);
 
-export function RejectionTable({ items }: { items: RejectionSummary[] }) {
-  if (!items.length) return <p>Aucun rejet enregistré.</p>;
+const rejectionColumn = dataTableColumns<RejectionSummary>();
 
+const rejectionColumns = rejectionColumn.columns([
+  rejectionColumn.accessor("dataset", {
+    header: "Jeu de données",
+    cell: ({ row: { original: item } }) => (
+      <>
+        {item.dataset} {item.version && <span>({item.version})</span>}
+      </>
+    ),
+  }),
+  rejectionColumn.accessor("year", {
+    header: "Année",
+    cell: ({ getValue }) => getValue() ?? "Non renseignée",
+  }),
+  rejectionColumn.accessor("reason", {
+    header: "Motif",
+    cell: ({ getValue }) => rejectionReasons.get(getValue()) ?? getValue(),
+  }),
+  rejectionColumn.accessor("mutations", {
+    header: "Mutations",
+    meta: { numeric: true },
+    cell: ({ getValue }) =>
+      getValue()?.toLocaleString("fr-FR") ?? "Non renseigné",
+  }),
+  rejectionColumn.accessor("run", { header: "Traitement" }),
+]);
+
+export function RejectionTable({
+  items,
+  server,
+}: {
+  server: ServerTableControls;
+  items: RejectionSummary[];
+}) {
   return (
-    <Table aria-label="Rejets des traitements">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Jeu de données</TableHead>
-          <TableHead>Année</TableHead>
-          <TableHead>Motif</TableHead>
-          <TableHead numeric>Mutations</TableHead>
-          <TableHead>Traitement</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((item) => (
-          <TableRow
-            key={JSON.stringify([
-              item.run,
-              item.dataset,
-              item.year,
-              item.reason,
-            ])}
-          >
-            <TableCell>
-              {item.dataset} {item.version && <span>({item.version})</span>}
-            </TableCell>
-            <TableCell>{item.year ?? "Non renseignée"}</TableCell>
-            <TableCell>
-              {rejectionReasons.get(item.reason) ?? item.reason}
-            </TableCell>
-            <TableCell numeric>
-              {item.mutations?.toLocaleString("fr-FR") ?? "Non renseigné"}
-            </TableCell>
-            <TableCell>{item.run}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      server={server}
+      aria-label="Rejets des traitements"
+      filterPlaceholder="Filtrer par jeu de données"
+      data={items}
+      columns={rejectionColumns}
+      getRowId={(item) =>
+        JSON.stringify([item.run, item.dataset, item.year, item.reason])
+      }
+      emptyMessage="Aucun rejet enregistré."
+    />
   );
 }

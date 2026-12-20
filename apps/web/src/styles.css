@@ -2,11 +2,47 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-@import "./explorer/explorer.css";
 
+@custom-variant pointer-action (&:where([data-pointer] *));
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 @custom-variant dark (&:is(.dark *));
 
+@theme static {
+  --color-atlas: #ce4200;
+  --color-ocean: #2257a0;
+  --color-orchid: #7643b0;
+  --color-lagoon: #00786a;
+}
+
 @theme inline {
+  --breakpoint-xs: 24rem;
+  --color-brand: #ff6e14;
+  --color-atlas-hover: #ba3c00;
+  --color-atlas-soft: #fff1e9;
+  --color-atlas-ink: #a83904;
+  --color-ocean-soft: #eaf3ff;
+  --color-orchid-soft: #f3edff;
+  --color-lagoon-soft: #e2f7f1;
+  --color-berry: #bd4167;
+  --color-berry-soft: #ffedf3;
+  --color-indigo-ink: #5355a4;
+  --color-indigo-soft: #efefff;
+  --color-caution: var(--color-amber-700);
+  --color-caution-soft: var(--color-amber-100);
+  --color-ink: var(--color-zinc-950);
+  --color-body: var(--color-zinc-600);
+  --color-hint: var(--color-zinc-500);
+  --color-line: var(--color-zinc-300);
+  --color-surface: var(--color-zinc-100);
+  --color-paper: var(--color-zinc-50);
+  --grid-template-columns-split: min(41vw, 25rem) minmax(0, 1fr);
+  --ease-press: cubic-bezier(0.23, 1, 0.32, 1);
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -51,29 +87,29 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #152233;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #152233;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: #152233;
+  --primary: #152233;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted-foreground: #5e6b7b;
+  --accent: #f2f5f8;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --ring: #ec6616;
+  --chart-1: #ffcc95;
+  --chart-2: #ff913d;
+  --chart-3: #ff6e14;
+  --chart-4: #e75000;
+  --chart-5: #9e3600;
+  --radius: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -103,11 +139,11 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-1: #ffcc95;
+  --chart-2: #ff913d;
+  --chart-3: #ff6e14;
+  --chart-4: #e75000;
+  --chart-5: #9e3600;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -128,28 +164,4 @@
   html {
     @apply font-sans;
   }
-}
-
-@utility atlas-shell {
-  width: min(100% - 2rem, 76rem);
-  margin-inline: auto;
-  min-height: 100svh;
-}
-
-@utility atlas-header {
-  min-height: 4rem;
-  border-block-end: 1px solid #d6e0df;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem 1rem;
-  padding-block: 0.6rem;
-}
-
-.atlas-header > a {
-  color: #12282c;
-  font-weight: 700;
-  letter-spacing: -0.045em;
-  font-size: 1.25rem;
 }

@@ -1,120 +1,165 @@
+import { ExportIcon } from "@phosphor-icons/react/Export";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
+import { AccountButton, useAccount } from "@/auth";
 import { ExplorerActions } from "@/components/explorer-actions";
+import { ExplorerTour } from "@/components/explorer-tour";
 import { Button } from "@/components/ui/button";
-import { catalogueOptions } from "@/explorer/api";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { themesOptions } from "@/explorer/api";
 import { ExplorerResults } from "@/explorer/explorer-results";
-import { ExplorerFilters } from "@/explorer/filters";
-import { explorerSearchSchema, type ExplorerSearch } from "@/explorer/search";
-import { ExplorerSources } from "@/explorer/sources";
+import { SearchBar, Toolbar } from "@/explorer/filters";
+import { Header } from "@/explorer/header";
+import {
+  explorerSearchSchema,
+  toggleComparison,
+  type ExplorerSearch,
+} from "@/explorer/search";
+import { preloadAggregates } from "@/explorer/use-results";
+import { Sources } from "@/explorer/sources";
 
-const ExplorerComparison = lazy(() => import("@/explorer/comparison"));
+const Comparison = lazy(() => import("@/explorer/comparison"));
 
 export const Route = createFileRoute("/")({
   validateSearch: explorerSearchSchema,
+  beforeLoad: ({ context, search }) => {
+    void preloadAggregates(context.queryClient, search);
+  },
   component: ExplorerPage,
 });
 
 function ExplorerPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const catalogue = useQuery({ ...catalogueOptions, retry: false });
-  const years = catalogue.data?.sales_publication?.years ?? [];
-  const period = search.period ?? years[0];
+  const { isAdmin } = useAccount();
+  const [full, setFull] = useState(false);
+  const catalogue = useQuery(themesOptions());
+  const themes = catalogue.data?.items ?? [];
+  const theme = themes.find((item) => item.theme === search.theme);
+  const period = search.period ?? theme?.publication?.years[0];
+  const unsupported = theme && !theme.levels.includes(search.level);
+
+  const unavailable =
+    theme && period != null && !theme.publication?.years.includes(period);
+
+  const compare = search.view === "compare";
 
   function update(patch: Partial<ExplorerSearch>, replace = false) {
+    if ("q" in patch || "level" in patch) setFull(false);
     void navigate({
-      search: (previous) => ({ ...previous, ...patch }),
+      search: explorerSearchSchema.parse({ ...search, ...patch }),
       replace,
+      resetScroll: false,
     });
   }
 
+  function toggle(code: string) {
+    update({ compare: toggleComparison(search.compare, code) });
+  }
+
   return (
-    <div className="explorer">
-      <div className="explorer-intro">
-        <h1>
-          Les ventes immobilières, <span>commune par commune</span>
-        </h1>
-        <p>Explorez les prix et les volumes de vente publiés en France.</p>
+    <div className={compare ? "min-h-dvh bg-paper" : "flex h-dvh flex-col"}>
+      <div className="shrink-0 bg-background">
+        <Header search={search}>
+          {!compare && (
+            <SearchBar search={search} theme={theme} update={update} />
+          )}
+          {!compare && <ExplorerTour />}
+          {theme && (
+            <div id="explorer-source">
+              <Sources theme={theme} />
+            </div>
+          )}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="control"
+                id="explorer-export"
+                aria-label="Partager et exporter"
+              >
+                <ExportIcon weight="duotone" className="size-5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              variant="account"
+              aria-label="Partager et exporter"
+              align="end"
+              collisionPadding={12}
+            >
+              <AccountButton />
+              {isAdmin && <Link to="/admin/collecte">Administration</Link>}
+              <ExplorerActions period={period} />
+            </PopoverContent>
+          </Popover>
+        </Header>
+        <Toolbar
+          themes={themes}
+          theme={theme}
+          search={search}
+          update={update}
+          full={full}
+          onFull={setFull}
+        />
       </div>
-      <div className="explorer-navigation">
-        <nav className="explorer-views" aria-label="Vues de l’explorateur">
-          <Link
-            to="/"
-            search={{ ...search, view: "explore" }}
-            aria-current={search.view === "explore" ? "page" : undefined}
-          >
-            Explorer
-          </Link>
-          <Link
-            id="explorer-comparison"
-            to="/"
-            search={{ ...search, view: "compare" }}
-            aria-current={search.view === "compare" ? "page" : undefined}
-          >
-            Comparer
-            <span className="explorer-selection-count">
-              {search.compare.length}/4
-            </span>
-          </Link>
-        </nav>
-        <ExplorerActions period={period} />
-      </div>
-      <ExplorerFilters
-        search={search}
-        period={period}
-        years={years}
-        update={update}
-      />
-      {search.view === "compare" ? (
-        <Suspense
-          fallback={
-            <p className="explorer-notice" role="status">
-              Chargement de la comparaison…
-            </p>
-          }
-        >
-          <ExplorerComparison
-            search={search}
-            period={period}
-            onRemove={(code) =>
-              update({
-                compare: search.compare.filter((item) => item !== code),
-              })
-            }
-            onExplore={() => update({ view: "explore" })}
-          />
-        </Suspense>
-      ) : (
-        <>
-          {search.period !== undefined &&
-            catalogue.isSuccess &&
-            !years.includes(search.period) && (
-              <div className="explorer-notice" role="status">
-                <p>
-                  L’année {search.period} est indisponible. Choisissez une année
-                  publiée.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => update({ period: undefined })}
-                >
-                  Utiliser la dernière année publiée
-                </Button>
-              </div>
+      <main className="min-h-0 flex-1">
+        {catalogue.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>Le catalogue est indisponible.</AlertTitle>
+            <Button onClick={() => void catalogue.refetch()}>Réessayer</Button>
+          </Alert>
+        ) : unsupported || unavailable ? (
+          <Alert>
+            <AlertTitle>
+              {unsupported
+                ? "Ce thème est indisponible à ce niveau géographique."
+                : "Aucune donnée publiée pour cette année."}
+            </AlertTitle>
+            <Button
+              variant="outline"
+              onClick={() =>
+                update({
+                  theme: unsupported ? "sales" : search.theme,
+                  period: undefined,
+                  page: 1,
+                })
+              }
+            >
+              {unsupported
+                ? "Voir les ventes"
+                : "Afficher la dernière publication"}
+            </Button>
+          </Alert>
+        ) : compare ? (
+          <Suspense fallback={<Skeleton className="h-64" />}>
+            {theme ? (
+              <Comparison
+                search={search}
+                onRemove={toggle}
+                onExplore={() => update({ view: "explore" })}
+              />
+            ) : (
+              <Skeleton className="h-64" />
             )}
+          </Suspense>
+        ) : (
           <ExplorerResults
             search={search}
-            period={period}
+            theme={theme}
             update={update}
-            cataloguePending={catalogue.isPending}
-            catalogueFailed={catalogue.isError}
+            full={full}
+            onToggle={toggle}
+            onShowList={() => setFull(false)}
           />
-        </>
-      )}
-      <ExplorerSources />
+        )}
+      </main>
     </div>
   );
 }

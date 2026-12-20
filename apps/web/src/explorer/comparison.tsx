@@ -1,78 +1,199 @@
-import type { Comparison } from "@homepedia/api-client";
-import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import type { TerritoryProfile, ThemeComparison } from "@homepedia/api-client";
+import { compareThemeTerritoriesOptions } from "@homepedia/api-client/react-query";
+import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { XIcon } from "@phosphor-icons/react/X";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChartContainer } from "@/components/ui/chart";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { comparisonOptions } from "./api";
-import { countFormat, formatUnit } from "./format";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable, dataTableColumns } from "@/components/ui/data-table";
+import { dimensions, profileOptions } from "./api";
+import { formatAxis, History, IndicatorTable } from "./detail-data";
+import {
+  comparisonHighlights,
+  HighlightValue,
+  observationFor,
+} from "./detail-summary";
+import {
+  formatDimensions,
+  formatIndicator,
+  metricLabel,
+  metricValue,
+  ratios,
+  primaryIndicator,
+} from "./metrics";
 import type { ExplorerSearch } from "./search";
+import { levels } from "./themes";
 
 interface ComparisonProps {
   search: ExplorerSearch;
-  period: number | undefined;
   onRemove: (code: string) => void;
   onExplore: () => void;
 }
 
-interface ChartDatum {
-  code: string;
-  commune: string;
-  ventes: number | null;
-  prix: number | null;
-}
+function ComparisonChart({ data }: { data: ThemeComparison }) {
+  const [width, setWidth] = useState(320);
 
-function ComparisonChart({
-  data,
-  metric,
-}: {
-  data: ChartDatum[];
-  metric: "ventes" | "prix";
-}) {
-  const title = metric === "ventes" ? "Nombre de ventes" : "Prix médian au m²";
+  const [selected, setSelected] = useState<string>(
+    primaryIndicator(data.theme),
+  );
+
+  const options = data.indicators.filter(({ code }) =>
+    data.items.some(
+      ({ observation }) => typeof observation?.values[code] === "number",
+    ),
+  );
+
+  const indicator = options.find(({ code }) => code === selected) ?? options[0];
+
+  if (!indicator) return null;
+
+  const rows = data.items.map(({ territory, observation }) => ({
+    code: territory.code,
+    name: territory.name,
+    value: observation?.values[indicator.code] ?? null,
+  }));
+
+  const horizontal = rows.some(
+    (row) => row.name.length * 8 + 16 > (width - 64) / rows.length,
+  );
+
+  const labelWidth = Math.min(168, Math.floor(width * 0.4));
+
+  function territoryLabel(code: string) {
+    const name = rows.find((row) => row.code === code)?.name ?? code;
+
+    const duplicate = rows.some(
+      (row) => row.code !== code && row.name === name,
+    );
+
+    const label = duplicate ? name + " (" + code + ")" : name;
+    const limit = Math.floor(labelWidth / 7);
+
+    if (!horizontal || label.length <= limit) return label;
+
+    return duplicate ? code : label.slice(0, limit - 1) + "…";
+  }
 
   return (
-    <figure>
-      <figcaption>{title}</figcaption>
-      <ChartContainer>
-        <BarChart data={data} accessibilityLayer>
-          <CartesianGrid vertical={false} stroke="var(--atlas-line)" />
-          <XAxis dataKey="code" tickLine={false} axisLine={false} />
-          <YAxis
-            width={metric === "prix" ? 62 : 38}
-            allowDecimals={false}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(value: number) =>
-              metric === "prix" ? formatUnit(value) : countFormat.format(value)
+    <figure className="grid grid-cols-1 gap-4">
+      <figcaption className="flex flex-wrap items-center gap-2">
+        <Select value={indicator.code} onValueChange={setSelected}>
+          <SelectTrigger
+            aria-label="Indicateur du graphique"
+            className="max-w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map(({ code, label }) => (
+              <SelectItem key={code} value={code}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {indicator.unit && (
+          <span className="text-muted-foreground">{indicator.unit}</span>
+        )}
+      </figcaption>
+      <ChartContainer
+        className="h-52 w-full"
+        onChartResize={setWidth}
+        config={{ value: { label: indicator.label, color: "var(--chart-4)" } }}
+      >
+        <BarChart
+          data={rows}
+          layout={horizontal ? "vertical" : "horizontal"}
+          accessibilityLayer
+        >
+          <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
+          {horizontal ? (
+            <XAxis
+              type="number"
+              tickFormatter={formatAxis}
+              tickLine={false}
+              axisLine={false}
+              minTickGap={12}
+            />
+          ) : (
+            <XAxis
+              dataKey="code"
+              tickFormatter={territoryLabel}
+              interval={0}
+              tickLine={false}
+              axisLine={false}
+            />
+          )}
+          {horizontal ? (
+            <YAxis
+              type="category"
+              dataKey="code"
+              tickFormatter={territoryLabel}
+              interval={0}
+              width={labelWidth}
+              tickLine={false}
+              axisLine={false}
+            />
+          ) : (
+            <YAxis
+              tickFormatter={formatAxis}
+              tickLine={false}
+              axisLine={false}
+            />
+          )}
+          <ChartTooltip
+            isAnimationActive={false}
+            content={
+              <ChartTooltipContent
+                labelFormatter={(code) =>
+                  rows.find((row) => row.code === code)?.name
+                }
+                formatter={(value) =>
+                  formatIndicator(
+                    indicator,
+                    typeof value === "number" ? value : null,
+                  )
+                }
+              />
             }
-          />
-          <Tooltip
-            labelFormatter={(code) =>
-              typeof code === "string"
-                ? (data.find((row) => row.code === code)?.commune ?? code)
-                : ""
-            }
-            formatter={(value) => [
-              value == null
-                ? "Non disponible"
-                : metric === "prix"
-                  ? formatUnit(Number(value), "€/m²")
-                  : countFormat.format(Number(value)),
-              title,
-            ]}
           />
           <Bar
-            dataKey={metric}
-            fill="var(--atlas-accent)"
-            radius={[4, 4, 0, 0]}
+            dataKey="value"
+            fill="var(--chart-4)"
+            maxBarSize={horizontal ? 26 : 64}
+            radius={horizontal ? [0, 5, 5, 0] : [5, 5, 0, 0]}
             isAnimationActive={false}
           />
         </BarChart>
@@ -81,192 +202,282 @@ function ComparisonChart({
   );
 }
 
-function ComparisonData({ data }: { data: Comparison }) {
-  const chartData = data.items.map(({ territory, observation }) => ({
-    code: territory.code,
-    commune: territory.name,
-    ventes: observation?.sales_count ?? null,
-    prix: observation?.median_price_m2 ?? null,
-  }));
+const summaryColumn = dataTableColumns<(typeof comparisonHighlights)[number]>();
 
+function summaryColumns(profiles: TerritoryProfile[], search: ExplorerSearch) {
+  return summaryColumn.columns([
+    summaryColumn.accessor("label", {
+      header: "Thème",
+      meta: { rowHeader: true },
+      cell: ({ row }) => {
+        const { theme, label, icon: Icon } = row.original;
+
+        const years = new Set(
+          profiles.flatMap((profile) => {
+            const entry = profile.themes.find((item) => item.theme === theme);
+
+            const observation = entry && observationFor(entry, search);
+
+            return observation ? [observation.year] : [];
+          }),
+        );
+
+        return (
+          <>
+            <span className="flex items-center gap-2 max-sm:max-w-24 max-sm:whitespace-normal">
+              <Icon
+                className="hidden size-4 shrink-0 text-atlas sm:block"
+                weight="duotone"
+              />
+              {label}
+            </span>
+            {years.size > 1 && (
+              <Badge
+                variant="outline"
+                className="max-sm:h-auto max-sm:max-w-24 max-sm:whitespace-normal"
+              >
+                <WarningCircleIcon />
+                Années différentes
+              </Badge>
+            )}
+          </>
+        );
+      },
+    }),
+    ...profiles.map((profile) =>
+      summaryColumn.accessor(
+        ({ theme }) => {
+          const entry = profile.themes.find((item) => item.theme === theme);
+          const observation = entry && observationFor(entry, search);
+
+          return theme === "energy" || theme === "fibre"
+            ? ratios(theme, observation)[0]?.raw
+            : (metricValue(theme, observation) ?? undefined);
+        },
+        {
+          id: profile.territory.code,
+          meta: { numeric: true },
+          header: () => (
+            <>
+              {profile.territory.name}
+              <span className="block text-xs text-muted-foreground">
+                {profile.territory.code}
+              </span>
+            </>
+          ),
+          cell: ({ row }) => (
+            <HighlightValue
+              profile={profile}
+              theme={row.original.theme}
+              search={search}
+            />
+          ),
+        },
+      ),
+    ),
+  ]);
+}
+
+function ComparisonSummary({
+  profiles,
+  search,
+}: {
+  profiles: TerritoryProfile[];
+  search: ExplorerSearch;
+}) {
   return (
-    <>
-      {chartData.some(({ ventes }) => ventes !== null) && (
-        <div className="explorer-charts">
-          <ComparisonChart data={chartData} metric="ventes" />
-          {chartData.some(({ prix }) => prix !== null) && (
-            <ComparisonChart data={chartData} metric="prix" />
-          )}
-        </div>
-      )}
-      <Table aria-label="Indicateurs de ventes comparés">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Commune</TableHead>
-            <TableHead scope="col" numeric>
-              Ventes
-            </TableHead>
-            <TableHead scope="col" numeric>
-              Prix médian au m²
-            </TableHead>
-            <TableHead scope="col" numeric>
-              Quartiles au m²
-            </TableHead>
-            <TableHead scope="col" numeric>
-              Prix médian
-            </TableHead>
-            <TableHead scope="col" numeric>
-              Surface médiane
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.items.map(({ territory, observation, status }) => (
-            <TableRow key={territory.code}>
-              <TableCell>
-                <span className="explorer-result-name">{territory.name}</span>
-                <span className="explorer-result-code">{territory.code}</span>
-                {status === "missing" && (
-                  <span className="explorer-result-code">
-                    Données absentes pour cette année
-                  </span>
-                )}
-                {status === "low_count" && (
-                  <span className="explorer-limited">Faible effectif</span>
-                )}
-              </TableCell>
-              <TableCell numeric>
-                {observation
-                  ? countFormat.format(observation.sales_count)
-                  : "Non disponible"}
-              </TableCell>
-              <TableCell numeric>
-                {formatUnit(observation?.median_price_m2, "€/m²")}
-              </TableCell>
-              <TableCell numeric>
-                {observation?.q25_price_m2 != null &&
-                observation.q75_price_m2 != null
-                  ? `${formatUnit(observation.q25_price_m2, "€/m²")} à ${formatUnit(observation.q75_price_m2, "€/m²")}`
-                  : "Non disponibles"}
-              </TableCell>
-              <TableCell numeric>
-                {formatUnit(observation?.median_price)}
-              </TableCell>
-              <TableCell numeric>
-                {formatUnit(observation?.median_surface, "m²")}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </>
+    <Card>
+      <CardHeader>
+        <CardTitle>Vue d’ensemble</CardTitle>
+        <CardDescription>
+          Dernière année disponible pour chaque thème et chaque territoire,
+          indépendamment de l’année choisie.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <DataTable
+          comparison
+          aria-label="Synthèse par territoire"
+          filterPlaceholder="Filtrer les thèmes"
+          data={comparisonHighlights}
+          columns={summaryColumns(profiles, search)}
+          getRowId={(row) => row.theme}
+        />
+      </CardContent>
+    </Card>
   );
 }
 
 export default function ExplorerComparison({
   search,
-  period,
   onRemove,
   onExplore,
 }: ComparisonProps) {
-  const canCompare = search.compare.length >= 2;
+  const enabled = search.compare.length >= 2;
+  const label = levels[search.level].toLowerCase();
 
   const comparison = useQuery({
-    ...comparisonOptions(search, period),
-    enabled: canCompare,
+    ...compareThemeTerritoriesOptions({
+      path: { theme: search.theme },
+      query: {
+        level: search.level,
+        codes: search.compare,
+        year: search.period,
+        ...dimensions(search),
+      },
+    }),
+    enabled,
     retry: false,
   });
 
   const result = comparison.data;
 
-  const knownTerritories =
-    result?.items.map(({ territory }) => territory) ?? [];
+  const queries = useQueries({
+    queries: search.compare.map((code) => profileOptions(search.level, code)),
+  });
+
+  const profiles = queries.flatMap(({ data }) => (data ? [data] : []));
+  const failed = queries.filter(({ isError }) => isError);
+
+  const title =
+    profiles[0]?.themes.find((entry) => entry.theme === search.theme)?.label ??
+    metricLabel(search.theme);
 
   return (
     <section
-      className="explorer-comparison-panel"
+      className="mx-auto grid w-full grid-cols-1 max-w-7xl min-w-0 gap-4 px-3 py-4 sm:gap-5 sm:px-8 sm:py-6"
       aria-labelledby="comparison-heading"
     >
-      <div className="explorer-section-heading">
-        <div>
-          <h2 id="comparison-heading">Comparer les communes</h2>
-          <p>
-            Les indicateurs portent sur la même année et les mêmes types de bien
-            et de vente.
-          </p>
-        </div>
-        <Button type="button" variant="outline" onClick={onExplore}>
-          Revenir à la liste
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1
+          id="comparison-heading"
+          className="text-xl font-semibold tracking-tight sm:text-2xl"
+        >
+          Comparer les {label}
+        </h1>
+        <Button
+          variant="outline"
+          size="action"
+          aria-label="Retour à la carte"
+          onClick={onExplore}
+        >
+          <ArrowLeftIcon />
+          <span className="sm:hidden">Carte</span>
+          <span className="hidden sm:inline">Retour à la carte</span>
         </Button>
-      </div>
-      {search.compare.length > 0 && (
-        <ul className="explorer-selection" aria-label="Communes retenues">
-          {search.compare.map((code) => {
-            const name =
-              knownTerritories.find((territory) => territory.code === code)
-                ?.name ?? code;
+      </header>
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {search.compare.map((code, index) => {
+          const name =
+            queries[index]?.data?.territory.name ??
+            result?.items[index]?.territory.name ??
+            code;
 
-            return (
-              <li key={code}>
-                <span>{name}</span>
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={`Retirer ${name}`}
-                  onClick={() => onRemove(code)}
-                >
-                  ×
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!canCompare && (
-        <p className="explorer-notice">
-          Ajoutez de deux à quatre communes depuis la liste.
-        </p>
-      )}
-      {canCompare && comparison.isPending && (
-        <p className="explorer-notice" role="status">
-          Chargement de la comparaison…
-        </p>
-      )}
-      {comparison.isError && (
-        <div className="explorer-notice" role="alert">
-          <p>
-            {comparison.error.status === 404
-              ? "Une commune de la sélection est indisponible. Retirez-la ou choisissez une autre commune."
-              : "La comparaison est momentanément indisponible."}
-          </p>
-          {comparison.error.status !== 404 && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void comparison.refetch()}
+          return (
+            <ButtonGroup
+              key={code}
+              aria-label={name}
+              className="min-w-0 max-w-full max-sm:w-full"
             >
-              Réessayer
-            </Button>
-          )}
-        </div>
-      )}
-      {result && (
+              <Button
+                variant="outline"
+                size="action"
+                className="min-w-0 shrink justify-start max-sm:flex-1"
+                asChild
+              >
+                <Link
+                  title={name}
+                  to="/territoires/$level/$code"
+                  params={{ level: search.level, code }}
+                  search={search}
+                >
+                  <span className="truncate">{name}</span>
+                </Link>
+              </Button>
+              <Button
+                size="control"
+                variant="outline"
+                aria-label={"Retirer " + name}
+                onClick={() => onRemove(code)}
+              >
+                <XIcon />
+              </Button>
+            </ButtonGroup>
+          );
+        })}
+      </div>
+      {!enabled ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Sélection incomplète</EmptyTitle>
+            <EmptyDescription>
+              Ajoutez de deux à quatre {label} depuis la liste.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
         <>
-          {result.year === null && (
-            <p className="explorer-notice">Aucune année de ventes publiée.</p>
+          {comparison.isPending && (
+            <Skeleton
+              className="h-64 w-full"
+              aria-label="Chargement de la comparaison"
+            />
           )}
-          {result.year !== null &&
-            !result.publication?.years.includes(result.year) && (
-              <p className="explorer-notice">
-                L’année {result.year} est indisponible pour la comparaison.
-                Choisissez une année publiée.
-              </p>
-            )}
-          <ComparisonData data={result} />
-          <p className="explorer-enrichments">
-            Revenus, DPE, équipements et risques : données non publiées.
-          </p>
+          {comparison.isError && (
+            <Alert variant="destructive">
+              <AlertTitle>Cette comparaison est indisponible.</AlertTitle>
+              <Button
+                variant="outline"
+                onClick={() => void comparison.refetch()}
+              >
+                Réessayer
+              </Button>
+            </Alert>
+          )}
+          {result && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>
+                  {[
+                    result.year ?? "Aucune publication active",
+                    formatDimensions(result.dimensions),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 gap-4">
+                  <ComparisonChart key={result.theme} data={result} />
+                  <IndicatorTable data={result} columns={result.items} />
+                  <History
+                    search={search}
+                    territories={result.items.map(({ territory }) => territory)}
+                    data={result}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          {failed.length > 0 ? (
+            <Alert variant="destructive">
+              <AlertTitle>La synthèse est indisponible.</AlertTitle>
+              <Button
+                variant="outline"
+                onClick={() => failed.forEach((query) => void query.refetch())}
+              >
+                Réessayer
+              </Button>
+            </Alert>
+          ) : profiles.length === search.compare.length ? (
+            <ComparisonSummary profiles={profiles} search={search} />
+          ) : (
+            <Skeleton
+              className="h-64 w-full"
+              aria-label="Chargement de la synthèse"
+            />
+          )}
         </>
       )}
     </section>

@@ -11,33 +11,32 @@ test("guides a keyboard user through the mobile explorer and restores focus", as
   await page.keyboard.press("Enter");
 
   for (const title of [
-    "Choisir une commune",
+    "Choisir un territoire",
     "Lire la carte",
-    "Comparer des communes",
+    "Comparer des territoires",
     "Consulter la source",
-    "Exporter la sélection",
+    "Partager la sélection",
   ]) {
-    await expect(page.locator(".driver-popover-title")).toHaveText(title);
-    await expect(page.locator(".driver-popover-next-btn")).toBeFocused();
-
-    await page.evaluate(
-      () =>
-        new Promise<void>((ready) =>
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => ready());
-          }),
-        ),
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(
+      title,
     );
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: /Suivant|Terminer/ }),
+    ).toBeFocused();
 
-    if (title !== "Exporter la sélection")
+    await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+
+    if (title !== "Partager la sélection")
       await page.keyboard.press("ArrowRight");
   }
 
   await page.keyboard.press("Escape");
-  await expect(page.locator(".driver-popover")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await expect(page.locator(".driver-popover-title")).toHaveText(
-    "Choisir une commune",
+  await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(
+    "Choisir un territoire",
   );
 });

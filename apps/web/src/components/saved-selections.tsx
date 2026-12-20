@@ -1,4 +1,9 @@
 import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "./ui/collapsible";
+import {
   createSavedSelection,
   deleteSavedSelection,
   listSavedSelections,
@@ -38,9 +43,8 @@ export function SavedSelections(props: SavedSelectionsProps) {
 
 function PrivateSavedSelections(props: SavedSelectionsProps) {
   const [queryClient] = useState(() => new QueryClient());
-  const [open, setOpen] = useState(false);
+
   const [expired, setExpired] = useState(false);
-  const panelId = useId();
 
   useEffect(() => () => queryClient.clear(), [queryClient]);
   useEffect(() => {
@@ -48,33 +52,25 @@ function PrivateSavedSelections(props: SavedSelectionsProps) {
   }, [expired, queryClient]);
 
   return (
-    <div>
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen(!open)}
-      >
-        Mes sauvegardes
-      </Button>
-      {open && (
-        <div id={panelId} className="mt-3">
-          {expired ? (
-            <p className="text-destructive text-sm" role="alert">
-              {sessionExpiredMessage}
-            </p>
-          ) : (
-            <QueryClientProvider client={queryClient}>
-              <SavedSelectionsPanel
-                {...props}
-                onExpired={() => setExpired(true)}
-              />
-            </QueryClientProvider>
-          )}
-        </div>
-      )}
-    </div>
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button variant="outline">Mes sauvegardes</Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-3">
+        {expired ? (
+          <p className="text-destructive text-sm" role="alert">
+            {sessionExpiredMessage}
+          </p>
+        ) : (
+          <QueryClientProvider client={queryClient}>
+            <SavedSelectionsPanel
+              {...props}
+              onExpired={() => setExpired(true)}
+            />
+          </QueryClientProvider>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

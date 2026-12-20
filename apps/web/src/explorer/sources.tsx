@@ -1,81 +1,112 @@
-import { useQuery } from "@tanstack/react-query";
+import type { ThemeSummary } from "@homepedia/api-client";
+import { ratios } from "./metrics";
+import { InfoIcon } from "@phosphor-icons/react/Info";
 import { Button } from "@/components/ui/button";
-import { catalogueOptions } from "./api";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
-const dateFormat = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeZone: "Europe/Paris",
-});
+type Method = Pick<
+  ThemeSummary,
+  "theme" | "publication" | "indicators" | "method" | "limits"
+>;
 
-export function ExplorerSources() {
-  const catalogue = useQuery(catalogueOptions);
-  const publication = catalogue.data?.sales_publication;
+const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
-  const sources = [
-    ...new Map(
-      catalogue.data?.indicators.map(({ source }) => [source.code, source]),
-    ).values(),
-  ];
+export function Sources({ theme }: { theme: Method }) {
+  const { publication, indicators } = theme;
+  const calculated = ratios(theme.theme, undefined);
+
+  const sources = new Map(
+    indicators.map(({ source }) => [source.code, source]),
+  );
 
   return (
-    <details id="explorer-source" className="explorer-sources">
-      <summary>Sources et méthode</summary>
-      {catalogue.isPending && <p role="status">Chargement du catalogue…</p>}
-      {catalogue.isError && (
-        <div role="alert">
-          <p>Le catalogue des sources est indisponible.</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void catalogue.refetch()}
-          >
-            Réessayer
-          </Button>
-        </div>
-      )}
-      <ul>
-        {sources.map((source) => (
-          <li key={source.code}>
-            <a href={source.homepage_url}>{source.name}</a> · {source.publisher}
-            . {source.license}.
-          </li>
-        ))}
-      </ul>
-      {publication ? (
-        <div>
-          <p>
-            Publication du{" "}
-            {dateFormat.format(new Date(publication.published_at))}. Millésime
-            géographique {publication.geography_version}.
-          </p>
-          <ul>
-            {publication.datasets.map((dataset) => (
-              <li key={`${dataset.source_code}-${dataset.version}`}>
-                {dataset.source_code}, version {dataset.version}, collecte du{" "}
-                {dateFormat.format(new Date(dataset.collected_at))}.
-              </li>
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="action" aria-label="Sources et méthodes">
+          <InfoIcon weight="duotone" />
+          <span className="hidden sm:inline">Sources</span>
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>Sources et méthodes</SheetTitle>
+          <SheetDescription>
+            {publication
+              ? "Publication du " +
+                date.format(new Date(publication.published_at)) +
+                " · Géographie " +
+                publication.geography_version
+              : "Aucune publication active"}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="space-y-5 px-4 pb-8 leading-relaxed">
+          {[...sources.values()].map((source) => (
+            <section key={source.code}>
+              <h3 className="font-semibold">
+                <a
+                  href={source.homepage_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  {source.name}
+                </a>
+              </h3>
+              <p>
+                {source.publisher} · {source.license}
+              </p>
+              {publication?.datasets
+                .filter((item) => item.source_code === source.code)
+                .map((item) => (
+                  <p className="text-muted-foreground" key={item.version}>
+                    Version {item.version} · Collecte du{" "}
+                    {date.format(new Date(item.collected_at))}
+                  </p>
+                ))}
+            </section>
+          ))}
+          <section>
+            <h3 className="font-semibold">Méthode de calcul</h3>
+            <p>{theme.method}</p>
+            {calculated.length > 0 && (
+              <p className="mt-2">
+                {theme.theme === "crime"
+                  ? "Les taux rapportent chaque effectif à 1 000 habitants, sauf les cambriolages, rapportés à 1 000 logements."
+                  : "Pour chaque part, on divise l’effectif de la catégorie par l’effectif de référence puis on multiplie le résultat par 100."}{" "}
+                Si une valeur manque ou si le dénominateur est nul, le résultat
+                reste indisponible.
+              </p>
+            )}
+          </section>
+          <section>
+            <h3 className="font-semibold">Limites de lecture</h3>
+            <p>{theme.limits}</p>
+          </section>
+          <Accordion type="multiple">
+            {indicators.map((item) => (
+              <AccordionItem value={item.code} key={item.code}>
+                <AccordionTrigger>{item.label}</AccordionTrigger>
+                <AccordionContent>
+                  {item.definition} {item.unit && "(" + item.unit + ")"}
+                </AccordionContent>
+              </AccordionItem>
             ))}
-          </ul>
+          </Accordion>
         </div>
-      ) : (
-        catalogue.isSuccess && <p>Aucune publication de ventes disponible.</p>
-      )}
-      {catalogue.data && (
-        <div>
-          <p>{catalogue.data.method}</p>
-          <p>{catalogue.data.limits}</p>
-          <dl>
-            {catalogue.data.indicators.map((indicator) => (
-              <div key={indicator.code}>
-                <dt>
-                  {indicator.label} ({indicator.unit})
-                </dt>
-                <dd>{indicator.definition}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-    </details>
+      </SheetContent>
+    </Sheet>
   );
 }

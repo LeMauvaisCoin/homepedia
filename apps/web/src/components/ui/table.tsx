@@ -1,15 +1,63 @@
 import * as React from "react";
 import { cn } from "cn";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  comparison,
+  ...props
+}: React.ComponentProps<"table"> & { comparison?: boolean }) {
+  const viewport = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const container = viewport.current;
+    const table = container?.querySelector("table");
+    const first = table?.querySelector("th");
+
+    if (!container || !table || !first || !comparison) return undefined;
+
+    function updateEdges() {
+      if (!container) return;
+      const left = container.scrollLeft;
+      const remaining = container.scrollWidth - container.clientWidth - left;
+
+      container.toggleAttribute("data-scrolled", left > 1);
+      container.toggleAttribute("data-more", remaining > 1);
+    }
+
+    const observer = new ResizeObserver(() => {
+      container.style.scrollPaddingLeft = first.offsetWidth + "px";
+      updateEdges();
+    });
+
+    observer.observe(container);
+    observer.observe(table);
+    observer.observe(first);
+    container.addEventListener("scroll", updateEdges, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      container.removeEventListener("scroll", updateEdges);
+    };
+  }, [comparison]);
+
   return (
     <div
+      ref={viewport}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn(
+        "relative w-full overflow-x-auto overscroll-x-contain",
+        comparison &&
+          "snap-x snap-proximity data-more:mask-r-from-[calc(100%_-_1rem)] data-scrolled:[&_th:first-child]:shadow-[4px_0_8px_-6px_var(--foreground)] [&_thead_th:not(:first-child)]:snap-start",
+      )}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn(
+          "w-full caption-bottom text-sm",
+          comparison &&
+            "max-sm:text-xs max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 max-sm:[&_th:first-child]:pl-0 max-sm:[&_th[scope=row]]:py-2",
+          className,
+        )}
         {...props}
       />
     </div>
@@ -54,7 +102,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted in-[tbody]:[&>:first-child]:rounded-l-lg in-[tbody]:[&>:last-child]:rounded-r-lg in-[tbody]:hover:*:bg-accent in-[tbody]:motion-safe:pointer-action:*:transition-colors in-[tbody]:motion-safe:pointer-action:*:duration-100",
         className,
       )}
       {...props}
@@ -72,6 +120,7 @@ function TableHead({
       data-slot="table-head"
       className={cn(
         "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "first:sticky first:left-0 first:z-10 first:bg-card",
         numeric && "text-right",
         className,
       )}
