@@ -8,7 +8,7 @@ import { listThemeIndicatorsOptions } from "@homepedia/api-client/react-query";
 import { ChartLineIcon } from "@phosphor-icons/react/ChartLine";
 import { useQueries } from "@tanstack/react-query";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -303,12 +303,14 @@ function HistoryData({ search, territories, data }: HistoryProps) {
     return (
       <Alert variant="destructive">
         <AlertTitle>Historique indisponible</AlertTitle>
-        <Button
-          variant="outline"
-          onClick={() => failed.forEach((query) => void query.refetch())}
-        >
-          Réessayer
-        </Button>
+        <AlertAction>
+          <Button
+            variant="outline"
+            onClick={() => failed.forEach((query) => void query.refetch())}
+          >
+            Réessayer
+          </Button>
+        </AlertAction>
       </Alert>
     );
   }

@@ -7,7 +7,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -426,12 +426,14 @@ export default function ExplorerComparison({
           {comparison.isError && (
             <Alert variant="destructive">
               <AlertTitle>Cette comparaison est indisponible.</AlertTitle>
-              <Button
-                variant="outline"
-                onClick={() => void comparison.refetch()}
-              >
-                Réessayer
-              </Button>
+              <AlertAction>
+                <Button
+                  variant="outline"
+                  onClick={() => void comparison.refetch()}
+                >
+                  Réessayer
+                </Button>
+              </AlertAction>
             </Alert>
           )}
           {result && (
@@ -463,12 +465,16 @@ export default function ExplorerComparison({
           {failed.length > 0 ? (
             <Alert variant="destructive">
               <AlertTitle>La synthèse est indisponible.</AlertTitle>
-              <Button
-                variant="outline"
-                onClick={() => failed.forEach((query) => void query.refetch())}
-              >
-                Réessayer
-              </Button>
+              <AlertAction>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    failed.forEach((query) => void query.refetch())
+                  }
+                >
+                  Réessayer
+                </Button>
+              </AlertAction>
             </Alert>
           ) : profiles.length === search.compare.length ? (
             <ComparisonSummary profiles={profiles} search={search} />

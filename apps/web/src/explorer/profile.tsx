@@ -9,7 +9,7 @@ import { UsersThreeIcon } from "@phosphor-icons/react/UsersThree";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { profileOptions, themesOptions } from "./api";
@@ -100,9 +100,11 @@ export default function Profile({
       {query.isError && (
         <Alert variant="destructive">
           <AlertTitle>Cette fiche est indisponible.</AlertTitle>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            Réessayer
-          </Button>
+          <AlertAction>
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              Réessayer
+            </Button>
+          </AlertAction>
         </Alert>
       )}
       {profile && (

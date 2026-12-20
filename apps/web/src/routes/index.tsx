@@ -6,7 +6,7 @@ import { AccountButton, useAccount } from "@/auth";
 import { ExplorerActions } from "@/components/explorer-actions";
 import { ExplorerTour } from "@/components/explorer-tour";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import {
   Popover,
   PopoverContent,
@@ -113,7 +113,11 @@ function ExplorerPage() {
         {catalogue.isError ? (
           <Alert variant="destructive">
             <AlertTitle>Le catalogue est indisponible.</AlertTitle>
-            <Button onClick={() => void catalogue.refetch()}>Réessayer</Button>
+            <AlertAction>
+              <Button onClick={() => void catalogue.refetch()}>
+                Réessayer
+              </Button>
+            </AlertAction>
           </Alert>
         ) : unsupported || unavailable ? (
           <Alert>
@@ -122,20 +126,22 @@ function ExplorerPage() {
                 ? "Ce thème est indisponible à ce niveau géographique."
                 : "Aucune donnée publiée pour cette année."}
             </AlertTitle>
-            <Button
-              variant="outline"
-              onClick={() =>
-                update({
-                  theme: unsupported ? "sales" : search.theme,
-                  period: undefined,
-                  page: 1,
-                })
-              }
-            >
-              {unsupported
-                ? "Voir les ventes"
-                : "Afficher la dernière publication"}
-            </Button>
+            <AlertAction>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  update({
+                    theme: unsupported ? "sales" : search.theme,
+                    period: undefined,
+                    page: 1,
+                  })
+                }
+              >
+                {unsupported
+                  ? "Voir les ventes"
+                  : "Afficher la dernière publication"}
+              </Button>
+            </AlertAction>
           </Alert>
         ) : compare ? (
           <Suspense fallback={<Skeleton className="h-64" />}>
