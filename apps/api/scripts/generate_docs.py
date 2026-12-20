@@ -23,7 +23,7 @@ EXAMPLES: dict[str, dict[str, Any]] = {
         "filters": {"level": "commune", "code": "69123"},
         "limit": 2,
     },
-    "compare_theme_communes": {
+    "compare_theme_territories": {
         "theme": "rents",
         "selection": {"codes": ["01053", "69123"], "segment": "flat"},
     },

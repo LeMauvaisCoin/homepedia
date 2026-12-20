@@ -17,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.public_models import TerritoryLevel
+from homepedia_api.repositories.pagination import read_page
 from homepedia_api.repositories.territories import CURRENT_VINTAGE
 from homepedia_api.tables import (
     t_addresses_indicators,
@@ -817,10 +818,8 @@ async def list_observations(
         table.c.year,
         *(table.c[dim] for dim in spec.dimensions),
     )
-    page = selection.order_by(ordered_sort.nulls_last(), *tie_breakers).limit(limit).offset(offset)
-    total = select(func.count()).select_from(selection.subquery())
-    rows = (await connection.execute(page)).mappings().all()
-    return rows, (await connection.execute(total)).scalar_one()
+    ordered = selection.order_by(ordered_sort.nulls_last(), *tie_breakers)
+    return await read_page(connection, ordered, limit, offset)
 
 
 async def observations_for_codes(

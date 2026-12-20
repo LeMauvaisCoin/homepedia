@@ -165,7 +165,7 @@ async def compare_communes(
 ) -> Comparison:
     communes = {
         row["code"]: Territory.model_validate(row)
-        for row in await territories.get_communes(connection, selection.codes)
+        for row in await territories.get_territories(connection, "commune", selection.codes)
     }
     missing_codes = [code for code in selection.codes if code not in communes]
     if missing_codes:

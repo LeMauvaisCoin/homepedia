@@ -24,7 +24,7 @@
         "pages": [
           "reference/mcp/index",
           "reference/mcp/tool-compare_communes",
-          "reference/mcp/tool-compare_theme_communes",
+          "reference/mcp/tool-compare_theme_territories",
           "reference/mcp/tool-get_catalogue",
           "reference/mcp/tool-get_territory_profile",
           "reference/mcp/tool-list_indicators",

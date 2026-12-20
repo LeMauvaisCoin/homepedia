@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
-from homepedia_api.pagination import PageParameters
+from homepedia_api.pagination import ExplorerPageParameters
 from homepedia_api.services import themes as themes_service
 from homepedia_api.theme_models import (
     ThemeCategory,
@@ -19,7 +19,7 @@ from homepedia_api.theme_models import (
 router = APIRouter(prefix="/v1/themes", tags=["themes"])
 
 
-class ThemeIndicatorQuery(ThemeIndicatorFilters, PageParameters):
+class ThemeIndicatorQuery(ThemeIndicatorFilters, ExplorerPageParameters):
     """Filter, sort and paginate observations for any indicator theme."""
 
 
@@ -79,13 +79,14 @@ async def list_theme_indicators(
 
 @router.get(
     "/{theme}/comparison",
-    operation_id="compareThemeCommunes",
-    summary="Compare two to four communes on any indicator theme",
-    description="Compares two to four distinct communes on the same year and dimension slice in "
-    "the requested order, preserving missing and withheld values without substituting zero.",
+    operation_id="compareThemeTerritories",
+    summary="Compare two to four territories on any indicator theme",
+    description="Compares two to four distinct territories at one level for the same year and "
+    "dimensions in the requested order, preserving missing and withheld values without "
+    "substituting zero.",
     responses={404: PROBLEM_RESPONSE, 422: PROBLEM_RESPONSE, 503: PROBLEM_RESPONSE},
 )
-async def compare_theme_communes(
+async def compare_theme_territories(
     validated: Annotated[
         tuple[ThemeCode, ThemeComparisonSelection], Depends(_validated_theme_comparison)
     ],
@@ -93,6 +94,6 @@ async def compare_theme_communes(
 ) -> ThemeComparison:
     theme, selection = validated
     try:
-        return await themes_service.compare_theme_communes(connection, theme, selection)
+        return await themes_service.compare_theme_territories(connection, theme, selection)
     except themes_service.UnknownTerritoryError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error

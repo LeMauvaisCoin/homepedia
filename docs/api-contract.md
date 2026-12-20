@@ -61,8 +61,8 @@ avec cet alias.
 | `GET /v1/catalogue`                          | Aucun                                                                                                                     | Indicateurs, unités, définitions, sources, méthode, limites, publication de ventes courante et résumé de l'ensemble des 29 thèmes publiés |
 | `GET /v1/themes`                             | `category` (facultatif)                                                                                                   | Liste des 29 thèmes d'indicateurs, leurs catégories, niveaux publiés, dimensions, définitions, sources, méthodes, limites et publications |
 | `GET /v1/themes/{theme}/indicators`          | `level`, `code`, `codes` (répétable), `year`, `dwelling_type`, `sale_type`, `segment`, `sort`, `order`, `limit`, `offset` | Observations paginées du thème demandé, avec dimensions, valeurs (`null` conservé), définitions et provenance de la publication active    |
-| `GET /v1/themes/{theme}/comparison`          | Deux à quatre `codes` de commune distincts (répétable), `year`, `dwelling_type`, `sale_type`, `segment`                   | Observations des communes dans l'ordre demandé pour le thème choisi, sur la même année et la même tranche de dimensions                   |
-| `GET /v1/territories`                        | `q`, `level`, `department_code`, `region_code`, `sort`, `order`, `limit`, `offset`                                        | Territoires et centroïdes WGS 84 du millésime géographique courant                                                                        |
+| `GET /v1/themes/{theme}/comparison`          | `level`, deux à quatre `codes` distincts (répétable), `year`, `dwelling_type`, `sale_type`, `segment`                     | Observations des territoires du même niveau dans l’ordre demandé, pour les mêmes critères                                                 |
+| `GET /v1/territories`                        | `q`, `level`, `codes` (répétable), `department_code`, `region_code`, `sort`, `order`, `limit`, `offset`                   | Territoires et centroïdes WGS 84 du millésime géographique courant                                                                        |
 | `GET /v1/territories/{level}/{code}/profile` | `themes` (répétable, facultatif), `year` (facultatif)                                                                     | Fiche territoire multi-thèmes agrégeant les dernières observations publiées (ou l'année demandée) par thème                               |
 | `GET /v1/indicators`                         | `level`, `code`, `codes` (paramètre répétable), `year`, `dwelling_type`, `sale_type`, `sort`, `order`, `limit`, `offset`  | Observations de ventes DVF paginées, effectifs, définitions et références de la publication (rétrocompatible)                             |
 | `GET /v1/comparison`                         | Deux à quatre `codes` de commune distincts (paramètre répétable), `year`, `dwelling_type`, `sale_type`                    | Observations de ventes DVF des communes dans l’ordre demandé, pour les mêmes critères (rétrocompatible)                                   |
@@ -74,9 +74,21 @@ Les observations sont triées par année décroissante par défaut. Les autres
 clés autorisées sont `code`, `sales_count` et `median_price_m2`. Dans les
 deux listes, `order` accepte `asc` ou `desc`, et les valeurs nulles sont
 placées en fin de résultat. Les filtres s’appliquent avant le tri et la
-pagination. Chaque page contient de 1 à 100 lignes (20 par défaut). Le total
-correspond à toute la sélection filtrée. Le filtre `codes` accepte jusqu’à
-100 codes par demande.
+pagination. Le total correspond à toute la sélection filtrée.
+
+Sur `/v1/territories` et `/v1/themes/{theme}/indicators`, `limit` accepte de
+1 à 120 lignes (20 par défaut). Une page suffit pour les 101 départements
+avec une année et une combinaison de dimensions. Le filtre `codes` accepte
+jusqu’à 120 codes exacts. Préciser `level` pour éviter de confondre deux
+territoires portant le même code. La route `/v1/indicators` conserve sa
+limite de 100 lignes et 100 codes.
+
+La comparaison thématique accepte un niveau commun parmi `commune` (par
+défaut), `arrondissement`, `departement` et `region`. La requête
+`/v1/themes/income/comparison?level=departement&codes=01&codes=69`
+compare l’Ain et le Rhône pour la dernière année publiée du thème.
+Un niveau que le thème ne couvre pas entraîne une erreur 422. Un code
+inconnu au niveau choisi entraîne une erreur 404.
 
 Exemple de comparaison : `/v1/comparison?codes=01053&codes=69123&year=2025`.
 Par défaut, elle compare les ventes (`Vente`) d’appartements (`Appartement`)
@@ -156,11 +168,20 @@ simplifiés en WGS 84 (`simplify_tolerance`, `0` pour la géométrie complète).
 borner la taille des réponses, `include_geometry=true` limite `limit` à 25 zones par
 page (et à 10 zones lorsque `simplify_tolerance=0`).
 
+## Sélections enregistrées
+
+Les routes privées `/v1/saved-selections` enregistrent les paramètres de
+l’explorateur. Les champs `level`, `theme` et `segment` valent respectivement
+`commune`, `sales` et `flat` par défaut. Les codes `selected` et `compare`
+doivent respecter le format du niveau choisi. La valeur `metric` de `sort`
+rétablit le tri par indicateur dans l’interface. Les données sont relues à
+partir des publications actives à l’ouverture de la sélection.
+
 ## Exports CSV
 
-Un jeton de session Clerk est requis pour les deux téléchargements. Le bouton
-de l’explorateur transmet les filtres actifs et le tri. En mode comparaison,
-il transmet les codes dans l’ordre choisi.
+Les deux téléchargements portent sur les ventes DVF des communes et
+nécessitent un jeton de session Clerk. En mode comparaison, l’explorateur
+transmet les codes dans l’ordre choisi.
 
 | Opération                     | Contenu du fichier                                                                                                             |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

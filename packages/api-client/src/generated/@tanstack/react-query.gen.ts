@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { compareCommunes, compareThemeCommunes, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, getTerritoryProfile, getUrbanPlanningCoverage, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, listThemeIndicators, listThemes, listUrbanPlanningPassages, listUrbanPlanningZones, type Options, queueCollectionRun } from '../sdk.gen';
-import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CompareThemeCommunesData, CompareThemeCommunesError, CompareThemeCommunesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, GetTerritoryProfileData, GetTerritoryProfileError, GetTerritoryProfileResponse, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, ListThemeIndicatorsData, ListThemeIndicatorsError, ListThemeIndicatorsResponse, ListThemesData, ListThemesError, ListThemesResponse, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, ListUrbanPlanningZonesData, ListUrbanPlanningZonesError, ListUrbanPlanningZonesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
+import { compareCommunes, compareThemeTerritories, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, getTerritoryProfile, getUrbanPlanningCoverage, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, listThemeIndicators, listThemes, listUrbanPlanningPassages, listUrbanPlanningZones, type Options, queueCollectionRun } from '../sdk.gen';
+import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CompareThemeTerritoriesData, CompareThemeTerritoriesError, CompareThemeTerritoriesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, GetTerritoryProfileData, GetTerritoryProfileError, GetTerritoryProfileResponse, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, ListThemeIndicatorsData, ListThemeIndicatorsError, ListThemeIndicatorsResponse, ListThemesData, ListThemesError, ListThemesResponse, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, ListUrbanPlanningZonesData, ListUrbanPlanningZonesError, ListUrbanPlanningZonesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -591,16 +591,16 @@ export const listThemesOptions = (options?: Options<ListThemesData>) => queryOpt
     queryKey: listThemesQueryKey(options)
 });
 
-export const compareThemeCommunesQueryKey = (options: Options<CompareThemeCommunesData>) => createQueryKey('compareThemeCommunes', options);
+export const compareThemeTerritoriesQueryKey = (options: Options<CompareThemeTerritoriesData>) => createQueryKey('compareThemeTerritories', options);
 
 /**
- * Compare two to four communes on any indicator theme
+ * Compare two to four territories on any indicator theme
  *
- * Compares two to four distinct communes on the same year and dimension slice in the requested order, preserving missing and withheld values without substituting zero.
+ * Compares two to four distinct territories at one level for the same year and dimensions in the requested order, preserving missing and withheld values without substituting zero.
  */
-export const compareThemeCommunesOptions = (options: Options<CompareThemeCommunesData>) => queryOptions<CompareThemeCommunesResponse, CompareThemeCommunesError, CompareThemeCommunesResponse, ReturnType<typeof compareThemeCommunesQueryKey>>({
+export const compareThemeTerritoriesOptions = (options: Options<CompareThemeTerritoriesData>) => queryOptions<CompareThemeTerritoriesResponse, CompareThemeTerritoriesError, CompareThemeTerritoriesResponse, ReturnType<typeof compareThemeTerritoriesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await compareThemeCommunes({
+        const { data } = await compareThemeTerritories({
             ...options,
             ...queryKey[0],
             signal,
@@ -608,7 +608,7 @@ export const compareThemeCommunesOptions = (options: Options<CompareThemeCommune
         });
         return data;
     },
-    queryKey: compareThemeCommunesQueryKey(options)
+    queryKey: compareThemeTerritoriesQueryKey(options)
 });
 
 export const listThemeIndicatorsQueryKey = (options: Options<ListThemeIndicatorsData>) => createQueryKey('listThemeIndicators', options);

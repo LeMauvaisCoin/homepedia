@@ -1,8 +1,8 @@
 ---
-title: "compare_theme_communes"
+title: "compare_theme_territories"
 ---
 
-Compare two to four distinct communes on any published indicator theme.
+Compare two to four distinct territories at one level on a published theme.
 
 ## Exemple d'appel
 
@@ -18,7 +18,7 @@ Compare two to four distinct communes on any published indicator theme.
     },
     "theme": "rents"
   },
-  "name": "compare_theme_communes"
+  "name": "compare_theme_territories"
 }
 ```
 
@@ -31,14 +31,14 @@ Compare two to four distinct communes on any published indicator theme.
     "openWorldHint": false,
     "readOnlyHint": true
   },
-  "description": "Compare two to four distinct communes on any published indicator theme.",
+  "description": "Compare two to four distinct territories at one level on a published theme.",
   "inputSchema": {
     "$defs": {
       "ThemeComparisonSelection": {
-        "description": "Commune selection and shared criteria for comparing two to four communes on a theme.",
+        "description": "Selection and shared criteria for comparing territories on a theme.",
         "properties": {
           "codes": {
-            "description": "Two to four distinct commune codes to compare in the requested order.",
+            "description": "Two to four distinct territory codes to compare in the requested order.",
             "examples": [
               [
                 "01053",
@@ -72,6 +72,18 @@ Compare two to four distinct communes on any published indicator theme.
             "default": null,
             "description": "Dwelling type breakdown for `sales` and `energy` (defaults to `Appartement`).",
             "title": "Dwelling Type"
+          },
+          "level": {
+            "default": "commune",
+            "description": "Geographic level shared by all territories.",
+            "enum": [
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
           },
           "sale_type": {
             "anyOf": [
@@ -121,7 +133,7 @@ Compare two to four distinct communes on any published indicator theme.
               }
             ],
             "default": null,
-            "description": "Year shared by all communes. Defaults to the latest published year.",
+            "description": "Year shared by all territories. Defaults to the latest published year.",
             "title": "Year"
           }
         },
@@ -176,10 +188,10 @@ Compare two to four distinct communes on any published indicator theme.
       "theme",
       "selection"
     ],
-    "title": "compare_theme_communesArguments",
+    "title": "compare_theme_territoriesArguments",
     "type": "object"
   },
-  "name": "compare_theme_communes",
+  "name": "compare_theme_territories",
   "outputSchema": {
     "$defs": {
       "DatasetVersion": {
@@ -384,7 +396,7 @@ Compare two to four distinct communes on any published indicator theme.
         "type": "object"
       },
       "ThemeComparisonRow": {
-        "description": "Comparison entry for one commune in the requested order.",
+        "description": "Comparison entry for one territory in the requested order.",
         "properties": {
           "observation": {
             "anyOf": [
@@ -561,7 +573,7 @@ Compare two to four distinct communes on any published indicator theme.
         "type": "object"
       }
     },
-    "description": "Side-by-side comparison of two to four communes on a single indicator theme.",
+    "description": "Side-by-side comparison of two to four territories on a single indicator theme.",
     "properties": {
       "dimensions": {
         "additionalProperties": {

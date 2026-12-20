@@ -135,8 +135,13 @@ def validate_theme_indicator_filters(theme: ThemeCode, filters: ThemeIndicatorFi
 def validate_theme_comparison_selection(
     theme: ThemeCode, selection: ThemeComparisonSelection
 ) -> None:
-    """Validate dimension filters for a theme comparison before acquiring a DB connection."""
+    """Validate level and dimensions before acquiring a DB connection."""
     spec = THEME_REGISTRY[theme]
+    if selection.level not in spec.levels:
+        raise QueryValidationError(
+            "query.level",
+            f"Level `{selection.level}` is not supported by theme `{theme}`.",
+        )
     _validate_dimensions(
         spec,
         dwelling_type=selection.dwelling_type,
@@ -314,7 +319,7 @@ def _comparison_status(
     return "available"
 
 
-async def compare_theme_communes(
+async def compare_theme_territories(
     connection: AsyncConnection,
     theme: ThemeCode,
     selection: ThemeComparisonSelection,
@@ -322,13 +327,13 @@ async def compare_theme_communes(
     validate_theme_comparison_selection(theme, selection)
     spec = THEME_REGISTRY[theme]
 
-    communes = {
+    by_code = {
         str(row["code"]): Territory.model_validate(row)
-        for row in await territories.get_communes(connection, selection.codes)
+        for row in await territories.get_territories(connection, selection.level, selection.codes)
     }
-    missing_codes = [code for code in selection.codes if code not in communes]
+    missing_codes = [code for code in selection.codes if code not in by_code]
     if missing_codes:
-        raise UnknownTerritoryError(f"Unknown commune codes: {', '.join(missing_codes)}.")
+        raise UnknownTerritoryError(f"Unknown {selection.level} codes: {', '.join(missing_codes)}.")
 
     publications = await _build_publications(connection, (spec,))
     publication = publications[theme]
@@ -352,7 +357,7 @@ async def compare_theme_communes(
     observations: dict[str, ThemeObservation] = {}
     if publication is not None and year is not None:
         filters = ThemeIndicatorFilters(
-            level="commune",
+            level=selection.level,
             year=year,
             dwelling_type=cast(DwellingType | None, effective_dimensions.get("dwelling_type")),
             sale_type=cast(SaleType | None, effective_dimensions.get("sale_type")),
@@ -370,7 +375,7 @@ async def compare_theme_communes(
 
     items = [
         ThemeComparisonRow(
-            territory=communes[code],
+            territory=by_code[code],
             observation=observations.get(code),
             status=_comparison_status(theme, observations.get(code)),
         )

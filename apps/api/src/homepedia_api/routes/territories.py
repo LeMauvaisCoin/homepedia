@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
-from homepedia_api.pagination import PageParameters
+from homepedia_api.pagination import ExplorerPageParameters
 from homepedia_api.public_models import (
     TerritoryCode,
     TerritoryFilters,
@@ -18,7 +18,7 @@ from homepedia_api.theme_models import TerritoryProfile, TerritoryProfileQuery
 router = APIRouter(prefix="/v1", tags=["territories"])
 
 
-class TerritoryQuery(TerritoryFilters, PageParameters):
+class TerritoryQuery(TerritoryFilters, ExplorerPageParameters):
     """Filter and paginate the complete result set."""
 
 

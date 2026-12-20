@@ -114,7 +114,7 @@ def test_discovery_and_token_checks(
                     "compare_communes",
                     "list_themes",
                     "list_theme_indicators",
-                    "compare_theme_communes",
+                    "compare_theme_territories",
                     "get_territory_profile",
                     "list_urban_planning_zones",
                 }
@@ -154,7 +154,7 @@ def test_sdk_matches_public_api_on_local_dataset(token_factory: Callable[..., st
                         "/v1/themes/income/indicators?level=commune&code=69123",
                     ),
                     (
-                        "compare_theme_communes",
+                        "compare_theme_territories",
                         {"theme": "rents", "selection": {"codes": ["01053", "69123"]}},
                         "/v1/themes/rents/comparison?codes=01053&codes=69123",
                     ),
@@ -197,7 +197,7 @@ def test_sdk_matches_public_api_on_local_dataset(token_factory: Callable[..., st
                 assert isinstance(themes_contents[0], TextResourceContents)
                 assert json.loads(themes_contents[0].text) == themes_payload
 
-                invalid = await client.call_tool("list_territories", {"limit": 101})
+                invalid = await client.call_tool("list_territories", {"limit": 121})
                 assert invalid.is_error
                 missing = await client.call_tool(
                     "compare_communes", {"selection": {"codes": ["01053", "ZZZ"]}}
@@ -328,7 +328,7 @@ def test_mcp_tools_match_http_api_on_published_multi_theme_and_zoning_data(
                                 "/v1/themes/income/indicators?code=01053",
                             ),
                             (
-                                "compare_theme_communes",
+                                "compare_theme_territories",
                                 {"theme": "energy", "selection": {"codes": ["69123", "01053"]}},
                                 "/v1/themes/energy/comparison?codes=69123&codes=01053",
                             ),
@@ -358,7 +358,7 @@ def test_mcp_tools_match_http_api_on_published_multi_theme_and_zoning_data(
 
                         # Verify semantic invariants directly on MCP structured output.
                         energy_comp = await client.call_tool(
-                            "compare_theme_communes",
+                            "compare_theme_territories",
                             {"theme": "energy", "selection": {"codes": ["69123", "01053"]}},
                         )
                         assert energy_comp.structured_content is not None

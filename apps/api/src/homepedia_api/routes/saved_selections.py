@@ -1,15 +1,18 @@
+import re
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from homepedia_api.auth import CurrentUserDep
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
 from homepedia_api.pagination import PaginationDep
+from homepedia_api.public_models import ExplorerLevel, TerritoryCode, ThemeCode
 from homepedia_api.repositories import saved_selections as repository
+from homepedia_api.theme_models import RentSegment
 
 router = APIRouter(
     prefix="/v1/saved-selections",
@@ -17,7 +20,12 @@ router = APIRouter(
     responses={401: PROBLEM_RESPONSE, 422: PROBLEM_RESPONSE, 503: PROBLEM_RESPONSE},
 )
 
-CommuneCode = Annotated[str, StringConstraints(pattern=r"^(?:[0-9]{5}|2[AB][0-9]{3})$")]
+_CODE_PATTERNS: dict[ExplorerLevel, str] = {
+    "commune": r"^(?:[0-9]{5}|2[AB][0-9]{3})$",
+    "arrondissement": r"^[0-9]{5}$",
+    "departement": r"^(?:[0-9]{2,3}|2[AB])$",
+    "region": r"^[0-9]{2}$",
+}
 
 
 class ExplorerSelection(BaseModel):
@@ -25,28 +33,35 @@ class ExplorerSelection(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    level: ExplorerLevel = "commune"
+    theme: ThemeCode = "sales"
+    segment: RentSegment = "flat"
     q: str | None = Field(
         default=None, min_length=1, max_length=80, pattern=r"^[^\x00]+$", examples=["lyon"]
     )
-    department: str | None = Field(default=None, pattern=r"^(?:[0-9]{2,3}|2[AB])$", examples=["69"])
+    department: str | None = Field(
+        default=None, pattern=_CODE_PATTERNS["departement"], examples=["69"]
+    )
     period: int | None = Field(default=None, ge=1900, le=9999, examples=[2024])
     property: Literal["Appartement", "Maison"] = "Appartement"
     sale: Literal["Vente", "VEFA"] = "Vente"
-    sort: Literal["name", "code", "population"] = "name"
+    sort: Literal["name", "code", "population", "metric"] = "name"
     order: Literal["asc", "desc"] = "asc"
     page: int = Field(default=1, ge=1, le=100_000)
-    selected: CommuneCode | None = Field(default=None, examples=["69123"])
-    compare: list[CommuneCode] = Field(
+    selected: TerritoryCode | None = Field(default=None, examples=["69123"])
+    compare: list[TerritoryCode] = Field(
         default_factory=list, max_length=4, examples=[["01053", "69123"]]
     )
     view: Literal["explore", "compare"] = "explore"
 
-    @field_validator("compare")
-    @classmethod
-    def validate_unique_communes(cls, codes: list[str]) -> list[str]:
-        if len(set(codes)) != len(codes):
+    @model_validator(mode="after")
+    def validate_codes(self) -> Self:
+        if len(set(self.compare)) != len(self.compare):
             raise ValueError("Comparison territories must be distinct")
-        return codes
+        for code in (self.selected, *self.compare):
+            if code is not None and not re.fullmatch(_CODE_PATTERNS[self.level], code):
+                raise ValueError(f"Invalid code for level `{self.level}`.")
+        return self
 
 
 class CreateSavedSelection(BaseModel):
