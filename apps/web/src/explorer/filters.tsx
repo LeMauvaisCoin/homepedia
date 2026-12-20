@@ -69,7 +69,7 @@ export function SearchBar({ search, theme, update }: FiltersProps) {
       id="explorer-search"
       className="relative order-last flex w-full items-center gap-2 pt-1 lg:order-0 lg:mr-auto lg:max-w-md lg:pt-0 xl:max-w-lg"
     >
-      <MagnifyingGlassIcon className="pointer-events-none absolute left-3 size-4.5 text-hint" />
+      <MagnifyingGlassIcon className="pointer-events-none absolute left-3 size-4.5 text-hint max-xs:hidden" />
       <Input
         type="search"
         variant="map"
