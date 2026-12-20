@@ -26,7 +26,7 @@ Branches persistantes : `main` pour la production, `staging` pour l’intégrati
 
 ### Démarrage local
 
-Prérequis : [Bun](https://bun.sh) 1.4.0, Node.js 24, [uv](https://docs.astral.sh/uv/) et Docker. Aucun compte cloud n’est nécessaire.
+Prérequis : [Bun](https://bun.sh) 1.5.0, Node.js 24, [uv](https://docs.astral.sh/uv/) et Docker. Aucun compte cloud n’est nécessaire.
 
 ```sh
 bun install              # dépendances JavaScript et hooks Git

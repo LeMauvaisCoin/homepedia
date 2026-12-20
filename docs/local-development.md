@@ -8,7 +8,7 @@ Mintlify ([LEM-40](https://linear.app/lemauvaiscoin/issue/LEM-40)).
 
 | Outil                                        | Version          | Rôle                                               |
 | -------------------------------------------- | ---------------- | -------------------------------------------------- |
-| [Bun](https://bun.sh)                        | 1.4.0            | Dépendances JavaScript et scripts (`.bun-version`) |
+| [Bun](https://bun.sh)                        | 1.5.0            | Dépendances JavaScript et scripts (`.bun-version`) |
 | [Node.js](https://nodejs.org)                | 24               | Exécution de Vite, Playwright et du générateur     |
 | [uv](https://docs.astral.sh/uv/)             | 0.12 ou plus     | Python 3.13 et dépendances Python (`uv.lock`)      |
 | [Docker](https://docs.docker.com/get-docker) | moteur en marche | Base PostgreSQL/PostGIS locale (`compose.yaml`)    |
