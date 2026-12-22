@@ -197,6 +197,7 @@ function BarPlot({ data, indicator, width }: BarsProps & { width: number }) {
         .map((row) => (
           <ReferenceDot
             key={row.code}
+            ifOverflow="extendDomain"
             r={0}
             x={horizontal ? 0 : row.name}
             y={horizontal ? row.name : 0}

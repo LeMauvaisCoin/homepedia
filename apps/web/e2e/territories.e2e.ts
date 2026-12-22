@@ -1090,4 +1090,13 @@ test("labels zero and missing values and restores historical indicators from a s
   await expect(
     page.getByRole("table", { name: "Historique par année" }),
   ).toContainText("120 ventes");
+
+  await indicator.click();
+  await page.getByRole("option", { name: "Prix médian au m²" }).click();
+  await page.getByRole("tab", { name: "Comparaison" }).click();
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(chart.getByText("n.d.", { exact: true })).toHaveCount(2);
+  }
 });
