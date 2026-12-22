@@ -172,3 +172,15 @@ test("align chart and table by code and year with nulls for missing values", () 
 
   expect(rows).toEqual(expected);
 });
+
+test("plot the selected indicator without replacing missing years or zero counts", () => {
+  const values = historyRows(
+    "sales",
+    [{ code: sale.code, key: "city" }],
+    [2025, 2024, 2023],
+    [sale, { ...sale, year: 2023, values: { sales_count: 0 } }],
+    "sales_count",
+  );
+
+  expect(values).toMatchObject([{ city: 0 }, { city: null }, { city: 8 }]);
+});

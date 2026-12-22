@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import type { Territory, ThemeObservation } from "@homepedia/api-client";
+import { markerText } from "./territory-format";
+import { memo, useMemo, useRef, useState } from "react";
 import type * as Local from "react-map-gl/maplibre";
 import type * as Hosted from "react-map-gl/mapbox";
-import { formatMetric, isLowCount, primaryIndicator } from "./metrics";
+import { isLowCount, primaryIndicator } from "./metrics";
 import type { MapProps } from "./territory-map";
 
 const accent = "#f5660a";
@@ -36,6 +38,24 @@ export function featureCode(
   return typeof code === "string" ? code : null;
 }
 
+/** Merges the pointer on the map with the territory hovered in the list. */
+export function useMapHover({
+  hovered,
+  onHover,
+}: Pick<MapProps, "hovered" | "onHover">) {
+  const [pointed, setPointed] = useState<string>();
+  const last = useRef<string>(undefined);
+
+  function point(code: string | undefined) {
+    if (code === last.current) return;
+    last.current = code;
+    setPointed(code);
+    onHover?.(code);
+  }
+
+  return { hover: hovered ?? pointed, pointed, point };
+}
+
 export function addBadges(map: Local.MapRef | Hosted.MapRef) {
   for (const [name, fill] of [
     ["normal", "#ffffff"],
@@ -51,124 +71,252 @@ export function addBadges(map: Local.MapRef | Hosted.MapRef) {
 }
 
 type LayersProps = Pick<MapProps, "theme" | "territories" | "observations"> & {
-  active: string;
   compact: boolean;
   Layer: typeof Local.Layer | typeof Hosted.Layer;
   Source: typeof Local.Source | typeof Hosted.Source;
   font: string;
 };
 
-export function TerritoryLayers({
-  active,
-  compact,
-  observations,
+type Theme = MapProps["theme"];
+
+export const territoryLayerIds = [
+  "territory-active-labels",
+  "territory-active-names",
+  "territory-active-places",
+  "territory-labels",
+  "territory-names",
+  "territory-places",
+];
+
+const panelWidth = 400;
+
+/** Width covered on desktop by the floating panel (`left-4` and `w-96`). */
+export function panelInset(floating: boolean, mapWidth: number) {
+  return floating && mapWidth >= 768 ? panelWidth : 0;
+}
+
+function marker(
+  { code, name, longitude, latitude }: Territory,
+  theme: Theme,
+  observation: ThemeObservation | undefined,
+  rank: number,
+) {
+  const low = isLowCount(theme, observation);
+
+  return {
+    type: "Feature" as const,
+    geometry: {
+      type: "Point" as const,
+      coordinates: [longitude, latitude],
+    },
+    properties: {
+      name,
+      code,
+      rank,
+      low,
+      metric: markerText(theme, observation),
+      color: low
+        ? "#ad7300"
+        : observation?.values[primaryIndicator(theme)] == null
+          ? "#919ca7"
+          : accent,
+    },
+  };
+}
+
+const BaseLayers = /* @__PURE__ */ memo(function BaseLayers({
   territories,
+  observations,
   theme,
+  compact,
   Layer,
   Source,
   font,
 }: LayersProps) {
   const points = useMemo(() => {
+    const known: Territory[] = [];
+    const low: Territory[] = [];
+    const missing: Territory[] = [];
+    const indicator = primaryIndicator(theme);
+
+    for (const territory of territories) {
+      const observation = observations.get(territory.code);
+
+      if (isLowCount(theme, observation)) low.push(territory);
+      else if (observation?.values[indicator] == null) missing.push(territory);
+      else known.push(territory);
+    }
+
+    const ordered = [...known, ...low, ...missing];
+
     return {
       type: "FeatureCollection" as const,
-      features: territories.map((t) => {
-        const observation = observations.get(t.code);
-        const missing = observation?.values[primaryIndicator(theme)] == null;
-        const low = isLowCount(theme, observation);
-
-        return {
-          type: "Feature" as const,
-          geometry: {
-            type: "Point" as const,
-            coordinates: [t.longitude, t.latitude],
-          },
-          properties: {
-            name: t.name,
-            code: t.code,
-            metric: missing ? "N.D." : formatMetric(theme, observation),
-            color: low ? "#ad7300" : missing ? "#919ca7" : accent,
-            priority: t.code === active ? 0 : low ? 3 : missing ? 2 : 1,
-          },
-        };
-      }),
+      features: ordered.map((t, rank) =>
+        marker(t, theme, observations.get(t.code), rank),
+      ),
     };
-  }, [territories, observations, theme, active]);
+  }, [territories, observations, theme]);
 
   return (
-    <Source id="places-data" type="geojson" data={points}>
+    <Source id="territory-data" type="geojson" data={points}>
       <Layer
-        id="places"
-        source="places-data"
+        id="territory-places"
+        source="territory-data"
         type="circle"
         paint={{
-          "circle-radius": ["case", ["==", ["get", "code"], active], 9, 5],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 4, 8, 5.5],
           "circle-color": ["get", "color"],
-          "circle-stroke-width": 2,
+          "circle-stroke-width": 1.5,
           "circle-stroke-color": "#fff",
         }}
       />
       <Layer
-        id="labels"
-        source="places-data"
+        id="territory-names"
+        source="territory-data"
         type="symbol"
-        filter={compact ? ["==", "code", active] : ["has", "code"]}
+        filter={[
+          "step",
+          ["zoom"],
+          ["<", ["get", "rank"], 18],
+          6,
+          ["<", ["get", "rank"], 40],
+          7,
+          true,
+        ]}
         layout={{
-          "symbol-sort-key": ["get", "priority"],
-          "icon-image": [
-            "case",
-            ["==", ["get", "code"], active],
-            "active",
-            ["==", ["get", "priority"], 3],
-            "small",
-            "normal",
-          ],
-          "icon-text-fit": "both",
-          "icon-text-fit-padding": [4, 3, 4, 3],
-          "text-field": ["get", "metric"],
-          "text-offset": [0, -2],
-          "text-size": 13,
+          "symbol-sort-key": ["get", "rank"],
+          "text-field": ["get", "name"],
           "text-font": [font],
-          "text-padding": 1,
-          "icon-padding": 0,
-          "text-max-width": 20,
+          "text-size": 11,
+          "text-anchor": "top",
+          "text-offset": [0, 0.8],
+          "text-padding": ["step", ["zoom"], 8, 7, 3],
         }}
         paint={{
-          "text-color": [
-            "case",
-            ["==", ["get", "code"], active],
-            "#fff",
-            "#152233",
-          ],
+          "text-color": "#46545d",
+          "text-halo-color": "#fff",
+          "text-halo-width": 1.5,
         }}
       />
-      {["names", "active-name"].map((id) => {
-        const focused = id === "active-name";
-
-        return (
-          <Layer
-            key={id}
-            id={id}
-            beforeId={focused ? undefined : "labels"}
-            filter={focused ? ["==", "code", active] : ["!=", "code", active]}
-            type="symbol"
-            source="places-data"
-            layout={{
-              "symbol-sort-key": ["get", "priority"],
-              "text-field": ["get", "name"],
-              "text-font": [font],
-              "text-size": compact ? 11 : 12,
-              "text-anchor": "top",
-              "text-offset": [0, focused ? 1.1 : 0.9],
-              "text-padding": 2,
-            }}
-            paint={{
-              "text-color": focused ? "#152233" : "#263640",
-              "text-halo-color": "#fff",
-              "text-halo-width": 1.5,
-            }}
-          />
-        );
-      })}
+      <Layer
+        id="territory-labels"
+        source="territory-data"
+        type="symbol"
+        filter={[
+          "all",
+          ["!=", ["get", "metric"], "N.D."],
+          [
+            "step",
+            ["zoom"],
+            ["<", ["get", "rank"], 18],
+            6,
+            ["<", ["get", "rank"], 40],
+            7,
+            true,
+          ],
+        ]}
+        layout={{
+          visibility: compact ? "none" : "visible",
+          "symbol-sort-key": ["get", "rank"],
+          "icon-image": ["case", ["get", "low"], "small", "normal"],
+          "icon-text-fit": "both",
+          "icon-text-fit-padding": [3, 3, 3, 3],
+          "icon-padding": 4,
+          "text-field": ["get", "metric"],
+          "text-font": [font],
+          "text-size": 12,
+          "text-offset": [0, -2],
+          "text-padding": ["step", ["zoom"], 10, 7, 2],
+          "text-max-width": 20,
+        }}
+        paint={{ "text-color": "#152233" }}
+      />
     </Source>
+  );
+});
+
+type TerritoryLayersProps = LayersProps &
+  Pick<MapProps, "selected" | "hovered">;
+
+/**
+ * Highlights live in their own source. A hover then moves one or two points
+ * and never rebuilds the full marker set.
+ */
+export function TerritoryLayers({
+  selected,
+  hovered,
+  ...base
+}: TerritoryLayersProps) {
+  const { territories, observations, theme, Layer, Source, font } = base;
+
+  const highlighted = useMemo(() => {
+    const target =
+      hovered && hovered !== selected?.code
+        ? territories.find(({ code }) => code === hovered)
+        : undefined;
+
+    return {
+      type: "FeatureCollection" as const,
+      features: [selected, target].flatMap((t, rank) =>
+        t ? [marker(t, theme, observations.get(t.code), rank)] : [],
+      ),
+    };
+  }, [selected, hovered, territories, observations, theme]);
+
+  return (
+    <>
+      <BaseLayers {...base} />
+      <Source id="territory-active" type="geojson" data={highlighted}>
+        <Layer
+          id="territory-active-places"
+          source="territory-active"
+          type="circle"
+          paint={{
+            "circle-radius": 8,
+            "circle-color": ["get", "color"],
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#fff",
+          }}
+        />
+        <Layer
+          id="territory-active-names"
+          source="territory-active"
+          type="symbol"
+          layout={{
+            "symbol-sort-key": ["get", "rank"],
+            "text-field": ["get", "name"],
+            "text-font": [font],
+            "text-size": 12,
+            "text-anchor": "top",
+            "text-offset": [0, 1],
+            "text-allow-overlap": true,
+          }}
+          paint={{
+            "text-color": "#152233",
+            "text-halo-color": "#fff",
+            "text-halo-width": 2,
+          }}
+        />
+        <Layer
+          id="territory-active-labels"
+          source="territory-active"
+          type="symbol"
+          layout={{
+            "symbol-sort-key": ["get", "rank"],
+            "icon-image": "active",
+            "icon-text-fit": "both",
+            "icon-text-fit-padding": [4, 3, 4, 3],
+            "icon-allow-overlap": true,
+            "text-field": ["get", "metric"],
+            "text-font": [font],
+            "text-size": 13,
+            "text-offset": [0, -2],
+            "text-max-width": 20,
+            "text-allow-overlap": true,
+          }}
+          paint={{ "text-color": "#fff" }}
+        />
+      </Source>
+    </>
   );
 }

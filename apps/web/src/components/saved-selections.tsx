@@ -1,9 +1,4 @@
 import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "./ui/collapsible";
-import {
   createSavedSelection,
   deleteSavedSelection,
   listSavedSelections,
@@ -51,26 +46,17 @@ function PrivateSavedSelections(props: SavedSelectionsProps) {
     if (expired) queryClient.clear();
   }, [expired, queryClient]);
 
+  if (expired)
+    return (
+      <p className="text-destructive text-sm" role="alert">
+        {sessionExpiredMessage}
+      </p>
+    );
+
   return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button variant="outline">Mes sauvegardes</Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-3">
-        {expired ? (
-          <p className="text-destructive text-sm" role="alert">
-            {sessionExpiredMessage}
-          </p>
-        ) : (
-          <QueryClientProvider client={queryClient}>
-            <SavedSelectionsPanel
-              {...props}
-              onExpired={() => setExpired(true)}
-            />
-          </QueryClientProvider>
-        )}
-      </CollapsibleContent>
-    </Collapsible>
+    <QueryClientProvider client={queryClient}>
+      <SavedSelectionsPanel {...props} onExpired={() => setExpired(true)} />
+    </QueryClientProvider>
   );
 }
 

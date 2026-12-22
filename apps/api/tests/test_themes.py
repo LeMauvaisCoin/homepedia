@@ -210,16 +210,21 @@ def multi_theme_client() -> Iterator[TestClient]:
                             (publication_id, geography_version, level, code, year, dwelling_type,
                              diagnoses, label_a, label_b, label_c, label_d,
                              label_e, label_f, label_g, median_primary_energy_m2)
-                        select id, 'cog-2025', 'commune', v.code, 2026, v.dwelling_type,
+                        select id, 'cog-2025', 'commune', v.code, v.year, v.dwelling_type,
                                v.diagnoses, v.la, v.lb, v.lc, v.ld, v.le, v.lf, v.lg, v.med
                         from pubs
                         cross join (
                             values
-                                ('69123', 'Appartement', 50, 5, 10, 15, 10,
+                                ('69123', 2025, 'Maison', 50, 5, 10, 15, 10,
+                                 5, 3, 2, 176.0::numeric),
+                                ('69123', 2025, 'Appartement', 50, 5, 10, 15, 10,
+                                 5, 3, 2, 195.0::numeric),
+                                ('69123', 2026, 'Appartement', 50, 5, 10, 15, 10,
                                  5, 3, 2, 185.5::numeric),
-                                ('01053', 'Appartement', 3, 0, 0, 1, 1,
+                                ('01053', 2026, 'Appartement', 3, 0, 0, 1, 1,
                                  1, 0, 0, null::numeric)
-                        ) as v(code, dwelling_type, diagnoses, la, lb, lc, ld, le, lf, lg, med)
+                        ) as v(code, year, dwelling_type, diagnoses, la, lb, lc, ld, le,
+                               lf, lg, med)
                         where pubs.scope = 'energy'
                     ),
                     ins_clay as (
@@ -473,6 +478,23 @@ def test_compares_communes_across_any_theme_preserving_order_and_statuses(
     )
     assert missing.status_code == 404
     assert missing.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.integration
+def test_profile_uses_latest_year_per_dimension_unless_year_is_explicit(
+    multi_theme_client: TestClient,
+) -> None:
+    path = "/v1/territories/commune/69123/profile"
+    entry = multi_theme_client.get(path, params={"themes": "energy"}).json()["themes"][0]
+    assert entry["year"] == 2026
+    assert [(row["dimensions"]["dwelling_type"], row["year"]) for row in entry["observations"]] == [
+        ("Appartement", 2026),
+        ("Maison", 2025),
+    ]
+    requested = multi_theme_client.get(path, params={"themes": "energy", "year": 2026})
+    assert [
+        row["dimensions"]["dwelling_type"] for row in requested.json()["themes"][0]["observations"]
+    ] == ["Appartement"]
 
 
 @pytest.mark.integration

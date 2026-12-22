@@ -1,93 +1,52 @@
-import { exportComparison, exportTerritories } from "@homepedia/api-client";
-import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import {
+  exportComparison,
+  exportTerritories,
+  type ThemeSummary,
+} from "@homepedia/api-client";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAccount } from "@/auth";
-import { normalizeCommuneQuery } from "@/explorer/search";
-
+import { copyLink } from "./copy-link";
+import { normalizeCommuneQuery, type ExplorerSearch } from "@/explorer/search";
+import { Sources } from "@/explorer/sources";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { LinkIcon } from "@phosphor-icons/react/Link";
 import { FileCsvIcon } from "@phosphor-icons/react/FileCsv";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
-import { Separator } from "./ui/separator";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
+import { ExportIcon } from "@phosphor-icons/react/Export";
+import { DatabaseIcon } from "@phosphor-icons/react/Database";
+import { GearIcon } from "@phosphor-icons/react/Gear";
+import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { Input } from "./ui/input";
 import { SavedSelections } from "./saved-selections";
 import { Button } from "./ui/button";
+import { ExplorerTour } from "./explorer-tour";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSubContent,
+} from "./ui/dropdown-menu";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTitle,
+} from "./ui/popover";
 
-const explorer = getRouteApi("/");
-
-function ShareLink() {
-  const [status, setStatus] = useState<"ready" | "copied" | "manual">("ready");
-  const input = useRef<HTMLInputElement>(null);
-  const url = window.location.href;
-  useEffect(() => {
-    if (status === "manual") input.current?.select();
-
-    if (status !== "copied") return undefined;
-    const timeout = window.setTimeout(() => setStatus("ready"), 2200);
-
-    return () => window.clearTimeout(timeout);
-  }, [status]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus("copied");
-    } catch {
-      setStatus("manual");
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-atlas-soft text-atlas">
-          <LinkIcon weight="duotone" className="size-6" />
-        </div>
-        <div>
-          <h2 className="font-semibold">Partager la sélection</h2>
-          <p className="text-xs leading-relaxed text-body">
-            Le lien conserve vos filtres.
-          </p>
-        </div>
-      </div>
-      {status === "manual" ? (
-        <div className="space-y-2">
-          <Input
-            ref={input}
-            aria-label="Lien de la sélection"
-            readOnly
-            value={url}
-            onFocus={(event) => event.target.select()}
-          />
-          <p className="text-xs text-body" role="status">
-            Copiez le lien sélectionné pour le partager.
-          </p>
-        </div>
-      ) : (
-        <Button size="action" onClick={() => void copy()} aria-live="polite">
-          {status === "copied" ? (
-            <>
-              <CheckIcon />
-              Lien copié
-            </>
-          ) : (
-            "Copier le lien"
-          )}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function ExportButton({ period }: { period?: number | null }) {
-  const search = explorer.useSearch();
+function useExport(search: ExplorerSearch, period?: number) {
   const account = useAccount();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const pendingRequest = useRef<AbortController | null>(null);
   useEffect(() => () => pendingRequest.current?.abort(), []);
   const comparison = search.view === "compare";
-  const label = comparison ? "Exporter la comparaison" : "Exporter en CSV";
 
   async function download() {
     const request = new AbortController();
@@ -164,6 +123,7 @@ function ExportButton({ period }: { period?: number | null }) {
         ? "lemauvaiscoin-comparaison.csv"
         : "lemauvaiscoin-communes.csv";
       link.click();
+      setMessage("Téléchargement lancé.");
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       setMessage(
@@ -174,85 +134,284 @@ function ExportButton({ period }: { period?: number | null }) {
     }
   }
 
-  return (
-    <div>
-      <Button
-        variant="outline"
-        size="action"
-        className="w-full"
-        type="button"
-        disabled={busy || (comparison && search.compare.length < 2)}
-        onClick={() => {
-          void download();
-        }}
-      >
-        <DownloadSimpleIcon />
-        {busy ? "Export en cours…" : label}
-      </Button>
-      {message && (
-        <p className="mt-2 text-xs text-body" role="status">
-          {message}
-        </p>
-      )}
-    </div>
-  );
+  return { busy, message, download, clearMessage: () => setMessage("") };
 }
 
-export function ExplorerActions({ period }: { period?: number | null }) {
-  const search = explorer.useSearch();
-  const navigate = explorer.useNavigate();
+const compactQuery = "(max-width: 36rem), (pointer: coarse)";
+
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia(compactQuery);
+  media.addEventListener("change", onChange);
+
+  return () => media.removeEventListener("change", onChange);
+}
+
+function compactMenu() {
+  return window.matchMedia(compactQuery).matches;
+}
+
+type Panel = "link" | "saved" | "sources" | "tour";
+
+export function ExplorerActions({
+  period,
+  theme,
+  search,
+  profile = false,
+  showList,
+}: {
+  search: ExplorerSearch;
+  profile?: boolean;
+  period?: number;
+  theme?: ThemeSummary;
+  showList?: () => void;
+}) {
+  const navigate = useNavigate();
   const account = useAccount();
+  const comparison = search.view === "compare";
+  const compact = useSyncExternalStore(subscribe, compactMenu);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const submenu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>();
+  const [copied, setCopied] = useState(false);
+  const csv = useExport(search, period);
 
-  const available =
-    search.level === "commune" &&
-    search.theme === "sales" &&
-    (search.sort !== "metric" || search.view === "compare");
+  function closePanel() {
+    setPanel(undefined);
+  }
 
-  const details =
-    search.view === "compare"
-      ? search.compare.length + " communes"
-      : [search.property, search.sale, period].filter(Boolean).join(" · ");
+  async function copy() {
+    if (await copyLink(window.location.href)) {
+      setCopied(true);
+    } else {
+      setOpen(false);
+      setPanel("link");
+    }
+  }
+
+  const reason =
+    search.level !== "commune" ||
+    search.theme !== "sales" ||
+    (!comparison && search.sort === "metric")
+      ? "Réservé aux ventes par commune, hors classement par indicateur."
+      : comparison && search.compare.length < 2
+        ? "Ajoutez au moins deux communes."
+        : !account.configured
+          ? "Connexion indisponible sur ce serveur."
+          : !account.isSignedIn
+            ? "Connectez-vous pour exporter."
+            : undefined;
+
+  const actions = (
+    <>
+      <DropdownMenuItem
+        onSelect={(event) => {
+          event.preventDefault();
+          void copy();
+        }}
+      >
+        {copied ? (
+          <CheckIcon weight="bold" className="text-lagoon" />
+        ) : (
+          <LinkIcon />
+        )}
+        <span aria-live="polite">
+          {copied ? "Lien copié" : "Copier le lien"}
+        </span>
+      </DropdownMenuItem>
+      {!profile && (
+        <DropdownMenuItem
+          disabled={Boolean(reason) || csv.busy}
+          aria-describedby={reason || csv.message ? "export-status" : undefined}
+          onSelect={(event) => {
+            event.preventDefault();
+            void csv.download();
+          }}
+        >
+          <FileCsvIcon />
+          {csv.busy
+            ? "Export en cours…"
+            : comparison
+              ? "Exporter la comparaison"
+              : "Exporter en CSV"}
+        </DropdownMenuItem>
+      )}
+      {!profile && (reason || csv.message) && (
+        <p
+          role="status"
+          id="export-status"
+          className="pb-2 pr-3 pl-10 text-xs leading-relaxed text-muted-foreground"
+        >
+          {reason || csv.message}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <>
-      <ShareLink key={window.location.href} />
-      <Separator />
-      <div className="flex flex-col gap-3">
-        <div className="flex items-start gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-lagoon-soft text-lagoon">
-            <FileCsvIcon weight="duotone" className="size-6" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-semibold">Exporter en CSV</h2>
-            <p className="text-xs leading-relaxed text-body">
-              {!available
-                ? "Disponible pour les ventes par commune, hors classement par indicateur."
-                : !account.configured
-                  ? "L’export nécessite un compte. La connexion est désactivée ici."
-                  : !account.isSignedIn
-                    ? "Connectez-vous pour télécharger les ventes par commune."
-                    : search.view === "compare" && search.compare.length < 2
-                      ? "Ajoutez au moins deux communes."
-                      : details}
-            </p>
-          </div>
-        </div>
-        {available && account.isSignedIn && (
-          <ExportButton key={account.sessionId} period={period} />
-        )}
-      </div>
-      <SavedSelections
-        selection={{
-          ...search,
-          q: normalizeCommuneQuery(search.q),
-          period: period ?? search.period,
+      <Popover
+        open={panel === "link" || panel === "saved"}
+        onOpenChange={(next) => {
+          if (!next) closePanel();
         }}
-        onRestore={(selection) => {
-          void navigate({
-            search: { ...selection, q: normalizeCommuneQuery(selection.q) },
-          });
-        }}
-      />
+      >
+        <DropdownMenu
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+
+            if (next) {
+              setCopied(false);
+              csv.clearMessage();
+            }
+          }}
+        >
+          <PopoverAnchor asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={trigger}
+                size="control"
+                variant="ghost"
+                id="explorer-more"
+                aria-label="Plus d’options"
+              >
+                <DotsThreeIcon weight="bold" className="size-6" />
+              </Button>
+            </DropdownMenuTrigger>
+          </PopoverAnchor>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={7}
+            collisionPadding={10}
+            className="w-62"
+            aria-label="Options"
+            onCloseAutoFocus={(event) => {
+              if (panel) event.preventDefault();
+            }}
+          >
+            {compact || profile ? (
+              actions
+            ) : (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger
+                  onPointerLeave={(event) => {
+                    if (
+                      event.relatedTarget instanceof Node &&
+                      submenu.current?.contains(event.relatedTarget)
+                    )
+                      event.preventDefault();
+                  }}
+                >
+                  <ExportIcon />
+                  Partager et exporter
+                </DropdownMenuSubTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent
+                    ref={submenu}
+                    sideOffset={4}
+                    alignOffset={-6}
+                    collisionPadding={10}
+                    className="w-64"
+                    aria-label="Partager et exporter"
+                  >
+                    {actions}
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
+            )}
+            {!profile && account.isSignedIn && (
+              <DropdownMenuItem onSelect={() => setPanel("saved")}>
+                <BookmarkSimpleIcon />
+                Mes sauvegardes
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            {theme && (
+              <DropdownMenuItem onSelect={() => setPanel("sources")}>
+                <DatabaseIcon />
+                Sources et méthodes
+              </DropdownMenuItem>
+            )}
+            {showList && !comparison && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  showList();
+                  setPanel("tour");
+                }}
+              >
+                <QuestionIcon />
+                Visite guidée
+              </DropdownMenuItem>
+            )}
+            {account.isAdmin && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/admin/collecte">
+                    <GearIcon />
+                    Administration
+                  </Link>
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <PopoverContent
+          align="end"
+          collisionPadding={12}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+          }}
+        >
+          {panel === "link" ? (
+            <>
+              <PopoverTitle>Copier le lien</PopoverTitle>
+              <Input
+                aria-label="Lien de la sélection"
+                readOnly
+                value={window.location.href}
+                onFocus={(event) => event.target.select()}
+              />
+              <p className="text-xs text-body" role="status">
+                Copiez le lien sélectionné pour partager vos filtres.
+              </p>
+            </>
+          ) : (
+            panel === "saved" && (
+              <>
+                <PopoverTitle>Mes sauvegardes</PopoverTitle>
+                <SavedSelections
+                  selection={{
+                    ...search,
+                    q: normalizeCommuneQuery(search.q),
+                    period: period ?? search.period,
+                  }}
+                  onRestore={(selection) => {
+                    closePanel();
+                    void navigate({
+                      to: "/",
+                      search: {
+                        ...selection,
+                        q: normalizeCommuneQuery(selection.q),
+                      },
+                    });
+                  }}
+                />
+              </>
+            )
+          )}
+        </PopoverContent>
+      </Popover>
+      {theme && (
+        <Sources
+          theme={theme}
+          open={panel === "sources"}
+          onOpenChange={closePanel}
+        />
+      )}
+      {panel === "tour" && <ExplorerTour onClose={closePanel} />}
     </>
   );
 }

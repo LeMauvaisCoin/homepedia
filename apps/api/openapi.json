@@ -643,6 +643,15 @@
         "additionalProperties": false,
         "description": "The parameters used to restore an explorer view against current publications.",
         "properties": {
+          "chart": {
+            "default": "snapshot",
+            "enum": [
+              "snapshot",
+              "history"
+            ],
+            "title": "Chart",
+            "type": "string"
+          },
           "compare": {
             "examples": [
               [
@@ -674,6 +683,18 @@
               "69"
             ],
             "title": "Department"
+          },
+          "indicator": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9_]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indicator"
           },
           "level": {
             "default": "commune",
@@ -1941,7 +1962,7 @@
             "type": "string"
           },
           "observations": {
-            "description": "Observations for this territory and year (one entry per dimension slice).",
+            "description": "One observation per dimension slice. Years may differ when no year was requested.",
             "items": {
               "$ref": "#/components/schemas/ThemeObservation"
             },
@@ -2012,7 +2033,7 @@
                 "type": "null"
               }
             ],
-            "description": "Observation year returned for this theme, or null if unavailable.",
+            "description": "Most recent year among the returned observations, or null if unavailable.",
             "title": "Year"
           }
         },
@@ -5234,7 +5255,7 @@
             }
           },
           {
-            "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+            "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.",
             "in": "query",
             "name": "year",
             "required": false,
@@ -5249,7 +5270,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+              "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.",
               "title": "Year"
             }
           }

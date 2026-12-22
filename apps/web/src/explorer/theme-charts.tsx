@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   LabelList,
+  ReferenceDot,
   type TooltipValueType,
   XAxis,
   YAxis,
@@ -269,6 +270,21 @@ function DistributionChart({
               className="fill-foreground tabular-nums"
             />
           </Bar>
+          {data
+            .filter((item) => item.value === 0)
+            .map((item) => (
+              <ReferenceDot
+                key={item.code}
+                r={0}
+                x={0}
+                y={item.label}
+                label={{
+                  value: item.amount,
+                  position: "right",
+                  className: "fill-foreground tabular-nums",
+                }}
+              />
+            ))}
         </BarChart>
       </ChartContainer>
     </figure>

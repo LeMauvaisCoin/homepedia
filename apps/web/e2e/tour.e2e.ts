@@ -6,12 +6,15 @@ test("guides a keyboard user through the mobile explorer and restores focus", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: "Visite guidée" });
+  const trigger = page.getByRole("button", { name: "Plus d’options" });
   await trigger.focus();
   await page.keyboard.press("Enter");
 
+  await page.getByRole("menuitem", { name: "Visite guidée" }).press("Enter");
+
   for (const title of [
     "Choisir un territoire",
+    "Changer de thème",
     "Lire la carte",
     "Comparer des territoires",
     "Consulter la source",
@@ -36,6 +39,7 @@ test("guides a keyboard user through the mobile explorer and restores focus", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
+  await page.getByRole("menuitem", { name: "Visite guidée" }).click();
   await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(
     "Choisir un territoire",
   );

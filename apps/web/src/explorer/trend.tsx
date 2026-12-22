@@ -7,17 +7,20 @@ const config = {
   price: { label: "Prix médian au m²", color: "var(--chart-4)" },
 };
 
-export default function Trend({
-  entries,
-}: {
+interface TrendProps {
   entries: (ThemeObservation | undefined)[];
-}) {
+  muted: boolean;
+}
+
+export default function Trend({ entries, muted }: TrendProps) {
   const data = entries.map((item) => ({ price: metricValue("sales", item) }));
 
   if (data.length < 2 || data.some((item) => item.price == null)) return null;
 
+  const color = muted ? "var(--muted-foreground)" : config.price.color;
+
   return (
-    <div aria-hidden className="hidden w-14 shrink-0 @sm:block">
+    <div aria-hidden className="hidden w-14 shrink-0 @xs:block">
       <ChartContainer
         className="h-7"
         config={config}
@@ -32,11 +35,12 @@ export default function Trend({
           <Area
             dataKey="price"
             type="monotone"
-            stroke={config.price.color}
-            fill={config.price.color}
-            fillOpacity={0.06}
+            stroke={color}
+            strokeOpacity={muted ? 0.45 : 1}
+            fill={color}
+            fillOpacity={muted ? 0 : 0.06}
             isAnimationActive={false}
-            strokeWidth={1.6}
+            strokeWidth={muted ? 1.25 : 1.6}
           />
         </AreaChart>
       </ChartContainer>

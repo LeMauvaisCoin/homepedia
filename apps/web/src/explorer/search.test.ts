@@ -41,6 +41,13 @@ test("avoids a national ranking when search or department filters are active", (
   expect(explorerSearchSchema.parse({ sort: "metric", q: "Lyon" }).sort).toBe(
     "name",
   );
+  expect(
+    explorerSearchSchema.parse({
+      sort: "metric",
+      order: "desc",
+      department: "69",
+    }).order,
+  ).toBe("asc");
   expect(explorerSearchSchema.parse({ sort: "metric" }).sort).toBe("metric");
 });
 

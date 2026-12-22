@@ -1,26 +1,26 @@
+import { cn } from "cn";
 import type { Territory, ThemeObservation } from "@homepedia/api-client";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
-import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { MapPinIcon } from "@phosphor-icons/react/MapPin";
-import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FocusEvent,
+  type PointerEvent,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Item, ItemActions } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Item } from "@/components/ui/item";
 import { profileOptions } from "./api";
-import { countFormat } from "./format";
-import { formatMetric, formatIndicator, isLowCount } from "./metrics";
+import { formatIndicator, isLowCount } from "./metrics";
+import { compactPopulation, roundedMetric } from "./territory-format";
+import { TerritoryActions, TerritorySummary } from "./territory-summary";
 import type { ExplorerSearch } from "./search";
-
-const Trend = lazy(() => import("./trend"));
 
 interface RowProps {
   territory: Territory;
@@ -30,6 +30,8 @@ interface RowProps {
   onToggle: (code: string) => void;
   entries: (ThemeObservation | undefined)[];
   pending: boolean;
+  hovered?: boolean;
+  onHover?: (code: string | undefined) => void;
 }
 
 export function TerritoryRow({
@@ -40,9 +42,12 @@ export function TerritoryRow({
   onToggle,
   entries,
   pending,
+  hovered = false,
+  onHover,
 }: RowProps) {
   const { code, name, population, department_code } = territory;
   const { compare, theme, level } = search;
+
   const client = useQueryClient();
   const [visible, setVisible] = useState(false);
   const row = useRef<HTMLDivElement>(null);
@@ -83,6 +88,12 @@ export function TerritoryRow({
     return () => observer.disconnect();
   }, []);
 
+  const releaseHover = useEffectEvent(() => {
+    if (hovered) onHover?.(undefined);
+  });
+
+  useEffect(() => () => releaseHover(), []);
+
   useEffect(() => {
     if (active)
       row.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -92,102 +103,88 @@ export function TerritoryRow({
     void client.prefetchQuery(profileOptions(level, code));
   }
 
+  function handlePointer(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "touch") return;
+
+    onHover?.(event.type === "pointerenter" ? code : undefined);
+  }
+
+  function handleFocus(event: FocusEvent<HTMLDivElement>) {
+    if (event.target.matches(":focus-visible")) onHover?.(code);
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    const { currentTarget, relatedTarget } = event;
+
+    if (
+      hovered &&
+      !currentTarget.contains(relatedTarget) &&
+      !currentTarget.matches(":hover")
+    )
+      onHover?.(undefined);
+  }
+
+  const metric = roundedMetric(theme, observation);
+
+  const description = [
+    department_code && "Département " + department_code,
+    "INSEE " + code,
+    metric,
+    detail,
+    compactPopulation(population),
+    selected && "Dans la comparaison",
+  ];
+
   return (
     <Collapsible asChild open={active} onOpenChange={() => onSelect(code)}>
-      <Item variant="territory" size="row" role="listitem" ref={row}>
+      <Item
+        variant="territory"
+        size="row"
+        role="listitem"
+        ref={row}
+        onPointerEnter={handlePointer}
+        onPointerLeave={handlePointer}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-2 inset-y-1 -z-10 rounded-xl bg-accent pointer-action:motion-safe:transition-opacity pointer-action:motion-safe:duration-100",
+            (!hovered || active) && "opacity-0",
+          )}
+        />
         <CollapsibleTrigger asChild>
           <Button
             variant="territory"
             size="row"
+            className="min-h-14"
             aria-label={name}
-            aria-description={[code, formatMetric(theme, observation), detail]
-              .filter(Boolean)
-              .join(" · ")}
+            aria-description={description.filter(Boolean).join(" · ")}
             aria-pressed={active}
           >
-            <span className="grid min-w-0 flex-1 gap-1 text-left">
-              <span
-                className={
-                  active
-                    ? "flex items-center gap-1 text-base font-semibold tracking-tight text-atlas"
-                    : "flex items-center gap-1 text-base font-semibold tracking-tight"
-                }
-              >
-                {active && <MapPinIcon weight="fill" />}
-                <span className="truncate">{name}</span>
-                {selected && (
-                  <CheckCircleIcon weight="fill" className="text-atlas" />
-                )}
-              </span>
-              <span className="truncate text-xs text-body">
-                {department_code &&
-                  department_code !== code &&
-                  department_code + " · "}
-                <span>{code}</span>
-                {population != null &&
-                  " · " + countFormat.format(population) + " hab."}
-              </span>
-            </span>
-            {visible && entries.length > 1 && (
-              <Suspense fallback={null}>
-                <Trend entries={entries} />
-              </Suspense>
-            )}
-            <span className="grid max-w-1/2 gap-1 text-right whitespace-normal tabular-nums">
-              {pending ? (
-                <Skeleton className="h-5 w-20" />
-              ) : (
-                <span
-                  className={
-                    observation
-                      ? "font-semibold"
-                      : "text-xs text-muted-foreground"
-                  }
-                >
-                  {formatMetric(theme, observation)}
-                </span>
-              )}
-              {detail && (
-                <span
-                  className={low ? "text-xs text-caution" : "text-xs text-body"}
-                >
-                  {detail}
-                </span>
-              )}
-            </span>
+            <TerritorySummary
+              territory={territory}
+              entries={entries}
+              metric={metric}
+              detail={detail}
+              low={low}
+              active={active}
+              compared={selected}
+              visible={visible}
+              pending={pending}
+            />
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="w-full">
-          <ItemActions>
-            <Button
-              size="action"
-              variant="atlas"
-              className="min-w-0 flex-1"
-              asChild
-            >
-              <Link
-                to="/territoires/$level/$code"
-                params={{ level, code }}
-                search={{ ...search, selected: code }}
-                onFocus={prefetch}
-                onPointerEnter={prefetch}
-              >
-                Voir la fiche
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              size="action"
-              disabled={full}
-              aria-pressed={selected}
-              aria-label={(selected ? "Retirer " : "Comparer ") + name}
-              onClick={() => onToggle(code)}
-            >
-              {selected ? <CheckIcon /> : <PlusIcon />}
-              {selected ? "Ajouté" : full ? "4 sur 4" : "Ajouter"}
-            </Button>
-          </ItemActions>
+          <TerritoryActions
+            territory={territory}
+            search={search}
+            compared={selected}
+            full={full}
+            onToggle={onToggle}
+            onPrefetch={prefetch}
+          />
         </CollapsibleContent>
       </Item>
     </Collapsible>

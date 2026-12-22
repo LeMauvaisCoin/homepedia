@@ -200,7 +200,7 @@ class TerritoryProfileQuery(BaseModel):
     year: ObservationYear | None = Field(
         default=None,
         description="Optional year applied to every requested theme. When omitted, each theme "
-        "returns its latest available year for this territory.",
+        "returns its latest available observation per dimension slice.",
     )
 
     @field_validator("themes")
@@ -223,10 +223,11 @@ class TerritoryThemeEntry(BaseModel):
         "publication exists."
     )
     year: int | None = Field(
-        description="Observation year returned for this theme, or null if unavailable."
+        description="Most recent year among the returned observations, or null if unavailable."
     )
     observations: list[ThemeObservation] = Field(
-        description="Observations for this territory and year (one entry per dimension slice)."
+        description="One observation per dimension slice. "
+        "Years may differ when no year was requested."
     )
     publication: ThemePublication | None
     indicators: list[IndicatorDefinition]

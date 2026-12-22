@@ -3,108 +3,27 @@ import type {
   TerritoryThemeEntry,
   ThemeObservation,
 } from "@homepedia/api-client";
+import { useState } from "react";
 import { ChartLineIcon } from "@phosphor-icons/react/ChartLine";
 import { ListBulletsIcon } from "@phosphor-icons/react/ListBullets";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
+import { FilterControls } from "./filters";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { dimensions } from "./api";
-import { History, IndicatorTable } from "./detail-data";
+import { HistoryData, IndicatorTable, useHistoryQueries } from "./detail-data";
 import { observationFor } from "./detail-summary";
 import { countFormat } from "./format";
 import {
-  formatDimensions,
   formatIndicator,
   formatMetric,
   isLowCount,
   metricLabel,
 } from "./metrics";
-import { ProfileTimeline } from "./profile-timeline";
+import { ProfileTimeline, HistoryStatus } from "./profile-timeline";
 import type { ExplorerSearch } from "./search";
-import { Sources } from "./sources";
 import { ThemeCharts } from "./theme-charts";
-import { shortName } from "./theme-picker";
-
-function sliceChoices(search: ExplorerSearch) {
-  const properties = ["Appartement", "Maison"] as const;
-  const sales = ["Vente", "VEFA"] as const;
-
-  const segments = [
-    "flat",
-    "flat_1_2_rooms",
-    "flat_3_rooms_plus",
-    "house",
-  ] as const;
-
-  switch (search.theme) {
-    case "sales":
-      return properties.flatMap((property) =>
-        sales.map((sale) => ({ ...search, property, sale })),
-      );
-    case "energy":
-      return properties.map((property) => ({ ...search, property }));
-    case "rents":
-      return segments.map((segment) => ({ ...search, segment }));
-    default:
-      return [];
-  }
-}
-
-function ThemeControls({
-  entry,
-  search,
-  onSelect,
-}: {
-  entry: TerritoryThemeEntry;
-  search: ExplorerSearch;
-  onSelect: (search: ExplorerSearch) => void;
-}) {
-  const choices = sliceChoices(search);
-
-  return (
-    <div className="flex min-w-0 max-w-full items-center justify-between gap-1 sm:gap-3">
-      {choices.length > 0 && entry.publication && (
-        <Select
-          value={formatDimensions(dimensions(search))}
-          onValueChange={(value) => {
-            const choice = choices.find(
-              (item) => formatDimensions(dimensions(item)) === value,
-            );
-
-            if (choice) onSelect(choice);
-          }}
-        >
-          <SelectTrigger
-            className="min-w-0 max-w-full"
-            aria-label="Type de logement et de transaction"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {choices.map((item) => {
-              const label = formatDimensions(dimensions(item));
-
-              return (
-                <SelectItem key={label} value={label}>
-                  {label}
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      )}
-      <Sources theme={entry} />
-    </div>
-  );
-}
 
 function SalesFacts({ observation }: { observation: ThemeObservation }) {
   const { median_price, median_surface, sales_count } = observation.values;
@@ -132,59 +51,102 @@ function SalesFacts({ observation }: { observation: ThemeObservation }) {
 }
 
 export function ProfileIndicators({
+  titlePicker,
   entry,
   territory,
   search,
   onSelect,
 }: {
   entry: TerritoryThemeEntry;
+  titlePicker: React.ReactNode;
   territory: Territory;
   search: ExplorerSearch;
   onSelect: (search: ExplorerSearch) => void;
 }) {
-  const current = observationFor(entry, search);
+  const [tab, setTab] = useState("overview");
+  const years = entry.publication?.years ?? [];
+  const historyTab = years.length > 1;
 
-  const history = (
-    <History search={search} territories={[territory]} data={entry} />
-  );
+  const latest = observationFor(entry, search);
+
+  const period =
+    search.period != null && years.includes(search.period)
+      ? search.period
+      : (latest?.year ?? entry.year ?? years[0]);
+
+  const queries = useHistoryQueries({
+    search,
+    territories: historyTab ? [territory] : [],
+    data: entry,
+  });
+
+  const historical = historyTab && period !== latest?.year;
+
+  const current = historical
+    ? queries
+        .flatMap((query) => query.data?.items ?? [])
+        .find((item) => item.year === period)
+    : latest;
 
   return (
     <Card>
       <CardContent>
         <div className="grid min-w-0 grid-cols-1 gap-4 p-1 sm:p-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-lg font-semibold tracking-tight wrap-anywhere">
-              {shortName(entry.label)}
-              {entry.year && <Badge variant="secondary">{entry.year}</Badge>}
-            </h2>
-            <ThemeControls entry={entry} search={search} onSelect={onSelect} />
+            {titlePicker}
+            {entry.publication && (
+              <FilterControls
+                search={{ ...search, period }}
+                years={years}
+                update={(patch) => onSelect({ ...search, ...patch })}
+              />
+            )}
           </div>
-          {!current ? (
-            <>
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>
-                    {entry.status === "unpublished"
-                      ? "Ce thème n’a pas encore été publié."
-                      : "Aucune donnée pour ce territoire et ces critères."}
-                  </EmptyTitle>
-                </EmptyHeader>
-              </Empty>
-              {history}
-            </>
-          ) : (
-            <Tabs defaultValue="overview">
+          <Tabs
+            value={tab === "details" && !current ? "overview" : tab}
+            onValueChange={setTab}
+          >
+            {(current || historyTab) && (
               <TabsList aria-label="Vue des indicateurs">
                 <TabsTrigger value="overview">
-                  <ChartLineIcon />
+                  {!historyTab && <ChartLineIcon />}
                   Synthèse
                 </TabsTrigger>
-                <TabsTrigger value="details">
-                  <ListBulletsIcon />
-                  Chiffres détaillés
-                </TabsTrigger>
+                {current && (
+                  <TabsTrigger value="details">
+                    {!historyTab && <ListBulletsIcon />}
+                    {historyTab ? "Détails" : "Chiffres détaillés"}
+                  </TabsTrigger>
+                )}
+                {historyTab && (
+                  <TabsTrigger value="history">Historique</TabsTrigger>
+                )}
               </TabsList>
-              <TabsContent value="overview">
+            )}
+            {historyTab && (
+              <TabsContent value="history">
+                <HistoryData
+                  search={search}
+                  territories={[territory]}
+                  data={entry}
+                />
+              </TabsContent>
+            )}
+            <TabsContent value="overview">
+              {historical &&
+              queries.some((query) => query.isPending || query.isError) ? (
+                <HistoryStatus queries={queries} />
+              ) : !current ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      {entry.status === "unpublished"
+                        ? "Ce thème n’a pas encore été publié."
+                        : "Aucune donnée pour ce territoire et ces critères."}
+                    </EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
                 <div className="grid grid-cols-1 gap-4 pt-3">
                   <div>
                     <div className="text-sm text-muted-foreground">
@@ -206,11 +168,11 @@ export function ProfileIndicators({
                       )}
                     </span>
                   )}
-                  {(entry.publication?.years.length ?? 0) > 1 && (
+                  {historyTab && (
                     <ProfileTimeline
                       entry={entry}
-                      territory={territory}
-                      search={search}
+                      queries={queries}
+                      period={current.year}
                     />
                   )}
                   {entry.theme === "sales" ? (
@@ -225,18 +187,19 @@ export function ProfileIndicators({
                     </>
                   )}
                 </div>
-              </TabsContent>
+              )}
+            </TabsContent>
+            {current && (
               <TabsContent value="details">
                 <div className="grid grid-cols-1 gap-4 pt-3">
                   <IndicatorTable
                     data={entry}
                     columns={[{ territory, observation: current }]}
                   />
-                  {history}
                 </div>
               </TabsContent>
-            </Tabs>
-          )}
+            )}
+          </Tabs>
         </div>
       </CardContent>
     </Card>

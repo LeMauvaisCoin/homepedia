@@ -1,21 +1,13 @@
-import { ExportIcon } from "@phosphor-icons/react/Export";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
-import { AccountButton, useAccount } from "@/auth";
-import { ExplorerActions } from "@/components/explorer-actions";
-import { ExplorerTour } from "@/components/explorer-tour";
+
 import { Button } from "@/components/ui/button";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { themesOptions } from "@/explorer/api";
 import { ExplorerResults } from "@/explorer/explorer-results";
-import { SearchBar, Toolbar } from "@/explorer/filters";
+import { Toolbar } from "@/explorer/filters";
 import { Header } from "@/explorer/header";
 import {
   explorerSearchSchema,
@@ -23,7 +15,6 @@ import {
   type ExplorerSearch,
 } from "@/explorer/search";
 import { preloadAggregates } from "@/explorer/use-results";
-import { Sources } from "@/explorer/sources";
 
 const Comparison = lazy(() => import("@/explorer/comparison"));
 
@@ -38,7 +29,7 @@ export const Route = createFileRoute("/")({
 function ExplorerPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { isAdmin } = useAccount();
+
   const [full, setFull] = useState(false);
   const catalogue = useQuery(themesOptions());
   const themes = catalogue.data?.items ?? [];
@@ -64,50 +55,21 @@ function ExplorerPage() {
     update({ compare: toggleComparison(search.compare, code) });
   }
 
+  const toolbar = (
+    <Toolbar themes={themes} theme={theme} search={search} update={update} />
+  );
+
   return (
     <div className={compare ? "min-h-dvh bg-paper" : "flex h-dvh flex-col"}>
       <div className="shrink-0 bg-background">
-        <Header search={search}>
-          {!compare && (
-            <SearchBar search={search} theme={theme} update={update} />
-          )}
-          {!compare && <ExplorerTour />}
-          {theme && (
-            <div id="explorer-source">
-              <Sources theme={theme} />
-            </div>
-          )}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="control"
-                id="explorer-export"
-                aria-label="Partager et exporter"
-              >
-                <ExportIcon weight="duotone" className="size-5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              variant="account"
-              aria-label="Partager et exporter"
-              align="end"
-              collisionPadding={12}
-            >
-              <AccountButton />
-              {isAdmin && <Link to="/admin/collecte">Administration</Link>}
-              <ExplorerActions period={period} />
-            </PopoverContent>
-          </Popover>
-        </Header>
-        <Toolbar
-          themes={themes}
-          theme={theme}
+        <Header
           search={search}
-          update={update}
-          full={full}
-          onFull={setFull}
+          theme={theme}
+          update={compare ? undefined : update}
+          onExplore={compare ? () => update({ view: "explore" }) : undefined}
+          showList={compare ? undefined : () => setFull(false)}
         />
+        {!compare && (unsupported || unavailable) && toolbar}
       </div>
       <main className="min-h-0 flex-1">
         {catalogue.isError ? (
@@ -148,8 +110,10 @@ function ExplorerPage() {
             {theme ? (
               <Comparison
                 search={search}
+                update={update}
+                themes={themes}
+                theme={theme}
                 onRemove={toggle}
-                onExplore={() => update({ view: "explore" })}
               />
             ) : (
               <Skeleton className="h-64" />
@@ -162,7 +126,8 @@ function ExplorerPage() {
             update={update}
             full={full}
             onToggle={toggle}
-            onShowList={() => setFull(false)}
+            toolbar={toolbar}
+            setFull={setFull}
           />
         )}
       </main>

@@ -1,11 +1,11 @@
 import type {
+  IndicatorDefinition,
   Territory,
   TerritoryThemeEntry,
   ThemeComparison,
   ThemeObservation,
 } from "@homepedia/api-client";
 import { listThemeIndicatorsOptions } from "@homepedia/api-client/react-query";
-import { ChartLineIcon } from "@phosphor-icons/react/ChartLine";
 import { useQueries } from "@tanstack/react-query";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
@@ -18,20 +18,15 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable, dataTableColumns } from "@/components/ui/data-table";
 import { dimensions } from "./api";
 import {
   formatIndicator,
   formatMetric,
+  formatObservation,
   isLowCount,
   metricLabel,
-  metricValue,
   primaryIndicator,
   ratios,
 } from "./metrics";
@@ -117,18 +112,10 @@ export function IndicatorTable({
     ...data.indicators.map((indicator) => ({
       id: indicator.code,
       label: indicator.label,
-      values: columns.map(({ observation }) => {
-        const partial =
-          data.theme === "consumption" &&
-          isPartialConsumption(indicator.code, observation);
-
-        const raw = observation?.values[indicator.code];
-
-        return {
-          raw,
-          value: (partial ? "≥ " : "") + formatIndicator(indicator, raw),
-        };
-      }),
+      values: columns.map(({ observation }) => ({
+        raw: observation?.values[indicator.code],
+        value: formatObservation(indicator, observation),
+      })),
     })),
   ];
 
@@ -151,26 +138,6 @@ export function IndicatorTable({
   );
 }
 
-function isPartialConsumption(
-  code: string,
-  observation: Column["observation"],
-) {
-  const fuel =
-    code === "electricity_mwh"
-      ? "electricity"
-      : code === "gas_mwh"
-        ? "gas"
-        : null;
-
-  const withheld = fuel && observation?.values[fuel + "_withheld_cells"];
-
-  return (
-    typeof withheld === "number" &&
-    withheld > 0 &&
-    typeof observation?.values[code] === "number"
-  );
-}
-
 interface HistoryProps {
   search: ExplorerSearch;
   territories: Territory[];
@@ -186,6 +153,7 @@ export function historyRows(
   series: { code: string; key: string }[],
   years: number[],
   items: ThemeObservation[],
+  indicatorCode: string = primaryIndicator(theme),
 ) {
   const byYear = Map.groupBy(items, (item) => item.year);
 
@@ -197,7 +165,9 @@ export function historyRows(
     const values = Object.fromEntries(
       series.map(({ key }, index) => [
         key,
-        metricValue(theme, observations[index]),
+        typeof observations[index]?.values[indicatorCode] === "number"
+          ? observations[index]?.values[indicatorCode]
+          : null,
       ]),
     );
 
@@ -237,6 +207,7 @@ const historyColumn =
 function historyColumns(
   theme: Details["theme"],
   series: { code: string; label: string }[],
+  selected?: IndicatorDefinition,
 ) {
   return historyColumn.columns([
     historyColumn.accessor("year", {
@@ -246,7 +217,9 @@ function historyColumns(
     ...series.map(({ code, label }, index) =>
       historyColumn.accessor(
         (row) =>
-          row.observations[index]?.values[primaryIndicator(theme)] ?? undefined,
+          row.observations[index]?.values[
+            selected?.code ?? primaryIndicator(theme)
+          ] ?? undefined,
         {
           id: code,
           header: label,
@@ -256,7 +229,9 @@ function historyColumns(
 
             return (
               <>
-                {formatMetric(theme, observation)}
+                {selected
+                  ? formatObservation(selected, observation)
+                  : formatMetric(theme, observation)}
                 {theme === "rents" && observation && (
                   <span className="block text-xs text-muted-foreground">
                     {formatIndicator(
@@ -277,14 +252,21 @@ function historyColumns(
   ]);
 }
 
-const historyColors = [
+export const historyColors = [
   "var(--color-atlas)",
   "var(--color-ocean)",
   "var(--color-orchid)",
   "var(--color-lagoon)",
 ];
 
-function HistoryData({ search, territories, data }: HistoryProps) {
+export function HistoryData({
+  search,
+  territories,
+  data,
+  selected,
+}: HistoryProps & {
+  selected?: IndicatorDefinition;
+}) {
   const { theme } = data;
   const years = data.publication?.years ?? [];
   const queries = useHistoryQueries({ search, territories, data });
@@ -322,22 +304,33 @@ function HistoryData({ search, territories, data }: HistoryProps) {
   const series = territories.map(({ code, name }, index) => ({
     code,
     key: "series" + index,
-    label: name + " (" + code + ")",
+    label:
+      selected && territories.filter((t) => t.name === name).length === 1
+        ? name
+        : name + " (" + code + ")",
     color: historyColors[index] ?? historyColors[0],
   }));
 
-  const rows = historyRows(theme, series, years, items);
+  const rows = historyRows(theme, series, years, items, selected?.code);
 
-  const indicator = data.indicators.find(
-    (definition) => definition.code === primaryIndicator(theme),
-  );
+  const indicator =
+    selected ??
+    data.indicators.find(
+      (definition) => definition.code === primaryIndicator(theme),
+    );
 
   return (
     <figure className="grid grid-cols-1 gap-3 pt-4">
-      <figcaption className="font-medium">
-        {metricLabel(theme)} {indicator?.unit && "(" + indicator.unit + ")"}
-      </figcaption>
-      {items.some((item) => metricValue(theme, item) !== null) && (
+      {!selected && (
+        <figcaption className="font-medium">
+          {metricLabel(theme)} {indicator?.unit && "(" + indicator.unit + ")"}
+        </figcaption>
+      )}
+      {items.some(
+        (item) =>
+          typeof item.values[indicator?.code ?? primaryIndicator(theme)] ===
+          "number",
+      ) ? (
         <ChartContainer
           className="h-64 w-full"
           config={Object.fromEntries(
@@ -354,7 +347,32 @@ function HistoryData({ search, territories, data }: HistoryProps) {
             />
             <ChartTooltip
               isAnimationActive={false}
-              content={<ChartTooltipContent />}
+              content={
+                <ChartTooltipContent
+                  formatter={
+                    theme === "consumption" && indicator
+                      ? (_, name, item) => {
+                          const index = series.findIndex(
+                            ({ key }) => key === item.dataKey,
+                          );
+
+                          const row = rows.find(
+                            (point) => point === item.payload,
+                          );
+
+                          return (
+                            (series[index]?.label ?? String(name)) +
+                            " · " +
+                            formatObservation(
+                              indicator,
+                              row?.observations[index],
+                            )
+                          );
+                        }
+                      : undefined
+                  }
+                />
+              }
             />
             {series.length > 1 && (
               <ChartLegend content={<ChartLegendContent />} />
@@ -371,33 +389,17 @@ function HistoryData({ search, territories, data }: HistoryProps) {
             ))}
           </LineChart>
         </ChartContainer>
+      ) : (
+        <p>Aucune valeur publiée pour cet indicateur.</p>
       )}
       <DataTable
         comparison={series.length > 1}
         aria-label="Historique par année"
         filterPlaceholder="Filtrer par année"
         data={rows.toReversed()}
-        columns={historyColumns(theme, series)}
+        columns={historyColumns(theme, series, selected)}
         getRowId={(row) => row.year}
       />
     </figure>
-  );
-}
-
-export function History(props: HistoryProps) {
-  if ((props.data.publication?.years.length ?? 0) < 2) return null;
-
-  return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button variant="outline">
-          <ChartLineIcon />
-          Historique annuel
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <HistoryData {...props} />
-      </CollapsibleContent>
-    </Collapsible>
   );
 }

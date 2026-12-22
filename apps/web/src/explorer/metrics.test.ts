@@ -1,9 +1,11 @@
+import { markerText, comparisonName } from "./territory-format";
 import { expect, test } from "bun:test";
 import type { ThemeObservation } from "@homepedia/api-client";
 import {
   formatDimensions,
   formatIndicator,
   formatMetric,
+  formatObservation,
   isLowCount,
   metricValue,
   primaryIndicator,
@@ -203,4 +205,40 @@ test("normalizes burglaries per thousand dwellings and all other offences per th
     "Non disponible",
   ]);
   expect(ratios("crime", undefined)).toHaveLength(15);
+});
+
+test("qualifies withheld gas totals even when shortened for a chart", () => {
+  const gas = { code: "gas_mwh", unit: "MWh/an" };
+  const partial = observation({ gas_mwh: 1234567890, gas_withheld_cells: 1 });
+  expect(formatObservation(gas, partial)).toStartWith("≥ ");
+  expect(formatObservation(gas, partial, () => "1,2 Md")).toBe("≥ 1,2 Md");
+  expect(
+    formatObservation(
+      gas,
+      observation({ gas_mwh: 0, electricity_withheld_cells: 1 }),
+    ),
+  ).toBe("0 MWh/an");
+  expect(
+    formatObservation(
+      gas,
+      observation({ gas_mwh: null, gas_withheld_cells: 1 }),
+    ),
+  ).toBe("Non disponible");
+});
+
+test("labels coastal markers even when the flag is false", () => {
+  expect(markerText("coastline", observation({ erosion_listed: false }))).toBe(
+    "Non",
+  );
+  expect(markerText("coastline", observation({ erosion_listed: true }))).toBe(
+    "Oui",
+  );
+  expect(markerText("coastline", undefined)).toBe("N.D.");
+});
+
+test("disambiguates territories only inside a selection with duplicate names", () => {
+  const north = { name: "Saint-Denis", code: "93066" };
+  const south = { name: "Saint-Denis", code: "11339" };
+  expect(comparisonName(north, [north])).toBe("Saint-Denis");
+  expect(comparisonName(south, [north, south])).toBe("Saint-Denis (11339)");
 });

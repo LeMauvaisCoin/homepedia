@@ -109,7 +109,7 @@ function matchTheme(_value: string, query: string, keywords: string[] = []) {
   return words.every((word) => searchable.includes(word)) ? 1 : 0;
 }
 
-export function shortName(label: string) {
+function shortName(label: string) {
   return label.split(" (")[0];
 }
 
@@ -156,48 +156,45 @@ export function ThemeGlyph({
 
 export function ThemePicker({
   themes,
+  theme: activeTheme,
   search,
   choose,
-  featured,
 }: {
   themes: ThemeSummary[];
+  theme?: Pick<ThemeSummary, "theme" | "category" | "label">;
   search: ExplorerSearch;
   choose: (theme: ThemeSummary["theme"]) => void;
-  featured?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const current = themes.find((item) => item.theme === search.theme);
-  const ActiveIcon = featured ? SquaresFourIcon : icons[search.theme];
+  const title = activeTheme ? shortName(activeTheme.label) : "Tous les thèmes";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="action"
-          aria-label="Tous les thèmes"
-          className="min-w-0 max-w-52 shrink lg:shrink-0"
-        >
-          <span className="flex min-w-0 items-center gap-2 lg:hidden">
-            <SquaresFourIcon className="size-5 text-atlas" weight="duotone" />
-            <span className="truncate">
-              {featured ??
-                (current ? shortName(current.label) : "Tous les thèmes")}
-            </span>
-          </span>
-          <ActiveIcon weight="duotone" className="hidden size-5 lg:block" />
-          <span
-            className={
-              featured ? "hidden xl:inline" : "hidden truncate lg:inline"
-            }
+      <h2 className="-mx-3 min-w-0">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="action"
+            aria-label={"Changer de thème, " + title}
+            className="h-auto max-w-full"
           >
-            {featured || !current
-              ? "Tous les thèmes"
-              : shortName(current.label)}
-          </span>
-          <CaretDownIcon />
-        </Button>
-      </PopoverTrigger>
+            {activeTheme ? (
+              <ThemeGlyph theme={activeTheme} />
+            ) : (
+              <SquaresFourIcon />
+            )}
+            <span className="grid min-w-0 gap-0.5 py-1.5 text-left">
+              <span className="truncate text-xs font-medium text-muted-foreground">
+                {activeTheme ? categoryLabels[activeTheme.category] : "Thème"}
+              </span>
+              <span className="truncate text-base leading-tight font-semibold tracking-tight md:text-lg">
+                {title}
+              </span>
+            </span>
+            <CaretDownIcon className="mt-4 text-muted-foreground group-hover/button:text-foreground motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out group-aria-expanded/button:rotate-180" />
+          </Button>
+        </PopoverTrigger>
+      </h2>
       <PopoverContent
         variant="themes"
         aria-label="Tous les thèmes"

@@ -149,18 +149,33 @@ export function formatIndicator(
   return `${amount} ${displayed === 1 ? singular(unit) : unit}`;
 }
 
+export function formatObservation(
+  indicator: Pick<IndicatorDefinition, "code" | "unit">,
+  observation: Observation,
+  compact?: (value: number) => string,
+) {
+  const { code } = indicator;
+  const value = observation?.values[code];
+  const formatted = formatIndicator(indicator, value);
+
+  if (typeof value !== "number") return formatted;
+
+  const label = compact && formatted.length > 16 ? compact(value) : formatted;
+
+  const withheld =
+    code === "electricity_mwh"
+      ? observation?.values.electricity_withheld_cells
+      : code === "gas_mwh"
+        ? observation?.values.gas_withheld_cells
+        : undefined;
+
+  return typeof withheld === "number" && withheld > 0 ? "≥ " + label : label;
+}
+
 export function formatMetric(theme: Theme, observation: Observation) {
   const [code, , unit] = metrics[theme];
-  const value = observation?.values[code];
-  const result = formatIndicator({ code, unit }, value);
 
-  if (theme === "consumption" && typeof value === "number") {
-    const withheld = observation?.values.electricity_withheld_cells;
-
-    if (typeof withheld === "number" && withheld > 0) return `≥ ${result}`;
-  }
-
-  return result;
+  return formatObservation({ code, unit }, observation);
 }
 
 const offences = [

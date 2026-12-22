@@ -327,6 +327,10 @@ export type DatasetVersion = {
  */
 export type ExplorerSelection = {
     /**
+     * Chart
+     */
+    chart?: 'snapshot' | 'history';
+    /**
      * Compare
      */
     compare?: Array<string>;
@@ -334,6 +338,10 @@ export type ExplorerSelection = {
      * Department
      */
     department?: string | null;
+    /**
+     * Indicator
+     */
+    indicator?: string | null;
     /**
      * Level
      */
@@ -1037,7 +1045,7 @@ export type TerritoryThemeEntry = {
     /**
      * Observations
      *
-     * Observations for this territory and year (one entry per dimension slice).
+     * One observation per dimension slice. Years may differ when no year was requested.
      */
     observations: Array<ThemeObservation>;
     publication: ThemePublication | null;
@@ -1054,7 +1062,7 @@ export type TerritoryThemeEntry = {
     /**
      * Year
      *
-     * Observation year returned for this theme, or null if unavailable.
+     * Most recent year among the returned observations, or null if unavailable.
      */
     year: number | null;
 };
@@ -2487,7 +2495,7 @@ export type GetTerritoryProfileData = {
         /**
          * Year
          *
-         * Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.
+         * Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.
          */
         year?: number | null;
     };

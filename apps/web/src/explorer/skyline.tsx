@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-export function Skyline({ paris }: { paris: boolean }) {
+export function Skyline() {
   const id = useId();
 
   return (
@@ -56,19 +56,6 @@ export function Skyline({ paris }: { paris: boolean }) {
           />
         ))}
       </g>
-      {paris && (
-        <g fill="currentColor" className="text-atlas-ink">
-          <path
-            d="M432 13h2v13h4v5h-1c0 39 15 91 56 136h-17c-13-37-73-37-86 0h-17c41-45 56-97 56-136h-1v-5h4zm1 41-9 48h18zm-12 57-10 20h44l-10-20z"
-            fillRule="evenodd"
-          />
-          <path d="M413 98h40v6h-40zM398 128h70v7h-70zM426 29h14v4h-14z" />
-          <path
-            opacity=".6"
-            d="M626 126V98h4V83h2v-7h2v7h2v15h5V78q0-13 12-18v-6h2v6q12 5 12 18v20h4V83h2v-7h2v7h2v15h4v28z"
-          />
-        </g>
-      )}
       <g fill="var(--chart-2)" opacity=".75">
         {Array.from({ length: 42 }, (_, i) => (
           <rect

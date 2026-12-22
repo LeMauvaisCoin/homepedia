@@ -1,14 +1,11 @@
 import type { ThemeSummary } from "@homepedia/api-client";
 import { ratios } from "./metrics";
-import { InfoIcon } from "@phosphor-icons/react/Info";
-import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetDescription,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import {
   Accordion,
@@ -24,7 +21,15 @@ type Method = Pick<
 
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
-export function Sources({ theme }: { theme: Method }) {
+export function Sources({
+  theme,
+  open,
+  onOpenChange,
+}: {
+  theme: Method;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { publication, indicators } = theme;
   const calculated = ratios(theme.theme, undefined);
 
@@ -33,14 +38,14 @@ export function Sources({ theme }: { theme: Method }) {
   );
 
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="action" aria-label="Sources et méthodes">
-          <InfoIcon weight="duotone" />
-          <span className="hidden sm:inline">Sources</span>
-        </Button>
-      </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        className="overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById("explorer-more")?.focus();
+        }}
+      >
         <SheetHeader>
           <SheetTitle>Sources et méthodes</SheetTitle>
           <SheetDescription>

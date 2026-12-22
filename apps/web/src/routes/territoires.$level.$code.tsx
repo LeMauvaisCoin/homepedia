@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { themesOptions } from "@/explorer/api";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/explorer/header";
@@ -17,6 +19,7 @@ function TerritoryPage() {
   const { level, code } = Route.useParams();
   const navigate = Route.useNavigate();
   const incoming = Route.useSearch();
+  const catalogue = useQuery(themesOptions());
   const parsed = levelSchema.safeParse(level);
 
   const search = explorerSearchSchema.parse({
@@ -39,9 +42,18 @@ function TerritoryPage() {
     );
 
   return (
-    <>
-      <Header search={search} />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8">
+    <div className="min-h-dvh bg-paper">
+      <Header
+        search={search}
+        profile
+        theme={catalogue.data?.items.find(
+          (item) => item.theme === search.theme,
+        )}
+        onExplore={() =>
+          void navigate({ to: "/", search: { ...search, view: "explore" } })
+        }
+      />
+      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-8 sm:py-6">
         <Profile
           key={level + code}
           search={search}
@@ -53,13 +65,11 @@ function TerritoryPage() {
                 compare: toggleComparison(search.compare, value),
               },
               replace: true,
+              resetScroll: false,
             })
-          }
-          onExplore={() =>
-            void navigate({ to: "/", search: { ...search, view: "explore" } })
           }
         />
       </main>
-    </>
+    </div>
   );
 }

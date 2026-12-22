@@ -1,7 +1,7 @@
 import type { ThemeSummary } from "@homepedia/api-client";
 import { SortAscendingIcon } from "@phosphor-icons/react/SortAscending";
 import { SortDescendingIcon } from "@phosphor-icons/react/SortDescending";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ItemGroup } from "@/components/ui/item";
 import {
@@ -20,9 +20,9 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/env";
-import { dimensions } from "./api";
+import { ExplorerLayout } from "./explorer-layout";
 import { countFormat } from "./format";
-import { formatDimensions, metricLabel } from "./metrics";
+import { metricLabel } from "./metrics";
 import type { ExplorerSearch } from "./search";
 import { TerritoryRow } from "./territory-results";
 import { levels } from "./themes";
@@ -33,12 +33,13 @@ const MapView = lazy(() =>
 );
 
 interface ResultsProps {
+  toolbar: ReactNode;
+  setFull: (next: boolean) => void;
   search: ExplorerSearch;
   theme?: ThemeSummary;
   full: boolean;
   update: (patch: Partial<ExplorerSearch>, replace?: boolean) => void;
   onToggle: (code: string) => void;
-  onShowList: () => void;
 }
 
 function Sorting({
@@ -124,7 +125,8 @@ export function ExplorerResults({
   full,
   update,
   onToggle,
-  onShowList,
+  setFull,
+  toolbar,
 }: ResultsProps) {
   const result = useResults(search, theme);
 
@@ -145,6 +147,7 @@ export function ExplorerResults({
   const label = levels[level];
   const pages = Math.ceil((total ?? 0) / limit);
 
+  const [hovered, setHovered] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
 
   const selected =
@@ -156,7 +159,9 @@ export function ExplorerResults({
     setCollapsed(clear);
     update({ selected: clear ? undefined : code });
 
-    if (full) onShowList();
+    if (full) setFull(false);
+
+    setHovered(undefined);
   }
 
   const count =
@@ -166,174 +171,179 @@ export function ExplorerResults({
         " " +
         (total === 1 ? label.slice(0, -1) : label).toLowerCase();
 
-  return (
-    <div
-      className={
-        full
-          ? "h-full"
-          : "flex h-full flex-col md:grid md:grid-cols-split md:grid-rows-1"
-      }
+  const panel = (
+    <section
+      id="explorer-results"
+      aria-label="Résultats"
+      className="@container flex min-h-0 flex-1 flex-col max-md:overflow-y-auto max-md:overscroll-contain"
     >
-      {!full && (
-        <section
-          aria-label="Résultats"
-          className="@container order-last flex min-h-0 flex-1 flex-col border-r md:order-first"
-        >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b px-5 py-3.5">
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight">
-                {metricLabel(search.theme)}
-              </h1>
-              <p role="status" className="mt-1 text-xs text-body">
-                {[
-                  count,
-                  year ?? (theme ? "Non publié" : undefined),
-                  formatDimensions(dimensions(search)),
-                  search.sort === "metric" && "Données publiées",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <Sorting theme={theme} search={search} update={update} />
-          </div>
-          <div
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            key={[
-              page,
-              search.q,
-              level,
-              search.department,
-              search.sort,
-              search.order,
-            ].join("-")}
-          >
-            {loading ? (
-              <div className="grid gap-4 p-5">
-                <p role="status">Recherche des territoires…</p>
-                {[1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-14" />
-                ))}
-              </div>
-            ) : failed ? (
-              <Empty>
-                <EmptyTitle>
-                  La liste des territoires est indisponible.
-                </EmptyTitle>
-                <Button onClick={retry}>Réessayer</Button>
-              </Empty>
-            ) : !territories.length ? (
-              <Empty>
-                <EmptyTitle>
-                  {page > 1
-                    ? "Cette page ne contient aucun résultat."
-                    : "Aucun territoire ne correspond à ces filtres."}
-                </EmptyTitle>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    update({
-                      q: undefined,
-                      department: undefined,
-                      page: 1,
-                      sort: "population",
-                      selected: undefined,
-                    })
-                  }
-                >
-                  Effacer la recherche
-                </Button>
-              </Empty>
-            ) : (
-              <>
-                {missing && (
-                  <div role="alert" className="px-5 py-2 text-sm">
-                    Indicateurs indisponibles.{" "}
-                    <Button variant="link" onClick={retry}>
-                      Réessayer
-                    </Button>
-                  </div>
-                )}
-                <ItemGroup>
-                  {territories.map((territory) => (
-                    <TerritoryRow
-                      key={territory.code}
-                      territory={territory}
-                      search={search}
-                      active={selected?.code === territory.code}
-                      onSelect={select}
-                      onToggle={onToggle}
-                      entries={result.series(territory.code)}
-                      pending={pending || !theme}
-                    />
-                  ))}
-                </ItemGroup>
-              </>
-            )}
-          </div>
-          {pages > 1 && (
-            <div className="border-t py-2">
-              <Pagination aria-label="Pages de résultats">
-                <PaginationContent>
-                  <PaginationItem>
-                    <Button
-                      variant="ghost"
-                      disabled={page <= 1}
-                      onClick={() =>
-                        update({ page: page - 1, selected: undefined })
-                      }
-                    >
-                      Précédent
-                    </Button>
-                  </PaginationItem>
-                  <PaginationItem>
-                    <span className="px-2 text-sm tabular-nums">
-                      {page} sur {pages}
-                    </span>
-                  </PaginationItem>
-                  <PaginationItem>
-                    <Button
-                      variant="ghost"
-                      disabled={page >= pages}
-                      onClick={() =>
-                        update({ page: page + 1, selected: undefined })
-                      }
-                    >
-                      Suivant
-                    </Button>
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          )}
-        </section>
-      )}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2">
+        <div>
+          <h1 className="text-base font-semibold leading-tight tracking-tight">
+            {metricLabel(search.theme)}
+          </h1>
+          <p role="status" className="mt-1 text-xs text-body">
+            {[
+              count,
+              theme && !year && "Non publié",
+
+              search.sort === "metric" && "Données publiées",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <Sorting theme={theme} search={search} update={update} />
+      </div>
       <div
-        id="explorer-map"
-        className={
-          full ? "relative h-full" : "relative h-2/5 min-h-0 shrink-0 md:h-full"
-        }
+        className="flex-none md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain"
+        key={[
+          page,
+          search.q,
+          level,
+          search.department,
+          search.sort,
+          search.order,
+        ].join("-")}
       >
-        <Suspense fallback={<Skeleton className="size-full" />}>
-          <MapView
-            territories={territories}
-            selected={selected}
-            theme={search.theme}
-            observations={observations}
-            onSelect={select}
-          />
-        </Suspense>
-        {!territories.length && !loading && (
-          <div
-            role="status"
-            className="pointer-events-none absolute bottom-6 left-4 rounded-lg bg-background px-3 py-2 text-sm shadow-sm"
-          >
-            {failed
-              ? "Les territoires de la carte sont indisponibles."
-              : "Aucun territoire à placer sur la carte."}
+        {loading ? (
+          <div className="grid gap-4 p-5">
+            <p role="status">Recherche des territoires…</p>
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-14" />
+            ))}
           </div>
+        ) : failed ? (
+          <Empty>
+            <EmptyTitle>La liste des territoires est indisponible.</EmptyTitle>
+            <Button onClick={retry}>Réessayer</Button>
+          </Empty>
+        ) : !territories.length ? (
+          <Empty>
+            <EmptyTitle>
+              {page > 1
+                ? "Cette page ne contient aucun résultat."
+                : "Aucun territoire ne correspond à ces filtres."}
+            </EmptyTitle>
+            <Button
+              variant="outline"
+              onClick={() =>
+                update({
+                  q: undefined,
+                  department: undefined,
+                  page: 1,
+                  sort: "population",
+                  selected: undefined,
+                })
+              }
+            >
+              Effacer la recherche
+            </Button>
+          </Empty>
+        ) : (
+          <>
+            {missing && (
+              <div role="alert" className="px-5 py-2 text-sm">
+                Indicateurs indisponibles.{" "}
+                <Button variant="link" onClick={retry}>
+                  Réessayer
+                </Button>
+              </div>
+            )}
+            <ItemGroup>
+              {territories.map((territory) => (
+                <TerritoryRow
+                  key={territory.code}
+                  territory={territory}
+                  search={search}
+                  active={selected?.code === territory.code}
+                  onSelect={select}
+                  hovered={hovered === territory.code}
+                  onHover={setHovered}
+                  onToggle={onToggle}
+                  entries={result.series(territory.code)}
+                  pending={pending || !theme}
+                />
+              ))}
+            </ItemGroup>
+          </>
         )}
       </div>
-    </div>
+      {pages > 1 && (
+        <div className="border-t py-2">
+          <Pagination aria-label="Pages de résultats">
+            <PaginationContent>
+              <PaginationItem>
+                <Button
+                  variant="ghost"
+                  disabled={page <= 1}
+                  onClick={() =>
+                    update({ page: page - 1, selected: undefined })
+                  }
+                >
+                  Précédent
+                </Button>
+              </PaginationItem>
+              <PaginationItem>
+                <span className="px-2 text-sm tabular-nums">
+                  {page} sur {pages}
+                </span>
+              </PaginationItem>
+              <PaginationItem>
+                <Button
+                  variant="ghost"
+                  disabled={page >= pages}
+                  onClick={() =>
+                    update({ page: page + 1, selected: undefined })
+                  }
+                >
+                  Suivant
+                </Button>
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      )}
+    </section>
+  );
+
+  const map = (
+    <>
+      <Suspense fallback={<Skeleton className="size-full" />}>
+        <MapView
+          territories={territories}
+          selected={selected}
+          theme={search.theme}
+          observations={observations}
+          floating={!full}
+          hovered={hovered}
+          onHover={setHovered}
+          onSelect={select}
+        />
+      </Suspense>
+      {!territories.length && !loading && (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-6 left-4 rounded-lg bg-background px-3 py-2 text-sm shadow-sm"
+        >
+          {failed
+            ? "Les territoires de la carte sont indisponibles."
+            : "Aucun territoire à placer sur la carte."}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <ExplorerLayout
+      panel={panel}
+      map={map}
+      toolbar={toolbar}
+      search={search}
+      territories={territories}
+      full={full}
+      setFull={setFull}
+      onToggle={onToggle}
+    />
   );
 }

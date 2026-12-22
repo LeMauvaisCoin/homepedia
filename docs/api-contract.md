@@ -125,8 +125,11 @@ sinon). En comparaison (`/v1/themes/{theme}/comparison`), `status` vaut
 `available` dès qu'une ligne publiée existe (y compris si toutes ses valeurs
 sont `null` par secret statistique : `null` n'est jamais remplacé par `0`).
 Sur `/v1/territories/{level}/{code}/profile`, chaque thème indique son statut
-(`available`, `missing` ou `unpublished`) et renvoie sa dernière année
-disponible pour le territoire si `year` n'est pas précisé.
+(`available`, `missing` ou `unpublished`) et renvoie, sans filtre `year`, la dernière
+observation de chaque combinaison de dimensions. Les appartements et les maisons
+peuvent donc avoir des années différentes. Le champ `year` du thème donne l’année
+la plus récente du groupe. Pour chaque valeur, lire l’année de l’observation.
+Une année demandée explicitement exclut toutes les autres.
 
 La géométrie des listes se limite à deux coordonnées par territoire.
 Le contrat n’impose aucun objectif de durée mesuré sur l’échantillon local.

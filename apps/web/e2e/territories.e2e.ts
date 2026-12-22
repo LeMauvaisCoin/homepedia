@@ -6,7 +6,9 @@ test("shows the example communes served by the API", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Annecy", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("01053", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Bourg-en-Bresse", exact: true }),
+  ).toHaveAccessibleDescription(/INSEE 01053/);
   await expect(page.getByText(/12 communes · Non publié/)).toBeVisible();
 });
 
@@ -15,7 +17,7 @@ test("restores a commune search and department filter from the URL", async ({
 }) => {
   await page.goto("/");
   await page
-    .getByRole("searchbox", { name: "Rechercher un territoire" })
+    .getByRole("combobox", { name: "Rechercher un territoire" })
     .fill("lyon");
   await page.getByRole("button", { name: "Filtres" }).click();
   await page
@@ -40,6 +42,33 @@ test("restores a commune search and department filter from the URL", async ({
   await expect(
     page.getByRole("combobox", { name: "Département", exact: true }),
   ).toHaveText("69");
+});
+
+test("applies and resets filters in a compact non-modal popover on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/?theme=rents");
+  const trigger = page.getByRole("button", { name: "Filtres", exact: true });
+  const menu = page.getByRole("dialog", { name: "Filtres" });
+  await trigger.click();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("combobox", { name: "Rechercher un territoire" }),
+  ).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds?.height).toBeLessThan(400);
+  const segment = menu.getByRole("combobox", { name: "Logement loué" });
+  await segment.click();
+  await page.getByRole("option", { name: "Maison" }).click();
+  await expect(page).toHaveURL(/segment=house/);
+  await expect(segment).toHaveText("Maison");
+  await menu.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await expect(page).toHaveURL(/segment=flat/);
+  await expect(segment).toHaveText("Appartement");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test("paginates on the server and follows the browser history", async ({
@@ -103,6 +132,9 @@ test("shares the map selection and restores two communes in a comparison", async
   await result.click();
 
   await expect(result).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("region", { name: "Résultats" }).getByRole("listitem"),
+  ).toHaveCount(12);
   await expect(page).toHaveURL(/selected=01053/);
   await page.getByRole("button", { name: "Zoom avant" }).click();
   await page.getByRole("button", { name: "Recentrer" }).click();
@@ -199,19 +231,154 @@ test("links to a profile and preserves the comparison across navigation", async 
   await expect(
     page.getByRole("button", { name: "Retirer Bourg-en-Bresse" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Sources et méthodes" }).click();
+  await page.getByRole("button", { name: "Plus d’options" }).click();
+  await page.getByRole("menuitem", { name: "Sources et méthodes" }).click();
   await expect(page.getByRole("dialog")).toContainText("à partir de 5 ventes");
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "Sources et méthodes" }),
+    page.getByRole("button", { name: "Plus d’options" }),
   ).toBeFocused();
+});
+
+test("uses the chosen year for the profile and reuses the chart history", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/v1/territories/commune/01053/profile*", (route) =>
+    route.fulfill({
+      json: {
+        territory: { code: "01053", level: "commune", name: "Bourg-en-Bresse" },
+        themes: [
+          {
+            theme: "sales",
+            label: "Ventes immobilières",
+            category: "market",
+            year: 2026,
+            indicators: [
+              {
+                code: "median_price_m2",
+                label: "Prix médian au m²",
+                unit: "€/m²",
+              },
+            ],
+            publication: { years: [2026, 2025, 2024] },
+            observations: [],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/v1/themes/sales/indicators?*", (route) => {
+    requests += 1;
+
+    return route.fulfill({
+      json: {
+        items: [
+          { year: 2025, values: { median_price_m2: 4200, sales_count: 102 } },
+          { year: 2024, values: { median_price_m2: 3800, sales_count: 87 } },
+        ],
+      },
+    });
+  });
+  await page.goto("/territoires/commune/01053?period=2024");
+  const overview = page.getByRole("tabpanel", { name: "Synthèse" });
+  await expect(overview).toContainText(/3\s*800 €/);
+  await page.getByRole("combobox", { name: "Année" }).click();
+  await page.getByRole("option", { name: "2025" }).click();
+  await expect(page).toHaveURL(/period=2025/);
+  await expect(overview).toContainText(/4\s*200 €/);
+  await expect(overview.getByText("102", { exact: true })).toBeVisible();
+  expect(requests).toBe(1);
+  const history = page.getByRole("tab", { name: "Historique" });
+  await history.click();
+  await page.getByRole("combobox", { name: "Année" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await expect(page).toHaveURL(/period=2026/);
+  await expect(history).toHaveAttribute("aria-selected", "true");
+});
+
+test("explains unsupported profile themes and switches levels on the map", async ({
+  page,
+}) => {
+  await page.route("**/v1/territories/departement/69/profile*", (route) =>
+    route.fulfill({
+      json: {
+        territory: { code: "69", level: "departement", name: "Rhône" },
+        themes: [
+          {
+            theme: "rents",
+            category: "market",
+            label: "Loyers",
+            status: "missing",
+            observations: [],
+            publication: { years: [] },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/territoires/departement/69?theme=rents");
+  await expect(
+    page.getByText("Ce thème est indisponible pour ce territoire."),
+  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Niveau géographique" }).click();
+  await page.getByRole("option", { name: "Communes" }).click();
+  await expect(page).toHaveURL(/\/\?.*level=commune/);
+  await expect(
+    page.getByRole("region", { name: "Carte des territoires" }),
+  ).toBeVisible();
+});
+
+test("keeps the selection while searching profiles and filtering the comparison", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route("https://geo.api.gouv.fr/**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.goto("/territoires/commune/01053");
+  const bar = page.getByRole("complementary", { name: "Sélection à comparer" });
+  await expect(bar).toHaveCount(0);
+  await page.getByRole("button", { name: "Ajouter à la comparaison" }).click();
+  await expect(bar).toContainText("Bourg-en-Bresse");
+
+  const search = page.getByRole("combobox", {
+    name: "Rechercher un territoire",
+  });
+
+  await search.fill("Annecy");
+  await page
+    .getByRole("option", { name: /^Annecy/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Annecy" })).toBeVisible();
+  await expect(search).toHaveValue("");
+  await page.getByRole("button", { name: "Ajouter à la comparaison" }).click();
+  await bar.getByRole("link", { name: "Comparer 2/4" }).click();
+  await expect(search).toBeVisible();
+  await page.getByRole("button", { name: "Filtres" }).click();
+  const filters = page.getByRole("dialog", { name: "Filtres" });
+  await expect(
+    filters.getByRole("combobox", { name: "Département" }),
+  ).toHaveCount(0);
+  await filters.getByRole("combobox", { name: "Type de bien" }).click();
+  await page.getByRole("option", { name: "Maison" }).click();
+  await expect(page).toHaveURL(/property=Maison/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Filtres" })).toContainText(
+    "Maison",
+  );
+  await expect(
+    page.getByRole("button", { name: "Retirer Annecy" }),
+  ).toBeVisible();
 });
 
 test("changes theme, clears incompatible selections and loads departments in one request", async ({
   page,
 }) => {
   await page.goto("/?compare=%5B%2201053%22%5D");
-  await page.getByRole("radio", { name: "Loyers" }).click();
+  await page.getByRole("button", { name: /Changer de thème/ }).click();
+  await page.getByRole("option", { name: /^Loyers/ }).click();
   await expect(page).toHaveURL(/theme=rents/);
   await page.getByRole("combobox", { name: "Niveau géographique" }).click();
 
@@ -224,8 +391,12 @@ test("changes theme, clears incompatible selections and loads departments in one
   await page.getByRole("option", { name: "Départements" }).click();
   expect(new URL((await request).url()).searchParams.get("limit")).toBe("120");
   await expect(page).toHaveURL(/theme=sales/);
-  await expect(page.getByRole("link", { name: "Comparer 0/4" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Loyers" })).toBeDisabled();
+  await expect(
+    page.getByRole("complementary", { name: "Sélection à comparer" }),
+  ).toHaveCount(0);
+  await expect(page).toHaveURL(/compare=%5B%5D/);
+  await page.getByRole("button", { name: /Changer de thème/ }).click();
+  await expect(page.getByRole("option", { name: /^Loyers/ })).toBeDisabled();
 });
 
 test("restores invalid periods without dropping the selected territories", async ({
@@ -243,7 +414,7 @@ test("restores invalid periods without dropping the selected territories", async
   await expect(
     page.getByRole("table", { name: "Indicateurs de ventes comparés" }),
   ).toContainText("Données absentes");
-  await page.getByRole("button", { name: "Tous les thèmes" }).click();
+  await page.getByRole("button", { name: /Changer de thème/ }).click();
   await page
     .getByPlaceholder("Rechercher un thème, un indicateur…")
     .fill("BPE");
@@ -346,15 +517,67 @@ test("batches all 101 departments once per year and retains the latest values", 
   expect(requests.toSorted()).toEqual(["2024", "2025", "departments"]);
 });
 
-test("shares the current filters when the clipboard is unavailable", async ({
+test("copies the current URL in the click gesture without the Clipboard API", async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, "clipboard", { value: undefined }),
-  );
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
   await page.goto("/?department=69&theme=sales");
-  await page.getByRole("button", { name: "Partager et exporter" }).click();
-  await page.getByRole("button", { name: "Copier le lien" }).click();
+  await page.getByRole("button", { name: "Plus d’options" }).click();
+  await page.getByRole("menuitem", { name: "Partager et exporter" }).click();
+  await page.getByRole("menuitem", { name: "Copier le lien" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Lien copié" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Lien de la sélection" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    document.body.appendChild(document.createElement("textarea")).focus();
+  });
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.locator("textarea:focus")).toHaveValue(page.url());
+});
+
+test("copies a profile using the Clipboard API and exposes its sources", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: (text: string) => {
+          sessionStorage.setItem("copied", text);
+
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await page.goto("/territoires/commune/01053?property=Maison");
+  await page.getByRole("button", { name: "Plus d’options" }).click();
+  await page.getByRole("menuitem", { name: "Copier le lien" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Lien copié" }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe(
+    page.url(),
+  );
+  await page.getByRole("menuitem", { name: "Sources et méthodes" }).click();
+  await expect(page.getByRole("dialog")).toContainText("à partir de 5 ventes");
+});
+
+test("offers manual sharing only when copying is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    Object.defineProperty(document, "execCommand", { value: () => false });
+  });
+  await page.goto("/?department=69&theme=sales");
+  await page.getByRole("button", { name: "Plus d’options" }).click();
+  await page.getByRole("menuitem", { name: "Partager et exporter" }).click();
+  await page.getByRole("menuitem", { name: "Copier le lien" }).click();
   const url = page.getByRole("textbox", { name: "Lien de la sélection" });
   await expect(url).toHaveValue(page.url());
   await expect(url).toBeFocused();
@@ -366,7 +589,7 @@ test("finds a theme without accents and opens it from the keyboard on mobile", a
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Tous les thèmes" }).click();
+  await page.getByRole("button", { name: /Changer de thème/ }).click();
   const search = page.getByRole("combobox", { name: "Rechercher un thème" });
   await search.fill("ecoles primaires");
   await expect(
@@ -384,7 +607,7 @@ test("fades only the scrollable edges of the profile theme menu", async ({
   await expect(
     page.getByRole("heading", { name: "Autres repères" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Tous les thèmes" }).click();
+  await page.getByRole("button", { name: /Changer de thème/ }).click();
   const list = page.getByRole("listbox");
 
   const edges = () =>
@@ -478,6 +701,80 @@ test.describe("touch input", () => {
     await shortcut.tap();
     await expect(page).toHaveURL(/theme=fibre/);
   });
+});
+
+test("draws comparison bars in the right orientation from the first render", async ({
+  page,
+}) => {
+  await page.route("**/v1/themes/sales/comparison?*", (route) =>
+    route.fulfill({
+      json: {
+        theme: "sales",
+        year: 2025,
+        publication: { years: [2025, 2024] },
+        indicators: [
+          { code: "median_price_m2", label: "Prix médian au m²", unit: "€/m²" },
+        ],
+        items: [
+          {
+            territory: { code: "69123", name: "Lyon" },
+            status: "available",
+            observation: { values: { median_price_m2: 4200 } },
+          },
+          {
+            territory: { code: "74010", name: "Annecy" },
+            status: "available",
+            observation: { values: { median_price_m2: 5300 } },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/?view=compare&compare=%5B%2269123%22%2C%2274010%22%5D");
+
+  for (const [width, axis] of [
+    [1280, "bottom"],
+    [390, "left"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.getByRole("tab", { name: "Historique" }).click();
+
+    const trace = await page.evaluateHandle(() => {
+      const axes = new Set<string>();
+
+      const observer = new MutationObserver(() => {
+        for (const tick of document.querySelectorAll(
+          '[data-slot="chart"] text[orientation]',
+        )) {
+          if (tick.textContent === "Lyon")
+            axes.add(tick.getAttribute("orientation") ?? "");
+        }
+      });
+
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+
+      return { axes, observer };
+    });
+
+    await page.getByRole("tab", { name: "Comparaison" }).click();
+    await expect(
+      page
+        .locator(`[data-slot="chart"] text[orientation="${axis}"]`)
+        .filter({ hasText: "Lyon" }),
+    ).toBeVisible();
+    expect(
+      await trace.evaluate(({ axes, observer }) => {
+        observer.disconnect();
+
+        return [...axes];
+      }),
+    ).toEqual([axis]);
+    await trace.dispose();
+  }
 });
 
 test("sorts raw territory values, filters labels and restores the original order", async ({
@@ -630,4 +927,167 @@ test("keeps four territories readable on narrow screens and preserves removals o
   await expect(
     page.getByRole("button", { name: "Retirer Le Puy-en-Velay" }),
   ).toBeVisible();
+});
+
+test("keeps the share submenu open across a diagonal and supports arrow keys", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Plus d’options" });
+  await trigger.click();
+  const share = page.getByRole("menuitem", { name: "Partager et exporter" });
+  await share.hover();
+  const submenu = page.getByRole("menu", { name: "Partager et exporter" });
+  await expect(submenu).toBeVisible();
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 1000),
+  );
+  const bounds = await submenu.boundingBox();
+
+  if (!bounds) throw new Error("Missing share menu bounds");
+  await page.mouse.move(
+    bounds.x + bounds.width - 24,
+    bounds.y + bounds.height - 18,
+    { steps: 10 },
+  );
+  await page.clock.resume();
+  await expect(submenu).toBeVisible();
+  await page.getByRole("menuitem", { name: "Copier le lien" }).hover();
+  await page.keyboard.press("ArrowLeft");
+  await expect(share).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("menuitem", { name: "Copier le lien" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("chooses a suggestion without reducing the list to a single territory", async ({
+  page,
+}) => {
+  await page.route("https://geo.api.gouv.fr/**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.goto("/");
+
+  const input = page.getByRole("combobox", {
+    name: "Rechercher un territoire",
+  });
+
+  await input.fill("Annecy");
+  await page
+    .getByRole("option", { name: /^Annecy/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Annecy", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Bourg-en-Bresse", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Résultats" }).getByRole("listitem"),
+  ).toHaveCount(12);
+  await expect(input).toHaveValue("");
+});
+
+test("exposes share actions directly on phones without obscuring the list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?selected=01053");
+  const trigger = page.getByRole("button", { name: "Plus d’options" });
+  await trigger.click();
+  await expect(
+    page.getByRole("menuitem", { name: "Copier le lien" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("menuitem", { name: "Exporter en CSV" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("menuitem", { name: "Partager et exporter" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Bourg-en-Bresse", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("region", { name: "Résultats" }).getByRole("listitem"),
+  ).toHaveCount(12);
+});
+
+test("labels zero and missing values and restores historical indicators from a shared URL", async ({
+  page,
+}) => {
+  const indicators = [
+    { code: "median_price_m2", label: "Prix médian au m²", unit: "€/m²" },
+    { code: "sales_count", label: "Nombre de ventes", unit: "ventes" },
+  ];
+
+  const publication = { years: [2025, 2024] };
+
+  const territories = [
+    { code: "69123", name: "Lyon" },
+    { code: "74010", name: "Annecy" },
+  ];
+
+  await page.route("**/v1/themes/sales/comparison?*", (route) =>
+    route.fulfill({
+      json: {
+        theme: "sales",
+        year: 2025,
+        publication,
+        indicators,
+        items: territories.map((territory, index) => ({
+          territory,
+          status: index ? "missing" : "available",
+          observation: index
+            ? null
+            : { year: 2025, values: { sales_count: 0, median_price_m2: null } },
+        })),
+      },
+    }),
+  );
+  await page.route("**/v1/themes/sales/indicators?*", (route) =>
+    route.fulfill({
+      json: {
+        items: territories.map(({ code }) => ({
+          code,
+          year: 2024,
+          values: { median_price_m2: 2400, sales_count: 120 },
+        })),
+      },
+    }),
+  );
+  await page.goto("/?view=compare&compare=%5B%2269123%22%2C%2274010%22%5D");
+  const chart = page.locator('[data-slot="chart"]').first();
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(chart.getByText("0 ventes", { exact: true })).toBeVisible();
+    await expect(chart.getByText("n.d.", { exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("tab", { name: "Historique" }).click();
+
+  const indicator = page.getByRole("combobox", {
+    name: "Indicateur du graphique",
+  });
+
+  await expect(indicator).toHaveText("Prix médian au m²");
+  await indicator.click();
+  await page.getByRole("option", { name: "Nombre de ventes" }).click();
+  await expect(page).toHaveURL(/indicator=sales_count/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Historique" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(indicator).toHaveText("Nombre de ventes");
+  await expect(
+    page.getByRole("table", { name: "Historique par année" }),
+  ).toContainText("120 ventes");
 });

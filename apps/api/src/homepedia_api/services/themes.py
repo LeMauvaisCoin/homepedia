@@ -458,7 +458,7 @@ async def get_territory_profile(
                 label=spec.label,
                 category=spec.category,
                 status="available" if observations else "missing",
-                year=observations[0].year if observations else None,
+                year=max((obs.year for obs in observations), default=None),
                 observations=observations,
                 publication=publication,
                 indicators=theme_definitions,

@@ -53,6 +53,8 @@ class ExplorerSelection(BaseModel):
         default_factory=list, max_length=4, examples=[["01053", "69123"]]
     )
     view: Literal["explore", "compare"] = "explore"
+    chart: Literal["snapshot", "history"] = "snapshot"
+    indicator: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,100}$")
 
     @model_validator(mode="after")
     def validate_codes(self) -> Self:

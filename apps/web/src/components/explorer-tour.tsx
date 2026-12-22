@@ -1,11 +1,12 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { ColumnsIcon } from "@phosphor-icons/react/Columns";
+import { ScalesIcon } from "@phosphor-icons/react/Scales";
 import { DatabaseIcon } from "@phosphor-icons/react/Database";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { MapTrifoldIcon } from "@phosphor-icons/react/MapTrifold";
 import { MapPinAreaIcon } from "@phosphor-icons/react/MapPinArea";
-import { QuestionIcon } from "@phosphor-icons/react/Question";
+
+import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { XIcon } from "@phosphor-icons/react/X";
 import type { PopoverContentProps } from "@reactour/tour";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -13,7 +14,6 @@ import { createPortal } from "react-dom";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import { Progress } from "./ui/progress";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 const Tour = lazy(() => import("@reactour/tour"));
 
@@ -23,35 +23,42 @@ const steps = [
     icon: MapPinAreaIcon,
     title: "Choisir un territoire",
     content:
-      "Recherchez un nom ou un code INSEE. Le menu à droite permet de passer des communes aux départements ou aux régions.",
+      "Recherchez un nom, un code INSEE ou un code postal. Le menu à droite permet de passer des communes aux départements ou aux régions.",
+  },
+  {
+    selector: "#explorer-theme",
+    icon: SlidersHorizontalIcon,
+    title: "Changer de thème",
+    content:
+      "Ouvrez le titre pour choisir un thème. Les années et les filtres disponibles dépendent du thème et du niveau géographique.",
   },
   {
     selector: "#explorer-map",
     icon: MapTrifoldIcon,
     title: "Lire la carte",
     content:
-      "Chaque repère correspond à un territoire de la liste. Sélectionnez-le pour ouvrir sa fiche et explorer ses indicateurs.",
+      "Chaque repère correspond à un territoire de la liste. Sélectionnez-le pour déplier sa ligne, puis ouvrez sa fiche ou ajoutez-le à la comparaison.",
   },
   {
     selector: "#explorer-comparison",
-    icon: ColumnsIcon,
+    icon: ScalesIcon,
     title: "Comparer des territoires",
     content:
       "Ajoutez deux à quatre territoires du même niveau, puis ouvrez le comparateur pour voir leurs chiffres côte à côte.",
   },
   {
-    selector: "#explorer-source",
+    selector: "#explorer-more",
     icon: DatabaseIcon,
     title: "Consulter la source",
     content:
-      "Retrouvez l’origine des données, leur année de publication et le mode de calcul de chaque indicateur.",
+      "Dans ce menu, ouvrez « Sources et méthodes » pour retrouver l’origine des données et le calcul des indicateurs.",
   },
   {
-    selector: "#explorer-export",
+    selector: "#explorer-more",
     icon: ExportIcon,
     title: "Partager la sélection",
     content:
-      "Copiez le lien pour partager vos filtres. Avec un compte, vous pouvez aussi exporter les ventes par commune en CSV.",
+      "Choisissez « Copier le lien » pour partager vos filtres. Avec un compte, vous pouvez aussi exporter les ventes par commune en CSV.",
   },
 ];
 
@@ -144,84 +151,61 @@ function GuideCard({
   );
 }
 
-export function ExplorerTour() {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+export function ExplorerTour({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [disabled, setDisabled] = useState(false);
 
-  return (
-    <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            ref={trigger}
-            variant="ghost"
-            size="control"
-            aria-label="Visite guidée"
-            onClick={() => {
-              setStep(0);
-              setOpen(true);
-            }}
-          >
-            <QuestionIcon className="size-5" weight="duotone" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Visite guidée</TooltipContent>
-      </Tooltip>
-      {open &&
-        createPortal(
-          <Suspense fallback={null}>
-            <Tour
-              isOpen={open}
-              setIsOpen={setOpen}
-              currentStep={step}
-              setCurrentStep={setStep}
-              disabledActions={disabled}
-              setDisabledActions={setDisabled}
-              steps={steps}
-              ContentComponent={GuideCard}
-              disableInteraction
-              scrollSmooth={false}
-              beforeClose={() => trigger.current?.focus()}
-              className="w-84! max-w-11/12! rounded-xl! p-0! shadow-2xl! transition-none!"
-              maskClassName="text-primary/65!"
-              styles={{ maskArea: (base) => ({ ...base, rx: 14, ry: 14 }) }}
-              padding={{ mask: 6, popover: 18 }}
-              position={({
-                windowWidth,
-                windowHeight,
-                width,
-                height,
-                left,
-                right,
-                bottom,
-                top,
-              }) => {
-                const margin = 12;
-
-                const x = Math.max(
-                  margin,
-                  Math.min(
-                    windowWidth - width - margin,
-                    (left + right - width) / 2,
-                  ),
-                );
-
-                if (bottom + height + margin <= windowHeight)
-                  return [x, bottom];
-
-                if (left >= width + margin)
-                  return [left - width, (windowHeight - height) / 2];
-
-                if (top >= height + margin) return [x, top - height];
-
-                return "center";
-              }}
-            />
-          </Suspense>,
-          document.body,
+  return createPortal(
+    <Suspense fallback={null}>
+      <Tour
+        isOpen
+        setIsOpen={onClose}
+        currentStep={step}
+        setCurrentStep={setStep}
+        disabledActions={disabled}
+        setDisabledActions={setDisabled}
+        steps={steps.map((item) =>
+          item.selector === "#explorer-comparison" &&
+          !document.getElementById("explorer-comparison")
+            ? { ...item, selector: "#explorer-results" }
+            : item,
         )}
-    </>
+        ContentComponent={GuideCard}
+        disableInteraction
+        scrollSmooth={false}
+        beforeClose={() => document.getElementById("explorer-more")?.focus()}
+        className="w-84! max-w-11/12! rounded-xl! p-0! shadow-2xl! transition-none!"
+        maskClassName="text-primary/65!"
+        styles={{ maskArea: (base) => ({ ...base, rx: 14, ry: 14 }) }}
+        padding={{ mask: 6, popover: 18 }}
+        position={({
+          windowWidth,
+          windowHeight,
+          width,
+          height,
+          left,
+          right,
+          bottom,
+          top,
+        }) => {
+          const margin = 12;
+
+          const x = Math.max(
+            margin,
+            Math.min(windowWidth - width - margin, (left + right - width) / 2),
+          );
+
+          if (bottom + height + margin <= windowHeight) return [x, bottom];
+
+          if (left >= width + margin)
+            return [left - width, (windowHeight - height) / 2];
+
+          if (top >= height + margin) return [x, top - height];
+
+          return "center";
+        }}
+      />
+    </Suspense>,
+    document.body,
   );
 }

@@ -14,7 +14,7 @@ const codesByLevel = {
   region: /^[0-9]{2}$/,
 };
 
-export const themeSchema = z.enum([
+const themeSchema = z.enum([
   "sales",
   "rents",
   "income",
@@ -74,6 +74,12 @@ export const explorerSearchSchema = z
     selected: codeSchema.optional().catch(undefined),
     compare: z.array(codeSchema).catch([]),
     view: z.enum(["explore", "compare"]).catch("explore"),
+    chart: z.enum(["snapshot", "history"]).optional().catch(undefined),
+    indicator: z
+      .string()
+      .regex(/^[a-z0-9_]{1,100}$/u)
+      .optional()
+      .catch(undefined),
   })
   .transform((search) => {
     const valid = (code: string) => codesByLevel[search.level].test(code);
@@ -82,15 +88,14 @@ export const explorerSearchSchema = z
       search.level === "commune" ? search.department : undefined;
 
     const q = search.q;
+    const resetSort = search.sort === "metric" && (q || department);
 
     return {
       ...search,
       q,
       department,
-      sort:
-        search.sort === "metric" && (q || department)
-          ? ("name" as const)
-          : search.sort,
+      sort: resetSort ? ("name" as const) : search.sort,
+      order: resetSort ? ("asc" as const) : search.order,
       selected:
         search.selected && valid(search.selected) ? search.selected : undefined,
       compare: [...new Set(search.compare.filter(valid))].slice(0, 4),

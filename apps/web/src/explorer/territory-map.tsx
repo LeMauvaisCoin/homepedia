@@ -7,7 +7,14 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import { TerritoryLayers, addBadges, featureCode } from "./territory-layers";
+import {
+  TerritoryLayers,
+  addBadges,
+  featureCode,
+  useMapHover,
+  panelInset,
+  territoryLayerIds,
+} from "./territory-layers";
 import type { ExplorerSearch } from "./search";
 import { CrosshairIcon } from "@phosphor-icons/react/Crosshair";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
@@ -24,6 +31,9 @@ export interface MapProps {
   selected?: Territory;
   theme: ExplorerSearch["theme"];
   onSelect: (code: string) => void;
+  floating: boolean;
+  hovered?: string;
+  onHover?: (code: string | undefined) => void;
 }
 
 const captions = [
@@ -110,6 +120,7 @@ function baseMap() {
         paint: {
           "line-color": "#deded7",
           "line-width": 0.8,
+          "line-opacity": 0.35,
         },
       },
       {
@@ -120,7 +131,7 @@ function baseMap() {
         paint: {
           "line-color": "#b3d5eb",
           "line-width": 1,
-          "line-opacity": 0.8,
+          "line-opacity": 0.5,
         },
       },
       {
@@ -130,6 +141,7 @@ function baseMap() {
         paint: {
           "line-color": "#bdc9c3",
           "line-width": 1.1,
+          "line-opacity": 0.5,
         },
       },
       {
@@ -158,7 +170,13 @@ function baseMap() {
           "text-padding": 6,
         },
         paint: {
-          "text-opacity": ["step", ["zoom"], 0, 4.7, 1],
+          "text-opacity": [
+            "step",
+            ["zoom"],
+            0,
+            4.7,
+            ["match", ["get", "kind"], "city", 0, 0.55],
+          ],
           "text-color": ["match", ["get", "kind"], "sea", "#6a96af", "#919993"],
         },
       },
@@ -173,15 +191,16 @@ export default function TerritoryMap({
   theme,
   selected,
   onSelect,
+  floating,
+  hovered,
+  onHover,
 }: MapProps) {
   const ref = useRef<MapRef>(null);
   const [compact, setCompact] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [hover, setHover] = useState<string | null>(null);
+  const { hover, pointed, point } = useMapHover({ hovered, onHover });
   const mapStyle = useMemo(() => baseMap(), []);
-
-  const active = hover ?? selected?.code ?? "";
 
   const reset = useCallback(() => {
     const map = ref.current;
@@ -189,6 +208,11 @@ export default function TerritoryMap({
     if (!map) return;
     const { clientWidth: w, clientHeight: h } = map.getContainer();
     setCompact(w < 650 || h < 450);
+
+    const inset = panelInset(floating, w);
+
+    if (map.getPadding().left !== inset)
+      map.setPadding({ top: 0, right: 0, bottom: 0, left: inset });
 
     const margin = w < 600 ? 18 : 42;
     map.fitBounds(
@@ -206,7 +230,7 @@ export default function TerritoryMap({
         duration: 0,
       },
     );
-  }, []);
+  }, [floating]);
 
   useEffect(() => {
     if (!ready) return;
@@ -220,9 +244,11 @@ export default function TerritoryMap({
     const { x, y } = map.project([selected.longitude, selected.latitude]);
     const { clientWidth: w, clientHeight: h } = map.getContainer();
 
-    if (x < 35 || x > w - 35 || y < 35 || y > h - 35)
+    const left = panelInset(floating, w) + 35;
+
+    if (x < left || x > w - 35 || y < 35 || y > h - 35)
       map.jumpTo({ center: [selected.longitude, selected.latitude] });
-  }, [ready, selected]);
+  }, [ready, selected, floating]);
 
   if (failed)
     return (
@@ -250,7 +276,7 @@ export default function TerritoryMap({
         pitchWithRotate={false}
         keyboard={false}
         locale={{ "Map.Title": "Carte" }}
-        cursor={hover ? "pointer" : "grab"}
+        cursor={pointed ? "pointer" : "grab"}
         onLoad={() => {
           if (ref.current) addBadges(ref.current);
           setReady(true);
@@ -265,18 +291,18 @@ export default function TerritoryMap({
           if (code) onSelect(code);
         }}
         onMouseMove={(e) => {
-          if (!compact) setHover(featureCode(e));
+          point(featureCode(e) ?? undefined);
         }}
-        onMouseLeave={() => setHover(null)}
-        interactiveLayerIds={
-          ready ? ["active-name", "labels", "names", "places"] : []
-        }
+        onMouseLeave={() => point(undefined)}
+        onMouseOut={() => point(undefined)}
+        interactiveLayerIds={ready ? territoryLayerIds : []}
       >
         {ready && (
           <TerritoryLayers
             Layer={Layer}
             Source={Source}
-            active={active}
+            selected={selected}
+            hovered={hover}
             compact={compact}
             territories={territories}
             observations={observations}

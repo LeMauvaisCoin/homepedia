@@ -144,6 +144,8 @@ def test_saved_selection_round_trip_is_private(
         "selected": "01",
         "compare": ["01", "2B", "971"],
         "view": "compare",
+        "chart": "history",
+        "indicator": "median_living_standard",
     }
     created = database_client.post(
         SAVED_SELECTIONS, headers=owner, json={"name": "  My comparison  ", "selection": selection}

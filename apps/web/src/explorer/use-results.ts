@@ -124,7 +124,7 @@ export function useResults(
     enabled: !ranked || Boolean(rankedCodes?.length),
   });
 
-  const territories = useMemo(() => {
+  const pageItems = useMemo(() => {
     const items = list.data?.items ?? empty;
 
     if (!ranked) return items;
@@ -136,10 +136,42 @@ export function useResults(
     );
   }, [list.data, ranked, ranking.data]);
 
+  const selected = search.selected;
+
+  const outsidePage = Boolean(
+    selected &&
+    !all &&
+    !ranked &&
+    !search.q &&
+    list.isSuccess &&
+    !pageItems.some((item) => item.code === selected),
+  );
+
+  const extra = useQuery({
+    ...listTerritoriesOptions({
+      query: {
+        level,
+        codes: selected ? [selected] : undefined,
+        department_code: search.department,
+        limit: 1,
+      },
+    }),
+    enabled: outsidePage,
+    ...cache,
+  });
+
+  const pinned = outsidePage ? extra.data?.items[0] : undefined;
+
+  const territories = useMemo(
+    () => (pinned ? [pinned, ...pageItems] : pageItems),
+    [pinned, pageItems],
+  );
+
   const codes = all ? undefined : territories.map((item) => item.code);
+  const indicatorLimit = Math.max(limit, territories.length);
 
   const values = useQuery({
-    ...indicators(search, year, limit, codes),
+    ...indicators(search, year, indicatorLimit, codes),
     enabled: !ranked && year != null && (all || territories.length > 0),
   });
 
@@ -159,7 +191,7 @@ export function useResults(
   const history = useQueries({
     queries:
       search.theme === "sales" && current.data && territories.length
-        ? years.map((item) => indicators(search, item, limit, codes))
+        ? years.map((item) => indicators(search, item, indicatorLimit, codes))
         : [],
   });
 

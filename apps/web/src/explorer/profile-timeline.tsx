@@ -1,6 +1,13 @@
-import type { Territory, TerritoryThemeEntry } from "@homepedia/api-client";
+import type { TerritoryThemeEntry } from "@homepedia/api-client";
 import { useId } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceDot,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
@@ -8,32 +15,17 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useHistoryQueries } from "./detail-data";
+import type { useHistoryQueries } from "./detail-data";
 import { formatMetric, metricLabel, metricValue } from "./metrics";
-import type { ExplorerSearch } from "./search";
 
 const axisFormat = new Intl.NumberFormat("fr-FR", {
   notation: "compact",
   maximumSignificantDigits: 4,
 });
 
-export function ProfileTimeline({
-  entry,
-  territory,
-  search,
-}: {
-  entry: TerritoryThemeEntry;
-  territory: Territory;
-  search: ExplorerSearch;
-}) {
-  const gradient = useId();
+type HistoryQueries = ReturnType<typeof useHistoryQueries>;
 
-  const queries = useHistoryQueries({
-    search,
-    territories: [territory],
-    data: entry,
-  });
-
+export function HistoryStatus({ queries }: { queries: HistoryQueries }) {
   if (queries.some((query) => query.isPending))
     return <Skeleton className="h-52" />;
   const failed = queries.filter((query) => query.isError);
@@ -47,6 +39,24 @@ export function ProfileTimeline({
         Recharger l’historique
       </Button>
     );
+
+  return null;
+}
+
+export function ProfileTimeline({
+  entry,
+  period,
+  queries,
+}: {
+  entry: TerritoryThemeEntry;
+  period: number;
+  queries: HistoryQueries;
+}) {
+  const gradient = useId();
+
+  if (queries.some((query) => query.isPending || query.isError))
+    return <HistoryStatus queries={queries} />;
+
   const years = entry.publication?.years ?? [];
   const items = queries.flatMap((query) => query.data?.items ?? []);
   const theme = entry.theme;
@@ -65,6 +75,8 @@ export function ProfileTimeline({
         Historique insuffisant pour tracer une évolution.
       </p>
     );
+
+  const selected = rows.find((row) => row.year === period);
 
   const axes = (
     <>
@@ -88,10 +100,10 @@ export function ProfileTimeline({
         isAnimationActive={false}
         content={
           <ChartTooltipContent
-            formatter={(value) =>
+            formatter={(_value, _name, item) =>
               formatMetric(
                 entry.theme,
-                rows.find((row) => row.value === value)?.observation,
+                rows.find((row) => row === item.payload)?.observation,
               )
             }
           />
@@ -137,6 +149,16 @@ export function ProfileTimeline({
           activeDot={{ r: 6 }}
           isAnimationActive={false}
         />
+        {selected?.value != null && (
+          <ReferenceDot
+            x={period}
+            y={selected.value}
+            r={5}
+            fill="var(--chart-3)"
+            stroke="var(--background)"
+            strokeWidth={2}
+          />
+        )}
       </AreaChart>
     </ChartContainer>
   );
