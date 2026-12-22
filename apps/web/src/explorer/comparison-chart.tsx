@@ -107,6 +107,7 @@ function BarPlot({ data, indicator, width }: BarsProps & { width: number }) {
     rows.some((row) => row.name.length * 7 > width / rows.length - 20);
 
   const room = Math.min(94, Math.round(width * 0.28));
+  const hasValues = rows.some((row) => row.value !== null);
 
   const valuesWidth = Math.min(
     126,
@@ -136,8 +137,8 @@ function BarPlot({ data, indicator, width }: BarsProps & { width: number }) {
       }
     >
       <CartesianGrid
-        vertical={horizontal}
-        horizontal={!horizontal}
+        vertical={horizontal && hasValues}
+        horizontal={!horizontal && hasValues}
         strokeDasharray="3 4"
       />
       {horizontal ? (
@@ -163,6 +164,7 @@ function BarPlot({ data, indicator, width }: BarsProps & { width: number }) {
         />
       ) : (
         <YAxis
+          hide={!hasValues}
           width={52}
           tickFormatter={formatAxis}
           tickLine={false}

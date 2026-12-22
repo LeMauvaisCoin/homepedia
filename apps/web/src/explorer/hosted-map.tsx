@@ -48,6 +48,7 @@ export default function HostedMap(props: MapProps) {
 
     if (!current) return;
     const { clientWidth: w, clientHeight: h } = current.getContainer();
+    setCompact(w < 650 || h < 450);
     const inset = panelInset(floating, w);
 
     if (current.getPadding().left !== inset)
@@ -60,8 +61,9 @@ export default function HostedMap(props: MapProps) {
         [9.67, 51.15],
       ],
       {
+        retainPadding: false,
         padding: {
-          left: margin,
+          left: inset + margin,
           right: margin,
           top: Math.min(50, h / 10),
           bottom: Math.min(50, h / 10),
@@ -134,14 +136,10 @@ export default function HostedMap(props: MapProps) {
         cursor={pointed ? "pointer" : "grab"}
         onLoad={() => {
           if (!map.current) return;
-          setCompact(map.current.getContainer().clientWidth < 650);
           addBadges(map.current);
           setReady(true);
         }}
-        onResize={(event) => {
-          setCompact(event.target.getContainer().clientWidth < 650);
-          frame();
-        }}
+        onResize={frame}
         interactiveLayerIds={ready ? territoryLayerIds : []}
         onMouseMove={(event) => {
           point(featureCode(event) ?? undefined);
