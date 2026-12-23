@@ -53,18 +53,50 @@ rejets restent dans MongoDB Atlas, les fichiers dans R2
 
 ## Déployer
 
-Le déploiement est manuel, depuis un poste qui a l'accès SSH `ubuntu` au VPS
-(`<vps>` : son alias SSH). Il envoie le commit courant, puis reconstruit et
-relance les services modifiés :
+### Déploiement automatique (GitHub Actions)
+
+Le workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
+déploie automatiquement sur le VPS Oracle dès que la CI passe sur `main`
+(`workflow_run`), et reste déclenchable manuellement depuis l'onglet _Actions_
+(`workflow_dispatch`, avec choix éventuel de révision pour un retour arrière).
+
+Il exporte uniquement les fichiers versionnés du commit validé (`git archive`),
+synchronise `~/homepedia` par `rsync --delete` sans jamais toucher à
+`~/homepedia/.env` (`--filter='P .env'`), reconstruit et relance les services
+via `docker compose -f compose.production.yaml up -d --build --wait`, vérifie
+`/api/health` et `/api/health/ready`, préchauffe `/api/v1/catalogue` puis
+nettoie les images Docker orphelines. Les migrations SQL restent toujours
+manuelles (voir ci-dessous).
+
+Secrets à configurer une seule fois dans l'environnement GitHub `production`
+(ou au niveau du dépôt `LeMauvaisCoin/homepedia`) :
+
+| Secret                | Obligatoire | Valeur                                                                             |
+| --------------------- | ----------- | ---------------------------------------------------------------------------------- |
+| `VPS_HOST`            | Oui         | Adresse IP ou nom d'hôte du VPS Oracle (ex. `158.178.200.101`)                     |
+| `VPS_SSH_KEY`         | Oui         | Clé privée SSH dédiée (`ed25519`), dont la clé publique est dans `authorized_keys` |
+| `VPS_SSH_KNOWN_HOSTS` | Oui         | Empreinte du VPS générée par `ssh-keyscan -H <VPS_HOST>`                           |
+| `VPS_USER`            | Non         | Utilisateur SSH sur le VPS (`ubuntu` par défaut)                                   |
+| `VPS_PORT`            | Non         | Port SSH (`22` par défaut)                                                         |
+
+Préparation unique d'une clé de déploiement :
 
 ```sh
-git archive HEAD | ssh <vps> 'tar -x -C ~/homepedia'
-ssh <vps> 'cd ~/homepedia && docker compose -f compose.production.yaml up -d --build --wait'
+ssh-keygen -t ed25519 -N "" -C "github-actions-homepedia-deploy" -f ~/.ssh/homepedia_deploy
+ssh-copy-id -i ~/.ssh/homepedia_deploy.pub ubuntu@<VPS_HOST>
+ssh-keyscan -H <VPS_HOST>   # valeur pour VPS_SSH_KNOWN_HOSTS
 ```
 
-`git archive` ne supprime pas sur le VPS un fichier retiré du dépôt : sans
-effet sur les images, qui ne copient que les chemins nommés par leur
-Dockerfile.
+### Déploiement manuel (secours)
+
+Depuis un poste qui a l'accès SSH `ubuntu` au VPS (`<vps>` : son alias SSH),
+`rsync` synchronise le dépôt en retirant les fichiers supprimés tout en
+protégeant `~/homepedia/.env` :
+
+```sh
+rsync -az --delete --filter=':- .gitignore' --filter='P .env' --exclude='.git' --exclude='.env' ./ <vps>:~/homepedia/
+ssh <vps> 'cd ~/homepedia && docker compose -f compose.production.yaml up -d --build --wait'
+```
 
 Première installation d'un VPS : installer Docker, créer `~/homepedia/.env`
 avec `POSTGRES_PASSWORD=$(openssl rand -hex 24)`, déployer, puis publier les

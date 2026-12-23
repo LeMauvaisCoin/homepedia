@@ -87,7 +87,10 @@ avec `bun run docs:check`. Après avoir changé le contrat ou les outils,
 relancer `bun run docs:generate` et versionner les références obtenues.
 
 Les trois jobs sont à rendre obligatoires dans la protection de `main` et
-`staging`. La CI ne déploie rien et n'applique aucune migration distante.
+`staging`. La CI n'applique aucune migration distante ; le déploiement en
+production est porté par un workflow distinct
+(`.github/workflows/deploy.yml`), déclenché uniquement sur `LeMauvaisCoin/homepedia`
+après réussite de la CI sur `main` ([deployment.md](deployment.md#déployer)).
 
 Le lint SQL (`plpgsql_check`) n'est pas installé.
 La fonction `reject_active_code_alias` appartient au schéma public. Les fonctions de
