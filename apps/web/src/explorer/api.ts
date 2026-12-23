@@ -14,6 +14,7 @@ export function profileOptions(level: ExplorerSearch["level"], code: string) {
   return {
     ...getTerritoryProfileOptions({ path: { level, code } }),
     staleTime: 120_000,
+    retry: false,
   };
 }
 

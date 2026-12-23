@@ -350,7 +350,7 @@ export function HistoryData({
               content={
                 <ChartTooltipContent
                   formatter={
-                    theme === "consumption" && indicator
+                    indicator
                       ? (_, name, item) => {
                           const index = series.findIndex(
                             ({ key }) => key === item.dataKey,
