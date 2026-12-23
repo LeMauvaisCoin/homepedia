@@ -643,6 +643,15 @@
         "additionalProperties": false,
         "description": "The parameters used to restore an explorer view against current publications.",
         "properties": {
+          "chart": {
+            "default": "snapshot",
+            "enum": [
+              "snapshot",
+              "history"
+            ],
+            "title": "Chart",
+            "type": "string"
+          },
           "compare": {
             "examples": [
               [
@@ -651,7 +660,9 @@
               ]
             ],
             "items": {
-              "pattern": "^(?:[0-9]{5}|2[AB][0-9]{3})$",
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9]+$",
               "type": "string"
             },
             "maxItems": 4,
@@ -672,6 +683,29 @@
               "69"
             ],
             "title": "Department"
+          },
+          "indicator": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9_]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indicator"
+          },
+          "level": {
+            "default": "commune",
+            "enum": [
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
           },
           "order": {
             "default": "asc",
@@ -740,10 +774,23 @@
             "title": "Sale",
             "type": "string"
           },
+          "segment": {
+            "default": "flat",
+            "enum": [
+              "flat",
+              "flat_1_2_rooms",
+              "flat_3_rooms_plus",
+              "house"
+            ],
+            "title": "Segment",
+            "type": "string"
+          },
           "selected": {
             "anyOf": [
               {
-                "pattern": "^(?:[0-9]{5}|2[AB][0-9]{3})$",
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
                 "type": "string"
               },
               {
@@ -760,9 +807,46 @@
             "enum": [
               "name",
               "code",
-              "population"
+              "population",
+              "metric"
             ],
             "title": "Sort",
+            "type": "string"
+          },
+          "theme": {
+            "default": "sales",
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "title": "Theme",
             "type": "string"
           },
           "view": {
@@ -1878,7 +1962,7 @@
             "type": "string"
           },
           "observations": {
-            "description": "Observations for this territory and year (one entry per dimension slice).",
+            "description": "One observation per dimension slice. Years may differ when no year was requested.",
             "items": {
               "$ref": "#/components/schemas/ThemeObservation"
             },
@@ -1949,7 +2033,7 @@
                 "type": "null"
               }
             ],
-            "description": "Observation year returned for this theme, or null if unavailable.",
+            "description": "Most recent year among the returned observations, or null if unavailable.",
             "title": "Year"
           }
         },
@@ -1969,7 +2053,7 @@
         "type": "object"
       },
       "ThemeComparison": {
-        "description": "Side-by-side comparison of two to four communes on a single indicator theme.",
+        "description": "Side-by-side comparison of two to four territories on a single indicator theme.",
         "properties": {
           "dimensions": {
             "additionalProperties": {
@@ -2071,7 +2155,7 @@
         "type": "object"
       },
       "ThemeComparisonRow": {
-        "description": "Comparison entry for one commune in the requested order.",
+        "description": "Comparison entry for one territory in the requested order.",
         "properties": {
           "observation": {
             "anyOf": [
@@ -3041,6 +3125,54 @@
         "parameters": [
           {
             "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "source",
             "required": false,
             "schema": {
@@ -3075,25 +3207,17 @@
           },
           {
             "in": "query",
-            "name": "limit",
+            "name": "sort",
             "required": false,
             "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "default": "run_at",
+              "enum": [
+                "title",
+                "status",
+                "run_at"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],
@@ -3254,23 +3378,6 @@
         "parameters": [
           {
             "in": "query",
-            "name": "dataset",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 64,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Dataset"
-            }
-          },
-          {
-            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -3290,6 +3397,71 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "dataset",
+                    "year",
+                    "reason",
+                    "mutations",
+                    "run"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           }
         ],
@@ -3395,6 +3567,47 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "enum": [
+                "id",
+                "requested_at",
+                "status",
+                "completed_files"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],
@@ -4031,6 +4244,24 @@
                 "lyon"
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Repeat to filter by exact territory codes at the requested level.",
+            "in": "query",
+            "name": "codes",
+            "required": false,
+            "schema": {
+              "description": "Repeat to filter by exact territory codes at the requested level.",
+              "items": {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 120,
+              "title": "Codes",
+              "type": "array"
             }
           },
           {
@@ -4719,7 +4950,7 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 100,
+              "maximum": 120,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -4782,6 +5013,24 @@
                 "lyon"
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Repeat to filter by exact territory codes at the requested level.",
+            "in": "query",
+            "name": "codes",
+            "required": false,
+            "schema": {
+              "description": "Repeat to filter by exact territory codes at the requested level.",
+              "items": {
+                "maxLength": 16,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 120,
+              "title": "Codes",
+              "type": "array"
             }
           },
           {
@@ -5006,7 +5255,7 @@
             }
           },
           {
-            "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+            "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.",
             "in": "query",
             "name": "year",
             "required": false,
@@ -5021,7 +5270,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.",
+              "description": "Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.",
               "title": "Year"
             }
           }
@@ -5174,8 +5423,8 @@
     },
     "/v1/themes/{theme}/comparison": {
       "get": {
-        "description": "Compares two to four distinct communes on the same year and dimension slice in the requested order, preserving missing and withheld values without substituting zero.",
-        "operationId": "compareThemeCommunes",
+        "description": "Compares two to four distinct territories at one level for the same year and dimensions in the requested order, preserving missing and withheld values without substituting zero.",
+        "operationId": "compareThemeTerritories",
         "parameters": [
           {
             "description": "Indicator theme code.",
@@ -5223,12 +5472,30 @@
             }
           },
           {
-            "description": "Two to four distinct commune codes to compare in the requested order.",
+            "description": "Geographic level shared by all territories.",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "default": "commune",
+              "description": "Geographic level shared by all territories.",
+              "enum": [
+                "region",
+                "departement",
+                "commune",
+                "arrondissement"
+              ],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Two to four distinct territory codes to compare in the requested order.",
             "in": "query",
             "name": "codes",
             "required": true,
             "schema": {
-              "description": "Two to four distinct commune codes to compare in the requested order.",
+              "description": "Two to four distinct territory codes to compare in the requested order.",
               "examples": [
                 [
                   "01053",
@@ -5248,7 +5515,7 @@
             }
           },
           {
-            "description": "Year shared by all communes. Defaults to the latest published year.",
+            "description": "Year shared by all territories. Defaults to the latest published year.",
             "in": "query",
             "name": "year",
             "required": false,
@@ -5263,7 +5530,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Year shared by all communes. Defaults to the latest published year.",
+              "description": "Year shared by all territories. Defaults to the latest published year.",
               "title": "Year"
             }
           },
@@ -5392,7 +5659,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Compare two to four communes on any indicator theme",
+        "summary": "Compare two to four territories on any indicator theme",
         "tags": [
           "themes"
         ]
@@ -5454,7 +5721,7 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 100,
+              "maximum": 120,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -5521,12 +5788,12 @@
             }
           },
           {
-            "description": "Repeatable list of up to 100 territory codes.",
+            "description": "Repeat to filter by exact territory codes at the requested level.",
             "in": "query",
             "name": "codes",
             "required": false,
             "schema": {
-              "description": "Repeatable list of up to 100 territory codes.",
+              "description": "Repeat to filter by exact territory codes at the requested level.",
               "examples": [
                 [
                   "01053",
@@ -5539,7 +5806,7 @@
                 "pattern": "^[a-zA-Z0-9]+$",
                 "type": "string"
               },
-              "maxItems": 100,
+              "maxItems": 120,
               "title": "Codes",
               "type": "array"
             }

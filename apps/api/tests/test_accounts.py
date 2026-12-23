@@ -99,6 +99,30 @@ def test_save_rejects_client_supplied_owner(
     assert response.json()["errors"][0]["location"] == "body.owner_subject"
 
 
+@pytest.mark.parametrize(
+    "selection",
+    [
+        {"level": "departement", "selected": "69123"},
+        {"level": "region", "compare": ["84", "971"]},
+        {"level": "arrondissement", "compare": ["69381", "2B123"]},
+        {"level": "commune", "compare": ["01"]},
+        {"level": "region", "compare": ["01", "01"]},
+    ],
+)
+def test_saved_selection_rejects_invalid_codes(
+    offline_client: TestClient,
+    session_headers: Callable[..., dict[str, str]],
+    selection: dict[str, object],
+) -> None:
+    response = offline_client.post(
+        SAVED_SELECTIONS,
+        headers=session_headers(),
+        json={"name": "Search", "selection": selection},
+    )
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["location"] == "body.selection"
+
+
 @pytest.mark.integration
 def test_saved_selection_round_trip_is_private(
     database_client: TestClient, session_headers: Callable[..., dict[str, str]]
@@ -106,17 +130,22 @@ def test_saved_selection_round_trip_is_private(
     owner = session_headers(f"user_{uuid4()}")
     other_user = session_headers(f"user_{uuid4()}", homepedia_role="admin")
     selection = {
-        "q": " lyon ",
+        "level": "departement",
+        "theme": "income",
+        "segment": "flat",
+        "q": " ain ",
         "department": "01",
         "period": 2024,
         "property": "Maison",
         "sale": "Vente",
-        "sort": "population",
+        "sort": "metric",
         "order": "desc",
         "page": 2,
-        "selected": "01053",
-        "compare": ["01053", "69123"],
+        "selected": "01",
+        "compare": ["01", "2B", "971"],
         "view": "compare",
+        "chart": "history",
+        "indicator": "median_living_standard",
     }
     created = database_client.post(
         SAVED_SELECTIONS, headers=owner, json={"name": "  My comparison  ", "selection": selection}

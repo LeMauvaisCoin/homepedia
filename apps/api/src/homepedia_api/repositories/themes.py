@@ -12,11 +12,13 @@ from sqlalchemy import (
     func,
     literal,
     select,
+    tuple_,
     union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.public_models import TerritoryLevel
+from homepedia_api.repositories.pagination import read_page
 from homepedia_api.repositories.territories import CURRENT_VINTAGE
 from homepedia_api.tables import (
     t_addresses_indicators,
@@ -817,10 +819,8 @@ async def list_observations(
         table.c.year,
         *(table.c[dim] for dim in spec.dimensions),
     )
-    page = selection.order_by(ordered_sort.nulls_last(), *tie_breakers).limit(limit).offset(offset)
-    total = select(func.count()).select_from(selection.subquery())
-    rows = (await connection.execute(page)).mappings().all()
-    return rows, (await connection.execute(total)).scalar_one()
+    ordered = selection.order_by(ordered_sort.nulls_last(), *tie_breakers)
+    return await read_page(connection, ordered, limit, offset)
 
 
 async def observations_for_codes(
@@ -858,11 +858,20 @@ async def territory_observations_batch(
             table.c.level == level,
             table.c.code == code,
         )
-        target_year: Any = (
-            year
-            if year is not None
-            else select(func.max(table.c.year)).where(*base_conditions).scalar_subquery()
-        )
+        if year is not None:
+            period = table.c.year == year
+        elif spec.dimensions:
+            dimensions = [table.c[dim] for dim in spec.dimensions]
+            latest = (
+                select(*dimensions, func.max(table.c.year))
+                .where(*base_conditions)
+                .group_by(*dimensions)
+            )
+            period = tuple_(*dimensions, table.c.year).in_(latest)
+        else:
+            period = table.c.year == (
+                select(func.max(table.c.year)).where(*base_conditions).scalar_subquery()
+            )
         dim_pairs: list[Any] = []
         for dim in spec.dimensions:
             dim_pairs.extend((cast(literal(dim), Text), table.c[dim]))
@@ -877,7 +886,7 @@ async def territory_observations_batch(
                 table.c.year.label("year"),
                 func.jsonb_build_object(*dim_pairs).label("dimensions"),
                 func.jsonb_build_object(*val_pairs).label("values"),
-            ).where(*base_conditions, table.c.year == target_year)
+            ).where(*base_conditions, period)
         )
     statement: Any = branches[0] if len(branches) == 1 else union_all(*branches)
     grouped: dict[ThemeCode, list[RowMapping]] = {spec.code: [] for spec, _, _ in entries}

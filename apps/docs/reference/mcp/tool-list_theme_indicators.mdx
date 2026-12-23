@@ -55,7 +55,7 @@ Read published indicators for any theme with provenance, filters and pagination.
             "title": "Code"
           },
           "codes": {
-            "description": "Repeatable list of up to 100 territory codes.",
+            "description": "Repeat to filter by exact territory codes at the requested level.",
             "examples": [
               [
                 "01053",
@@ -68,7 +68,7 @@ Read published indicators for any theme with provenance, filters and pagination.
               "pattern": "^[a-zA-Z0-9]+$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 120,
             "title": "Codes",
             "type": "array"
           },
@@ -203,7 +203,7 @@ Read published indicators for any theme with provenance, filters and pagination.
       },
       "limit": {
         "default": 20,
-        "maximum": 100,
+        "maximum": 120,
         "minimum": 1,
         "title": "Limit",
         "type": "integer"

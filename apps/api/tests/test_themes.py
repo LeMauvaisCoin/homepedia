@@ -91,6 +91,22 @@ def test_validates_theme_query_before_acquiring_database_connection() -> None:
     assert bad_dim.json()["errors"][0]["location"] == "query.segment"
 
 
+@pytest.mark.parametrize("level", ["national", "departement", "region"])
+def test_comparison_rejects_unsupported_level(offline_client: TestClient, level: str) -> None:
+    response = offline_client.get(
+        "/v1/themes/rents/comparison", params={"level": level, "codes": ["01", "84"]}
+    )
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["location"] == "query.level"
+
+
+@pytest.mark.parametrize("path", ["/v1/territories", "/v1/themes/sales/indicators"])
+def test_explorer_caps_code_filters(offline_client: TestClient, path: str) -> None:
+    response = offline_client.get(path, params={"codes": [f"{i:05}" for i in range(121)]})
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["location"] == "query.codes"
+
+
 @pytest.fixture
 def multi_theme_client() -> Iterator[TestClient]:
     clear_years_cache()
@@ -103,10 +119,17 @@ def multi_theme_client() -> Iterator[TestClient]:
                 await connection.execute(
                     text("""
                     insert into public.territories
-                        (code, level, name, department_code, region_code, population, centroid)
-                    values
-                        ('01', 'departement', 'Ain', '01', '84', 670000,
-                         extensions.st_setsrid(extensions.st_makepoint(5.35, 46.10), 4326))
+                        (code, level, name, parent_code, centroid)
+                    select code, level, name, parent_code,
+                           extensions.st_setsrid(extensions.st_makepoint(5.35, 46.10), 4326)
+                    from (values
+                        ('01', 'departement', 'Ain', null),
+                        ('69', 'departement', 'Rhône', null),
+                        ('01', 'region', 'Guadeloupe', null),
+                        ('84', 'region', 'Auvergne-Rhône-Alpes', null),
+                        ('69381', 'arrondissement', 'Lyon 1er', '69123'),
+                        ('69382', 'arrondissement', 'Lyon 2e', '69123')
+                    ) as v(code, level, name, parent_code)
                     on conflict (geography_version, level, code) do nothing
                 """)
                 )
@@ -158,7 +181,9 @@ def multi_theme_client() -> Iterator[TestClient]:
                                 ('commune', '69123', 2023, 25400::numeric, 14.1::numeric),
                                 ('commune', '07186', 2023, 21000::numeric, null::numeric),
                                 ('commune', '01053', 2022, 21500::numeric, 16.9::numeric),
-                                ('departement', '01', 2023, 24800::numeric, 10.9::numeric)
+                                ('departement', '01', 2023, 24800::numeric, 10.9::numeric),
+                                ('region', '01', 2023, 20200::numeric, 11.9::numeric),
+                                ('arrondissement', '69381', 2023, 28700::numeric, 9.8::numeric)
                         ) as v(level, code, year, median_living_standard, poverty_rate)
                         where pubs.scope = 'income'
                     ),
@@ -185,16 +210,21 @@ def multi_theme_client() -> Iterator[TestClient]:
                             (publication_id, geography_version, level, code, year, dwelling_type,
                              diagnoses, label_a, label_b, label_c, label_d,
                              label_e, label_f, label_g, median_primary_energy_m2)
-                        select id, 'cog-2025', 'commune', v.code, 2026, v.dwelling_type,
+                        select id, 'cog-2025', 'commune', v.code, v.year, v.dwelling_type,
                                v.diagnoses, v.la, v.lb, v.lc, v.ld, v.le, v.lf, v.lg, v.med
                         from pubs
                         cross join (
                             values
-                                ('69123', 'Appartement', 50, 5, 10, 15, 10,
+                                ('69123', 2025, 'Maison', 50, 5, 10, 15, 10,
+                                 5, 3, 2, 176.0::numeric),
+                                ('69123', 2025, 'Appartement', 50, 5, 10, 15, 10,
+                                 5, 3, 2, 195.0::numeric),
+                                ('69123', 2026, 'Appartement', 50, 5, 10, 15, 10,
                                  5, 3, 2, 185.5::numeric),
-                                ('01053', 'Appartement', 3, 0, 0, 1, 1,
+                                ('01053', 2026, 'Appartement', 3, 0, 0, 1, 1,
                                  1, 0, 0, null::numeric)
-                        ) as v(code, dwelling_type, diagnoses, la, lb, lc, ld, le, lf, lg, med)
+                        ) as v(code, year, dwelling_type, diagnoses, la, lb, lc, ld, le,
+                               lf, lg, med)
                         where pubs.scope = 'energy'
                     ),
                     ins_clay as (
@@ -361,6 +391,55 @@ def test_queries_paginated_theme_indicators_with_sort_nulls_last_and_dimensions(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("level", "codes", "median"),
+    [
+        ("commune", ["38185", "01053"], 22100),
+        ("departement", ["69", "01"], 24800),
+        ("region", ["84", "01"], 20200),
+        ("arrondissement", ["69382", "69381"], 28700),
+    ],
+)
+def test_comparison_scopes_territories_and_observations_to_the_shared_level(
+    multi_theme_client: TestClient, level: str, codes: list[str], median: int
+) -> None:
+    response = multi_theme_client.get(
+        "/v1/themes/income/comparison", params={"level": level, "codes": codes}
+    )
+    assert response.status_code == 200
+    rows = response.json()["items"]
+    assert [row["territory"]["code"] for row in rows] == codes
+    assert all(row["territory"]["level"] == level for row in rows)
+    assert rows[0]["status"] == "missing"
+    assert rows[1]["observation"]["level"] == level
+    assert rows[1]["observation"]["values"]["median_living_standard"] == median
+
+
+@pytest.mark.integration
+def test_comparison_rejects_codes_only_known_at_another_level(
+    multi_theme_client: TestClient,
+) -> None:
+    response = multi_theme_client.get(
+        "/v1/themes/income/comparison", params={"level": "region", "codes": ["01", "69"]}
+    )
+    assert response.status_code == 404
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("path", ["/v1/territories", "/v1/themes/income/indicators"])
+def test_explorer_accepts_a_full_page_of_exact_codes(
+    multi_theme_client: TestClient, path: str
+) -> None:
+    codes = ["01", *[str(code) for code in range(100, 219)]]
+    response = multi_theme_client.get(
+        path, params={"level": "departement", "codes": codes, "limit": 120}
+    )
+    assert response.status_code == 200
+    assert [item["code"] for item in response.json()["items"]] == ["01"]
+    assert response.json()["total"] == 1
+
+
+@pytest.mark.integration
 def test_compares_communes_across_any_theme_preserving_order_and_statuses(
     multi_theme_client: TestClient,
 ) -> None:
@@ -399,6 +478,23 @@ def test_compares_communes_across_any_theme_preserving_order_and_statuses(
     )
     assert missing.status_code == 404
     assert missing.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.integration
+def test_profile_uses_latest_year_per_dimension_unless_year_is_explicit(
+    multi_theme_client: TestClient,
+) -> None:
+    path = "/v1/territories/commune/69123/profile"
+    entry = multi_theme_client.get(path, params={"themes": "energy"}).json()["themes"][0]
+    assert entry["year"] == 2026
+    assert [(row["dimensions"]["dwelling_type"], row["year"]) for row in entry["observations"]] == [
+        ("Appartement", 2026),
+        ("Maison", 2025),
+    ]
+    requested = multi_theme_client.get(path, params={"themes": "energy", "year": 2026})
+    assert [
+        row["dimensions"]["dwelling_type"] for row in requested.json()["themes"][0]["observations"]
+    ] == ["Appartement"]
 
 
 @pytest.mark.integration

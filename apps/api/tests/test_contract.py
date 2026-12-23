@@ -23,7 +23,7 @@ def test_invalid_parameter_returns_a_structured_problem(offline_client: TestClie
     assert response.status_code == 422
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["errors"] == [
-        {"location": "query.limit", "message": "Input should be less than or equal to 100"}
+        {"location": "query.limit", "message": "Input should be less than or equal to 120"}
     ]
 
 
@@ -82,7 +82,7 @@ def test_contract_exports_offline_with_stable_operation_ids() -> None:
         "getCatalogue",
         "listThemes",
         "listThemeIndicators",
-        "compareThemeCommunes",
+        "compareThemeTerritories",
         "listIndicators",
         "compareCommunes",
         "exportTerritories",

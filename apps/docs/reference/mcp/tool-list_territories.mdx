@@ -32,6 +32,18 @@ Search territories by name or code, with filters and pagination.
     "$defs": {
       "TerritoryFilters": {
         "properties": {
+          "codes": {
+            "description": "Repeat to filter by exact territory codes at the requested level.",
+            "items": {
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9]+$",
+              "type": "string"
+            },
+            "maxItems": 120,
+            "title": "Codes",
+            "type": "array"
+          },
           "department_code": {
             "anyOf": [
               {
@@ -138,7 +150,7 @@ Search territories by name or code, with filters and pagination.
       },
       "limit": {
         "default": 20,
-        "maximum": 100,
+        "maximum": 120,
         "minimum": 1,
         "title": "Limit",
         "type": "integer"

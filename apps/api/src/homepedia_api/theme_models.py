@@ -2,8 +2,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from homepedia_api.pagination import MAX_EXPLORER_PAGE_SIZE
 from homepedia_api.public_models import (
     DwellingType,
+    ExplorerLevel,
     IndicatorDefinition,
     ObservationYear,
     PublicationInfo,
@@ -78,8 +80,8 @@ class ThemeIndicatorFilters(BaseModel):
     )
     codes: list[TerritoryCode] = Field(
         default_factory=list,
-        max_length=100,
-        description="Repeatable list of up to 100 territory codes.",
+        max_length=MAX_EXPLORER_PAGE_SIZE,
+        description="Repeat to filter by exact territory codes at the requested level.",
         examples=[["01053", "69123"]],
     )
     year: ObservationYear | None = Field(
@@ -122,17 +124,21 @@ class ThemeIndicatorPage(BaseModel):
 
 
 class ThemeComparisonSelection(BaseModel):
-    """Commune selection and shared criteria for comparing two to four communes on a theme."""
+    """Selection and shared criteria for comparing territories on a theme."""
+
+    level: ExplorerLevel = Field(
+        default="commune", description="Geographic level shared by all territories."
+    )
 
     codes: list[TerritoryCode] = Field(
         min_length=2,
         max_length=4,
-        description="Two to four distinct commune codes to compare in the requested order.",
+        description="Two to four distinct territory codes to compare in the requested order.",
         examples=[["01053", "69123"]],
     )
     year: ObservationYear | None = Field(
         default=None,
-        description="Year shared by all communes. Defaults to the latest published year.",
+        description="Year shared by all territories. Defaults to the latest published year.",
     )
     dwelling_type: DwellingType | None = Field(
         default=None,
@@ -151,12 +157,12 @@ class ThemeComparisonSelection(BaseModel):
     @classmethod
     def validate_unique_codes(cls, codes: list[str]) -> list[str]:
         if len(set(codes)) != len(codes):
-            raise ValueError("Commune codes must be distinct.")
+            raise ValueError("Territory codes must be distinct.")
         return codes
 
 
 class ThemeComparisonRow(BaseModel):
-    """Comparison entry for one commune in the requested order."""
+    """Comparison entry for one territory in the requested order."""
 
     territory: Territory
     observation: ThemeObservation | None
@@ -167,7 +173,7 @@ class ThemeComparisonRow(BaseModel):
 
 
 class ThemeComparison(BaseModel):
-    """Side-by-side comparison of two to four communes on a single indicator theme."""
+    """Side-by-side comparison of two to four territories on a single indicator theme."""
 
     theme: ThemeCode
     items: list[ThemeComparisonRow]
@@ -194,7 +200,7 @@ class TerritoryProfileQuery(BaseModel):
     year: ObservationYear | None = Field(
         default=None,
         description="Optional year applied to every requested theme. When omitted, each theme "
-        "returns its latest available year for this territory.",
+        "returns its latest available observation per dimension slice.",
     )
 
     @field_validator("themes")
@@ -217,10 +223,11 @@ class TerritoryThemeEntry(BaseModel):
         "publication exists."
     )
     year: int | None = Field(
-        description="Observation year returned for this theme, or null if unavailable."
+        description="Most recent year among the returned observations, or null if unavailable."
     )
     observations: list[ThemeObservation] = Field(
-        description="Observations for this territory and year (one entry per dimension slice)."
+        description="One observation per dimension slice. "
+        "Years may differ when no year was requested."
     )
     publication: ThemePublication | None
     indicators: list[IndicatorDefinition]

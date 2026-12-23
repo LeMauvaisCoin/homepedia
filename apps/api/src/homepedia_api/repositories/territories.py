@@ -1,11 +1,12 @@
 from collections.abc import Sequence
 
-from sqlalchemy import RowMapping, Select, func, or_, select
+from sqlalchemy import RowMapping, Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from homepedia_api.db import postgis
 from homepedia_api.pagination import Pagination
 from homepedia_api.public_models import TerritoryFilters, TerritoryLevel
+from homepedia_api.repositories.pagination import read_page
 from homepedia_api.tables import t_geography_versions as geography_versions
 from homepedia_api.tables import t_territories as territories
 from homepedia_api.tables import t_territory_code_aliases as aliases
@@ -36,6 +37,8 @@ def territory_selection(filters: TerritoryFilters) -> Select:
     ).where(territories.c.geography_version == CURRENT_VINTAGE)
     if filters.level is not None:
         selection = selection.where(territories.c.level == filters.level)
+    if filters.codes:
+        selection = selection.where(territories.c.code.in_(filters.codes))
     if filters.department_code is not None:
         selection = selection.where(territories.c.department_code == filters.department_code)
     if filters.region_code is not None:
@@ -67,20 +70,14 @@ async def list_territories(
     selection = territory_selection(filters)
     sort = _TERRITORY_SORTS[filters.sort]
     sort = sort.asc() if filters.order == "asc" else sort.desc()
-    page = (
-        selection.order_by(sort.nulls_last(), territories.c.level, territories.c.code)
-        .limit(pagination.limit)
-        .offset(pagination.offset)
-    )
-    total = select(func.count()).select_from(selection.subquery())
-    rows = (await connection.execute(page)).mappings().all()
-    return rows, (await connection.execute(total)).scalar_one()
+    ordered = selection.order_by(sort.nulls_last(), territories.c.level, territories.c.code)
+    return await read_page(connection, ordered, pagination.limit, pagination.offset)
 
 
-async def get_communes(connection: AsyncConnection, codes: list[str]) -> Sequence[RowMapping]:
-    query = territory_selection(TerritoryFilters(level="commune")).where(
-        territories.c.code.in_(codes)
-    )
+async def get_territories(
+    connection: AsyncConnection, level: TerritoryLevel, codes: list[str]
+) -> Sequence[RowMapping]:
+    query = territory_selection(TerritoryFilters(level=level, codes=codes))
     return (await connection.execute(query)).mappings().all()
 
 

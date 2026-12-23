@@ -327,6 +327,10 @@ export type DatasetVersion = {
  */
 export type ExplorerSelection = {
     /**
+     * Chart
+     */
+    chart?: 'snapshot' | 'history';
+    /**
      * Compare
      */
     compare?: Array<string>;
@@ -334,6 +338,14 @@ export type ExplorerSelection = {
      * Department
      */
     department?: string | null;
+    /**
+     * Indicator
+     */
+    indicator?: string | null;
+    /**
+     * Level
+     */
+    level?: 'region' | 'departement' | 'commune' | 'arrondissement';
     /**
      * Order
      */
@@ -359,13 +371,21 @@ export type ExplorerSelection = {
      */
     sale?: 'Vente' | 'VEFA';
     /**
+     * Segment
+     */
+    segment?: 'flat' | 'flat_1_2_rooms' | 'flat_3_rooms_plus' | 'house';
+    /**
      * Selected
      */
     selected?: string | null;
     /**
      * Sort
      */
-    sort?: 'name' | 'code' | 'population';
+    sort?: 'name' | 'code' | 'population' | 'metric';
+    /**
+     * Theme
+     */
+    theme?: 'sales' | 'rents' | 'income' | 'population' | 'employment' | 'housing' | 'energy' | 'vacancy' | 'condominiums' | 'construction' | 'social_housing' | 'businesses' | 'business_creations' | 'facilities' | 'primary_schools' | 'middle_schools' | 'high_schools' | 'medical_access' | 'fibre' | 'crime' | 'risks' | 'clay_risk' | 'seismic_tri' | 'radon' | 'water' | 'coastline' | 'consumption' | 'land_cover' | 'addresses';
     /**
      * View
      */
@@ -1025,7 +1045,7 @@ export type TerritoryThemeEntry = {
     /**
      * Observations
      *
-     * Observations for this territory and year (one entry per dimension slice).
+     * One observation per dimension slice. Years may differ when no year was requested.
      */
     observations: Array<ThemeObservation>;
     publication: ThemePublication | null;
@@ -1042,7 +1062,7 @@ export type TerritoryThemeEntry = {
     /**
      * Year
      *
-     * Observation year returned for this theme, or null if unavailable.
+     * Most recent year among the returned observations, or null if unavailable.
      */
     year: number | null;
 };
@@ -1050,7 +1070,7 @@ export type TerritoryThemeEntry = {
 /**
  * ThemeComparison
  *
- * Side-by-side comparison of two to four communes on a single indicator theme.
+ * Side-by-side comparison of two to four territories on a single indicator theme.
  */
 export type ThemeComparison = {
     /**
@@ -1091,7 +1111,7 @@ export type ThemeComparison = {
 /**
  * ThemeComparisonRow
  *
- * Comparison entry for one commune in the requested order.
+ * Comparison entry for one territory in the requested order.
  */
 export type ThemeComparisonRow = {
     observation: ThemeObservation | null;
@@ -1623,6 +1643,22 @@ export type ListCollectionManifestsData = {
     path?: never;
     query?: {
         /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
+        /**
          * Source
          */
         source?: string | null;
@@ -1631,13 +1667,9 @@ export type ListCollectionManifestsData = {
          */
         run?: string | null;
         /**
-         * Limit
+         * Sort
          */
-        limit?: number;
-        /**
-         * Offset
-         */
-        offset?: number;
+        sort?: 'title' | 'status' | 'run_at';
     };
     url: '/v1/admin/collection/manifests';
 };
@@ -1720,10 +1752,6 @@ export type ListCollectionRejectionsData = {
     path?: never;
     query?: {
         /**
-         * Dataset
-         */
-        dataset?: string | null;
-        /**
          * Limit
          */
         limit?: number;
@@ -1731,6 +1759,22 @@ export type ListCollectionRejectionsData = {
          * Offset
          */
         offset?: number;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
+        /**
+         * Dataset
+         */
+        dataset?: string | null;
+        /**
+         * Sort
+         */
+        sort?: 'dataset' | 'year' | 'reason' | 'mutations' | 'run' | null;
     };
     url: '/v1/admin/collection/rejections';
 };
@@ -1781,6 +1825,18 @@ export type ListCollectionRunsData = {
          * Offset
          */
         offset?: number;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Order
+         */
+        order?: 'asc' | 'desc';
+        /**
+         * Sort
+         */
+        sort?: 'id' | 'requested_at' | 'status' | 'completed_files';
     };
     url: '/v1/admin/collection/runs';
 };
@@ -2064,6 +2120,12 @@ export type ExportTerritoriesData = {
          * Case-insensitive match on the name or prefix of the code.
          */
         q?: string | null;
+        /**
+         * Codes
+         *
+         * Repeat to filter by exact territory codes at the requested level.
+         */
+        codes?: Array<string>;
         /**
          * Department Code
          */
@@ -2356,6 +2418,12 @@ export type ListTerritoriesData = {
          */
         q?: string | null;
         /**
+         * Codes
+         *
+         * Repeat to filter by exact territory codes at the requested level.
+         */
+        codes?: Array<string>;
+        /**
          * Department Code
          */
         department_code?: string | null;
@@ -2427,7 +2495,7 @@ export type GetTerritoryProfileData = {
         /**
          * Year
          *
-         * Optional year applied to every requested theme. When omitted, each theme returns its latest available year for this territory.
+         * Optional year applied to every requested theme. When omitted, each theme returns its latest available observation per dimension slice.
          */
         year?: number | null;
     };
@@ -2504,7 +2572,7 @@ export type ListThemesResponses = {
 
 export type ListThemesResponse = ListThemesResponses[keyof ListThemesResponses];
 
-export type CompareThemeCommunesData = {
+export type CompareThemeTerritoriesData = {
     body?: never;
     path: {
         /**
@@ -2516,15 +2584,21 @@ export type CompareThemeCommunesData = {
     };
     query: {
         /**
+         * Level
+         *
+         * Geographic level shared by all territories.
+         */
+        level?: 'region' | 'departement' | 'commune' | 'arrondissement';
+        /**
          * Codes
          *
-         * Two to four distinct commune codes to compare in the requested order.
+         * Two to four distinct territory codes to compare in the requested order.
          */
         codes: Array<string>;
         /**
          * Year
          *
-         * Year shared by all communes. Defaults to the latest published year.
+         * Year shared by all territories. Defaults to the latest published year.
          */
         year?: number | null;
         /**
@@ -2549,7 +2623,7 @@ export type CompareThemeCommunesData = {
     url: '/v1/themes/{theme}/comparison';
 };
 
-export type CompareThemeCommunesErrors = {
+export type CompareThemeTerritoriesErrors = {
     /**
      * Not Found
      */
@@ -2568,16 +2642,16 @@ export type CompareThemeCommunesErrors = {
     503: Problem;
 };
 
-export type CompareThemeCommunesError = CompareThemeCommunesErrors[keyof CompareThemeCommunesErrors];
+export type CompareThemeTerritoriesError = CompareThemeTerritoriesErrors[keyof CompareThemeTerritoriesErrors];
 
-export type CompareThemeCommunesResponses = {
+export type CompareThemeTerritoriesResponses = {
     /**
      * Successful Response
      */
     200: ThemeComparison;
 };
 
-export type CompareThemeCommunesResponse = CompareThemeCommunesResponses[keyof CompareThemeCommunesResponses];
+export type CompareThemeTerritoriesResponse = CompareThemeTerritoriesResponses[keyof CompareThemeTerritoriesResponses];
 
 export type ListThemeIndicatorsData = {
     body?: never;
@@ -2613,7 +2687,7 @@ export type ListThemeIndicatorsData = {
         /**
          * Codes
          *
-         * Repeatable list of up to 100 territory codes.
+         * Repeat to filter by exact territory codes at the requested level.
          */
         codes?: Array<string>;
         /**

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from homepedia_api.errors import QueryValidationError
 from homepedia_api.mcp.auth import JWTVerifier, MCPSettings
-from homepedia_api.pagination import Pagination
+from homepedia_api.pagination import MAX_EXPLORER_PAGE_SIZE, Pagination
 from homepedia_api.public_models import (
     Catalogue,
     Comparison,
@@ -78,7 +78,7 @@ def create_server(
     @server.tool(annotations=read_only)
     async def list_territories(
         filters: TerritoryFilters | None = None,
-        limit: Annotated[int, Field(ge=1, le=100)] = 20,
+        limit: Annotated[int, Field(ge=1, le=MAX_EXPLORER_PAGE_SIZE)] = 20,
         offset: Annotated[int, Field(ge=0)] = 0,
     ) -> TerritoryPage:
         """Search territories by name or code, with filters and pagination."""
@@ -118,7 +118,7 @@ def create_server(
     async def list_theme_indicators(
         theme: ThemeCode,
         filters: ThemeIndicatorFilters | None = None,
-        limit: Annotated[int, Field(ge=1, le=100)] = 20,
+        limit: Annotated[int, Field(ge=1, le=MAX_EXPLORER_PAGE_SIZE)] = 20,
         offset: Annotated[int, Field(ge=0)] = 0,
     ) -> ThemeIndicatorPage:
         """Read published indicators for any theme with provenance, filters and pagination."""
@@ -134,13 +134,13 @@ def create_server(
                 raise ToolError(error.message) from error
 
     @server.tool(annotations=read_only)
-    async def compare_theme_communes(
+    async def compare_theme_territories(
         theme: ThemeCode, selection: ThemeComparisonSelection
     ) -> ThemeComparison:
-        """Compare two to four distinct communes on any published indicator theme."""
+        """Compare two to four distinct territories at one level on a published theme."""
         async with engine().connect() as connection:
             try:
-                return await themes_service.compare_theme_communes(connection, theme, selection)
+                return await themes_service.compare_theme_territories(connection, theme, selection)
             except (themes_service.UnknownTerritoryError, QueryValidationError) as error:
                 raise ToolError(str(error)) from error
 

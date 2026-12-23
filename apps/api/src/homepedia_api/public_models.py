@@ -3,7 +3,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-TerritoryLevel = Literal["national", "region", "departement", "commune", "arrondissement"]
+from homepedia_api.pagination import MAX_EXPLORER_PAGE_SIZE
+
+ExplorerLevel = Literal["region", "departement", "commune", "arrondissement"]
+TerritoryLevel = Literal["national", ExplorerLevel]
 TerritorySort = Literal["name", "code", "population"]
 IndicatorSort = Literal["year", "code", "sales_count", "median_price_m2"]
 SortOrder = Literal["asc", "desc"]
@@ -65,6 +68,11 @@ class TerritoryFilters(BaseModel):
         max_length=80,
         description="Case-insensitive match on the name or prefix of the code.",
         examples=["lyon"],
+    )
+    codes: list[TerritoryCode] = Field(
+        default_factory=list,
+        max_length=MAX_EXPLORER_PAGE_SIZE,
+        description="Repeat to filter by exact territory codes at the requested level.",
     )
     department_code: TerritoryCode | None = None
     region_code: TerritoryCode | None = None

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminCollecteRouteImport } from './routes/admin.collecte'
+import { Route as TerritoiresLevelCodeRouteImport } from './routes/territoires.$level.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const AdminCollecteRoute = AdminCollecteRouteImport.update({
   path: '/admin/collecte',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TerritoiresLevelCodeRoute = TerritoiresLevelCodeRouteImport.update({
+  id: '/territoires/$level/$code',
+  path: '/territoires/$level/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin/collecte': typeof AdminCollecteRoute
+  '/territoires/$level/$code': typeof TerritoiresLevelCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin/collecte': typeof AdminCollecteRoute
+  '/territoires/$level/$code': typeof TerritoiresLevelCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin/collecte': typeof AdminCollecteRoute
+  '/territoires/$level/$code': typeof TerritoiresLevelCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin/collecte'
+  fullPaths: '/' | '/admin/collecte' | '/territoires/$level/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin/collecte'
-  id: '__root__' | '/' | '/admin/collecte'
+  to: '/' | '/admin/collecte' | '/territoires/$level/$code'
+  id: '__root__' | '/' | '/admin/collecte' | '/territoires/$level/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminCollecteRoute: typeof AdminCollecteRoute
+  TerritoiresLevelCodeRoute: typeof TerritoiresLevelCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCollecteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/territoires/$level/$code': {
+      id: '/territoires/$level/$code'
+      path: '/territoires/$level/$code'
+      fullPath: '/territoires/$level/$code'
+      preLoaderRoute: typeof TerritoiresLevelCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminCollecteRoute: AdminCollecteRoute,
+  TerritoiresLevelCodeRoute: TerritoiresLevelCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

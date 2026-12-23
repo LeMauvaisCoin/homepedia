@@ -38,43 +38,25 @@ export function SavedSelections(props: SavedSelectionsProps) {
 
 function PrivateSavedSelections(props: SavedSelectionsProps) {
   const [queryClient] = useState(() => new QueryClient());
-  const [open, setOpen] = useState(false);
+
   const [expired, setExpired] = useState(false);
-  const panelId = useId();
 
   useEffect(() => () => queryClient.clear(), [queryClient]);
   useEffect(() => {
     if (expired) queryClient.clear();
   }, [expired, queryClient]);
 
+  if (expired)
+    return (
+      <p className="text-destructive text-sm" role="alert">
+        {sessionExpiredMessage}
+      </p>
+    );
+
   return (
-    <div>
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen(!open)}
-      >
-        Mes sauvegardes
-      </Button>
-      {open && (
-        <div id={panelId} className="mt-3">
-          {expired ? (
-            <p className="text-destructive text-sm" role="alert">
-              {sessionExpiredMessage}
-            </p>
-          ) : (
-            <QueryClientProvider client={queryClient}>
-              <SavedSelectionsPanel
-                {...props}
-                onExpired={() => setExpired(true)}
-              />
-            </QueryClientProvider>
-          )}
-        </div>
-      )}
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <SavedSelectionsPanel {...props} onExpired={() => setExpired(true)} />
+    </QueryClientProvider>
   );
 }
 

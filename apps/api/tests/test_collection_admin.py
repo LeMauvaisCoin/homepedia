@@ -3,7 +3,7 @@ import json
 import sys
 from contextlib import suppress
 from datetime import datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException, Request
@@ -14,7 +14,7 @@ from psycopg_pool import PoolTimeout
 
 from homepedia_api import collection_worker
 from homepedia_api.auth import Principal, get_current_user
-from homepedia_api.collection_models import CollectionRun
+from homepedia_api.collection_models import CollectionRun, RunQuery
 from homepedia_api.main import create_app
 from homepedia_api.repositories.collection_queue import (
     QUEUE,
@@ -99,7 +99,7 @@ def test_collection_stream_stops_when_the_session_expires(monkeypatch: pytest.Mo
 
 
 async def find_run(connector: PsycopgConnector, job_id: int) -> CollectionRun:
-    update = await collection_update(connector, limit=20, offset=0)
+    update = await collection_update(connector, RunQuery())
     return next(run for run in update.runs if run.id == job_id)
 
 
@@ -131,7 +131,7 @@ def test_worker_progress_failure_and_audited_retry(monkeypatch: pytest.MonkeyPat
         queue, connector = make_queue(database_url)
         async with queue.open_async():
             try:
-                assert not (await collection_update(connector, 20, 0)).worker.available
+                assert not (await collection_update(connector, RunQuery())).worker.available
                 results = await asyncio.gather(
                     *(
                         enqueue_collection(queue, connector, "dvf", "user_admin_1", None)
@@ -149,7 +149,7 @@ def test_worker_progress_failure_and_audited_retry(monkeypatch: pytest.MonkeyPat
                     group.create_task(collection_worker.run_worker(database_url, wait=False))
                     async with asyncio.timeout(10):
                         await entered.wait()
-                    current = await collection_update(connector, 20, 0)
+                    current = await collection_update(connector, RunQuery())
                     assert current.worker.available
                     running = next(run for run in current.runs if run.id == first)
                     assert running.status == "doing"
@@ -185,8 +185,20 @@ def test_worker_progress_failure_and_audited_retry(monkeypatch: pytest.MonkeyPat
                 assert retry.requested_by == "user_admin_2"
                 assert retry.snapshot_day == failed.snapshot_day
                 assert snapshots == [retry.snapshot_day.isoformat()] * 2
+                page = await collection_update(
+                    connector, RunQuery(q="DVF", sort="requested_at", order="asc")
+                )
+                matching = [run.id for run in page.runs if run.id in job_ids]
+                assert matching == job_ids
+                tied = await collection_update(
+                    connector, RunQuery(q="dvf", sort="completed_files", order="asc")
+                )
+                assert [run.id for run in tied.runs if run.id in job_ids] == job_ids[::-1]
+                assert not (await collection_update(connector, RunQuery(q="dvf%"))).runs
+                by_id = await collection_update(connector, RunQuery(q=f"#{retry.id}", limit=1))
+                assert by_id.runs == [retry]
                 assert (await find_run(connector, first)).retried
-                assert not (await collection_update(connector, 20, 0)).worker.available
+                assert not (await collection_update(connector, RunQuery())).worker.available
             finally:
                 async with connector.pool.connection() as connection:
                     await connection.execute(
@@ -280,6 +292,7 @@ def test_replacement_worker_recovers_a_killed_worker_and_processes_the_next_sour
                 """
 import asyncio
 from homepedia_api import collection_worker
+from homepedia_api.collection_models import RunQuery
 from homepedia_api.settings import get_settings
 
 async def hold_lock(connection, job_id, source, day):
@@ -370,3 +383,52 @@ asyncio.run(collection_worker.run_worker(str(get_settings().database_url.get_sec
                     await queue.job_manager.unregister_worker(worker_id)
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("endpoint", ["runs", "manifests", "rejections"])
+def test_collection_tables_reject_invalid_sort_keys_and_directions(endpoint: str) -> None:
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: Principal("user_admin", is_admin=True)
+    app.dependency_overrides[admin_collection.get_queue] = lambda: None
+    app.dependency_overrides[admin_collection.get_mongo] = lambda: None
+    client = TestClient(app)
+    for params in ({"sort": "unknown"}, {"order": "invalid"}, {"q": "x" * 101}):
+        assert client.get(f"{PREFIX}/{endpoint}", params=params).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "collection", "key", "filters"),
+    [
+        ("manifests", "manifests", "title", {"run": "run1"}),
+        ("rejections", "rejects", "mutations", {"dataset": "dvf"}),
+    ],
+)
+def test_metadata_filters_are_literal_and_applied_before_pagination(
+    endpoint: str, collection: str, key: str, filters: dict[str, str]
+) -> None:
+    app = create_app()
+    mongo = MagicMock()
+    app.dependency_overrides[get_current_user] = lambda: Principal("user_admin", is_admin=True)
+    app.dependency_overrides[admin_collection.get_mongo] = lambda: mongo
+    store = mongo["homepedia"][collection]
+    store.count_documents = AsyncMock(return_value=25)
+    cursor = store.find.return_value
+    cursor.sort.return_value = cursor
+    cursor.skip.return_value = cursor
+    cursor.limit.return_value = cursor
+    cursor.to_list = AsyncMock(return_value=[])
+    params = {**filters, "q": "a.b", "sort": key, "order": "asc", "offset": "20"}
+    response = TestClient(app).get(f"{PREFIX}/{endpoint}", params=params)
+    assert response.status_code == 200
+    assert response.json()["total"] == 25
+    criteria = store.find.call_args.args[0]
+    assert filters.items() <= criteria.items()
+    pattern = {"$regex": r"a\.b", "$options": "i"}
+    if endpoint == "manifests":
+        assert criteria["$or"] == [{"title": pattern}, {"key": pattern}]
+    else:
+        assert criteria["$and"] == [{"dataset": pattern}]
+    store.count_documents.assert_awaited_once_with(criteria)
+    cursor.sort.assert_called_once_with([(key, 1), ("_id", -1)])
+    cursor.skip.assert_called_once_with(20)
+    cursor.limit.assert_called_once_with(20)
