@@ -3,6 +3,28 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from homepedia_api.pagination import PageParameters
+
+
+class CollectionQuery(PageParameters):
+    q: str = Field(default="", max_length=100)
+    order: Literal["asc", "desc"] = "desc"
+
+
+class RunQuery(CollectionQuery):
+    sort: Literal["id", "requested_at", "status", "completed_files"] = "id"
+
+
+class ManifestQuery(CollectionQuery):
+    source: str | None = Field(default=None, max_length=64)
+    run: str | None = Field(default=None, max_length=64)
+    sort: Literal["title", "status", "run_at"] = "run_at"
+
+
+class RejectionQuery(CollectionQuery):
+    dataset: str | None = Field(default=None, max_length=64)
+    sort: Literal["dataset", "year", "reason", "mutations", "run"] | None = None
+
 
 class CollectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

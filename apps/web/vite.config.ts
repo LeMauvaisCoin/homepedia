@@ -49,8 +49,8 @@ export default defineConfig(({ command, isPreview, mode }) => {
       hmr: { timeout: 5000 },
       allowedHosts:
         portlessDev && process.env.PORTLESS_TAILSCALE_URL
-          ? [new URL(process.env.PORTLESS_TAILSCALE_URL).hostname]
-          : [],
+          ? [new URL(process.env.PORTLESS_TAILSCALE_URL).hostname, "tour"]
+          : ["tour"],
       proxy: apiTarget
         ? {
             "/api": {

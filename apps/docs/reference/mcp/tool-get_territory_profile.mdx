@@ -1,0 +1,630 @@
+---
+title: "get_territory_profile"
+---
+
+Get the multi-theme indicator profile for a single territory.
+
+## Exemple d'appel
+
+```json
+{
+  "arguments": {
+    "code": "69123",
+    "level": "commune",
+    "themes": [
+      "income",
+      "risks",
+      "clay_risk"
+    ]
+  },
+  "name": "get_territory_profile"
+}
+```
+
+## Définition MCP
+
+```json
+{
+  "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+  },
+  "description": "Get the multi-theme indicator profile for a single territory.",
+  "inputSchema": {
+    "properties": {
+      "code": {
+        "maxLength": 16,
+        "minLength": 1,
+        "pattern": "^[a-zA-Z0-9]+$",
+        "title": "Code",
+        "type": "string"
+      },
+      "level": {
+        "enum": [
+          "national",
+          "region",
+          "departement",
+          "commune",
+          "arrondissement"
+        ],
+        "title": "Level",
+        "type": "string"
+      },
+      "themes": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "sales",
+                "rents",
+                "income",
+                "population",
+                "employment",
+                "housing",
+                "energy",
+                "vacancy",
+                "condominiums",
+                "construction",
+                "social_housing",
+                "businesses",
+                "business_creations",
+                "facilities",
+                "primary_schools",
+                "middle_schools",
+                "high_schools",
+                "medical_access",
+                "fibre",
+                "crime",
+                "risks",
+                "clay_risk",
+                "seismic_tri",
+                "radon",
+                "water",
+                "coastline",
+                "consumption",
+                "land_cover",
+                "addresses"
+              ],
+              "type": "string"
+            },
+            "maxItems": 29,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Themes"
+      },
+      "year": {
+        "anyOf": [
+          {
+            "maximum": 9999,
+            "minimum": 1900,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Year"
+      }
+    },
+    "required": [
+      "level",
+      "code"
+    ],
+    "title": "get_territory_profileArguments",
+    "type": "object"
+  },
+  "name": "get_territory_profile",
+  "outputSchema": {
+    "$defs": {
+      "DatasetVersion": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "version",
+          "collected_at"
+        ],
+        "title": "DatasetVersion",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "code",
+          "label",
+          "unit",
+          "definition",
+          "source"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "homepage_url": {
+            "title": "Homepage Url",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "publisher",
+          "license",
+          "homepage_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Territory": {
+        "properties": {
+          "code": {
+            "description": "Official geographic code, kept as a string (leading zeros).",
+            "examples": [
+              "01053"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "01"
+            ],
+            "title": "Department Code"
+          },
+          "geography_version": {
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "latitude": {
+            "examples": [
+              46.2027
+            ],
+            "title": "Latitude",
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "longitude": {
+            "examples": [
+              5.2469
+            ],
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "examples": [
+              "Bourg-en-Bresse"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Municipal population.",
+            "examples": [
+              42372
+            ],
+            "title": "Population"
+          },
+          "region_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "84"
+            ],
+            "title": "Region Code"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "name",
+          "department_code",
+          "region_code",
+          "population",
+          "longitude",
+          "latitude",
+          "geography_version"
+        ],
+        "title": "Territory",
+        "type": "object"
+      },
+      "TerritoryThemeEntry": {
+        "description": "Latest (or requested-year) observations for one theme on a territory profile.",
+        "properties": {
+          "category": {
+            "enum": [
+              "market",
+              "demographics",
+              "housing",
+              "economy",
+              "services",
+              "environment_risks",
+              "territory"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/$defs/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limits": {
+            "title": "Limits",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "observations": {
+            "description": "One observation per dimension slice. Years may differ when no year was requested.",
+            "items": {
+              "$ref": "#/$defs/ThemeObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ThemePublication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "`available` when at least one observation exists, `missing` when the theme is published but has no row for this territory or year, `unpublished` when no active publication exists.",
+            "enum": [
+              "available",
+              "missing",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theme": {
+            "enum": [
+              "sales",
+              "rents",
+              "income",
+              "population",
+              "employment",
+              "housing",
+              "energy",
+              "vacancy",
+              "condominiums",
+              "construction",
+              "social_housing",
+              "businesses",
+              "business_creations",
+              "facilities",
+              "primary_schools",
+              "middle_schools",
+              "high_schools",
+              "medical_access",
+              "fibre",
+              "crime",
+              "risks",
+              "clay_risk",
+              "seismic_tri",
+              "radon",
+              "water",
+              "coastline",
+              "consumption",
+              "land_cover",
+              "addresses"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most recent year among the returned observations, or null if unavailable.",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "theme",
+          "label",
+          "category",
+          "status",
+          "year",
+          "observations",
+          "publication",
+          "indicators",
+          "method",
+          "limits"
+        ],
+        "title": "TerritoryThemeEntry",
+        "type": "object"
+      },
+      "ThemeObservation": {
+        "description": "Single published indicator observation for a territory, year and dimension slice.",
+        "properties": {
+          "code": {
+            "description": "Official geographic code, kept as a string (leading zeros).",
+            "examples": [
+              "01053"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "dimensions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra breakdown dimensions (empty for non-dimensional themes).",
+            "examples": [
+              {
+                "segment": "flat"
+              }
+            ],
+            "title": "Dimensions",
+            "type": "object"
+          },
+          "level": {
+            "description": "Geographic level of the observation.",
+            "enum": [
+              "national",
+              "region",
+              "departement",
+              "commune",
+              "arrondissement"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Indicator values keyed by indicator code. Null means withheld or absent, never substituted with zero.",
+            "examples": [
+              {
+                "median_living_standard": 22500.0,
+                "poverty_rate": 14.2
+              }
+            ],
+            "title": "Values",
+            "type": "object"
+          },
+          "year": {
+            "description": "Reference year of the observation.",
+            "examples": [
+              2025
+            ],
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "year",
+          "values"
+        ],
+        "title": "ThemeObservation",
+        "type": "object"
+      },
+      "ThemePublication": {
+        "description": "Active publication for an indicator theme, including covered years.",
+        "properties": {
+          "datasets": {
+            "description": "Bronze dataset versions used to compute this publication.",
+            "items": {
+              "$ref": "#/$defs/DatasetVersion"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "geography_version": {
+            "description": "Official geographic code vintage.",
+            "examples": [
+              "cog-2025"
+            ],
+            "title": "Geography Version",
+            "type": "string"
+          },
+          "id": {
+            "description": "Published release identifier.",
+            "examples": [
+              "42"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "UTC timestamp when the publication went live.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "years": {
+            "description": "Years with observations in this publication, newest first.",
+            "examples": [
+              [
+                2025,
+                2024
+              ]
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "geography_version",
+          "published_at",
+          "datasets",
+          "years"
+        ],
+        "title": "ThemePublication",
+        "type": "object"
+      }
+    },
+    "description": "Multi-theme profile aggregating published indicators for a single territory.",
+    "properties": {
+      "territory": {
+        "$ref": "#/$defs/Territory"
+      },
+      "themes": {
+        "items": {
+          "$ref": "#/$defs/TerritoryThemeEntry"
+        },
+        "title": "Themes",
+        "type": "array"
+      },
+      "year": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Requested year filter, or null when each theme uses its latest year.",
+        "title": "Year"
+      }
+    },
+    "required": [
+      "territory",
+      "year",
+      "themes"
+    ],
+    "title": "TerritoryProfile",
+    "type": "object"
+  }
+}
+```

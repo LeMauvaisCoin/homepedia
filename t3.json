@@ -1,0 +1,43 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Setup",
+      "command": "bun install --frozen-lockfile && bun run setup",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "Start local database",
+      "command": "bun run db:start",
+      "icon": "configure"
+    },
+    {
+      "name": "Dev web + API",
+      "command": "bun run dev",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Quality checks",
+      "command": "bun run check",
+      "icon": "lint"
+    },
+    {
+      "name": "Integration tests",
+      "command": "bun run test:integration",
+      "icon": "test"
+    },
+    {
+      "name": "End-to-end tests",
+      "command": "bun run test:e2e",
+      "icon": "test"
+    },
+    {
+      "name": "Build",
+      "command": "bun run build",
+      "icon": "build"
+    }
+  ]
+}

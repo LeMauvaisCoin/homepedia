@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { compareCommunes, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, getUrbanPlanningCoverage, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, listUrbanPlanningPassages, type Options, queueCollectionRun } from '../sdk.gen';
-import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
+import { compareCommunes, compareThemeTerritories, createSavedSelection, deleteSavedSelection, exportComparison, exportTerritories, getCatalogue, getHealth, getReadiness, getTerritoryProfile, getUrbanPlanningCoverage, listCollectionManifests, listCollectionPublications, listCollectionRejections, listCollectionRuns, listCollectionSources, listIndicators, listSavedSelections, listTerritories, listThemeIndicators, listThemes, listUrbanPlanningPassages, listUrbanPlanningZones, type Options, queueCollectionRun } from '../sdk.gen';
+import type { CompareCommunesData, CompareCommunesError, CompareCommunesResponse, CompareThemeTerritoriesData, CompareThemeTerritoriesError, CompareThemeTerritoriesResponse, CreateSavedSelectionData, CreateSavedSelectionError, CreateSavedSelectionResponse, DeleteSavedSelectionData, DeleteSavedSelectionError, DeleteSavedSelectionResponse, ExportComparisonData, ExportComparisonResponse, ExportTerritoriesData, ExportTerritoriesResponse, GetCatalogueData, GetCatalogueError, GetCatalogueResponse, GetHealthData, GetHealthError, GetHealthResponse, GetReadinessData, GetReadinessError, GetReadinessResponse, GetTerritoryProfileData, GetTerritoryProfileError, GetTerritoryProfileResponse, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageError, GetUrbanPlanningCoverageResponse, ListCollectionManifestsData, ListCollectionManifestsError, ListCollectionManifestsResponse, ListCollectionPublicationsData, ListCollectionPublicationsError, ListCollectionPublicationsResponse, ListCollectionRejectionsData, ListCollectionRejectionsError, ListCollectionRejectionsResponse, ListCollectionRunsData, ListCollectionRunsError, ListCollectionRunsResponse, ListCollectionSourcesData, ListCollectionSourcesError, ListCollectionSourcesResponse, ListIndicatorsData, ListIndicatorsError, ListIndicatorsResponse, ListSavedSelectionsData, ListSavedSelectionsError, ListSavedSelectionsResponse, ListTerritoriesData, ListTerritoriesError, ListTerritoriesResponse, ListThemeIndicatorsData, ListThemeIndicatorsError, ListThemeIndicatorsResponse, ListThemesData, ListThemesError, ListThemesResponse, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesError, ListUrbanPlanningPassagesResponse, ListUrbanPlanningZonesData, ListUrbanPlanningZonesError, ListUrbanPlanningZonesResponse, QueueCollectionRunData, QueueCollectionRunError, QueueCollectionRunResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -551,6 +551,118 @@ export const listTerritoriesInfiniteOptions = (options?: Options<ListTerritories
     return opts as Omit<typeof opts, 'initialData'>;
 };
 
+export const getTerritoryProfileQueryKey = (options: Options<GetTerritoryProfileData>) => createQueryKey('getTerritoryProfile', options);
+
+/**
+ * Get the complete multi-theme indicator profile for a territory
+ *
+ * Aggregates the latest published observations (or a requested year) across all 29 indicator themes, or a filtered subset of themes, for one territory in the current geography.
+ */
+export const getTerritoryProfileOptions = (options: Options<GetTerritoryProfileData>) => queryOptions<GetTerritoryProfileResponse, GetTerritoryProfileError, GetTerritoryProfileResponse, ReturnType<typeof getTerritoryProfileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getTerritoryProfile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getTerritoryProfileQueryKey(options)
+});
+
+export const listThemesQueryKey = (options?: Options<ListThemesData>) => createQueryKey('listThemes', options);
+
+/**
+ * List all published indicator themes and their active publications
+ *
+ * Returns all 29 indicator themes with their categories, supported geographic levels, dimensions, indicator definitions, sources, methods, limits and active publications.
+ */
+export const listThemesOptions = (options?: Options<ListThemesData>) => queryOptions<ListThemesResponse, ListThemesError, ListThemesResponse, ReturnType<typeof listThemesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listThemes({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listThemesQueryKey(options)
+});
+
+export const compareThemeTerritoriesQueryKey = (options: Options<CompareThemeTerritoriesData>) => createQueryKey('compareThemeTerritories', options);
+
+/**
+ * Compare two to four territories on any indicator theme
+ *
+ * Compares two to four distinct territories at one level for the same year and dimensions in the requested order, preserving missing and withheld values without substituting zero.
+ */
+export const compareThemeTerritoriesOptions = (options: Options<CompareThemeTerritoriesData>) => queryOptions<CompareThemeTerritoriesResponse, CompareThemeTerritoriesError, CompareThemeTerritoriesResponse, ReturnType<typeof compareThemeTerritoriesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await compareThemeTerritories({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: compareThemeTerritoriesQueryKey(options)
+});
+
+export const listThemeIndicatorsQueryKey = (options: Options<ListThemeIndicatorsData>) => createQueryKey('listThemeIndicators', options);
+
+/**
+ * List published indicator observations for any theme
+ *
+ * Returns paginated observations for the requested theme from its active publication, with dynamic sorting restricted to the theme's columns and full provenance.
+ */
+export const listThemeIndicatorsOptions = (options: Options<ListThemeIndicatorsData>) => queryOptions<ListThemeIndicatorsResponse, ListThemeIndicatorsError, ListThemeIndicatorsResponse, ReturnType<typeof listThemeIndicatorsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listThemeIndicators({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listThemeIndicatorsQueryKey(options)
+});
+
+export const listThemeIndicatorsInfiniteQueryKey = (options: Options<ListThemeIndicatorsData>): QueryKey<Options<ListThemeIndicatorsData>> => createQueryKey('listThemeIndicators', options, true);
+
+/**
+ * List published indicator observations for any theme
+ *
+ * Returns paginated observations for the requested theme from its active publication, with dynamic sorting restricted to the theme's columns and full provenance.
+ */
+export const listThemeIndicatorsInfiniteOptions = (options: Options<ListThemeIndicatorsData>) => {
+    const opts = infiniteQueryOptions<ListThemeIndicatorsResponse, ListThemeIndicatorsError, InfiniteData<ListThemeIndicatorsResponse>, QueryKey<Options<ListThemeIndicatorsData>>, number | Pick<QueryKey<Options<ListThemeIndicatorsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListThemeIndicatorsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listThemeIndicators({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listThemeIndicatorsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
 export const getUrbanPlanningCoverageQueryKey = (options?: Options<GetUrbanPlanningCoverageData>) => createQueryKey('getUrbanPlanningCoverage', options);
 
 /**
@@ -617,6 +729,58 @@ export const listUrbanPlanningPassagesInfiniteOptions = (options: Options<ListUr
             return data;
         },
         queryKey: listUrbanPlanningPassagesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const listUrbanPlanningZonesQueryKey = (options: Options<ListUrbanPlanningZonesData>) => createQueryKey('listUrbanPlanningZones', options);
+
+/**
+ * List published PostGIS urban planning zones for a commune
+ *
+ * Returns paginated PLU/PLUi zoning polygons for a commune, with an optional simplified WGS 84 GeoJSON geometry and a full summary of distinct zone labels and types. Backed by PostgreSQL/PostGIS; does not require MongoDB.
+ */
+export const listUrbanPlanningZonesOptions = (options: Options<ListUrbanPlanningZonesData>) => queryOptions<ListUrbanPlanningZonesResponse, ListUrbanPlanningZonesError, ListUrbanPlanningZonesResponse, ReturnType<typeof listUrbanPlanningZonesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listUrbanPlanningZones({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listUrbanPlanningZonesQueryKey(options)
+});
+
+export const listUrbanPlanningZonesInfiniteQueryKey = (options: Options<ListUrbanPlanningZonesData>): QueryKey<Options<ListUrbanPlanningZonesData>> => createQueryKey('listUrbanPlanningZones', options, true);
+
+/**
+ * List published PostGIS urban planning zones for a commune
+ *
+ * Returns paginated PLU/PLUi zoning polygons for a commune, with an optional simplified WGS 84 GeoJSON geometry and a full summary of distinct zone labels and types. Backed by PostgreSQL/PostGIS; does not require MongoDB.
+ */
+export const listUrbanPlanningZonesInfiniteOptions = (options: Options<ListUrbanPlanningZonesData>) => {
+    const opts = infiniteQueryOptions<ListUrbanPlanningZonesResponse, ListUrbanPlanningZonesError, InfiniteData<ListUrbanPlanningZonesResponse>, QueryKey<Options<ListUrbanPlanningZonesData>>, number | Pick<QueryKey<Options<ListUrbanPlanningZonesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListUrbanPlanningZonesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listUrbanPlanningZones({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listUrbanPlanningZonesInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
 };

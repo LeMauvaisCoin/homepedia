@@ -24,10 +24,16 @@
         "pages": [
           "reference/mcp/index",
           "reference/mcp/tool-compare_communes",
+          "reference/mcp/tool-compare_theme_territories",
           "reference/mcp/tool-get_catalogue",
+          "reference/mcp/tool-get_territory_profile",
           "reference/mcp/tool-list_indicators",
           "reference/mcp/tool-list_territories",
-          "reference/mcp/resource-1"
+          "reference/mcp/tool-list_theme_indicators",
+          "reference/mcp/tool-list_themes",
+          "reference/mcp/tool-list_urban_planning_zones",
+          "reference/mcp/resource-1",
+          "reference/mcp/resource-2"
         ],
         "tab": "MCP"
       }

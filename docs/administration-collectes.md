@@ -16,6 +16,21 @@ Les rejets viennent de `homepedia.rejects` et représentent les lignes écartée
 par les règles de traitement, avec leur motif. Les échecs de collecte
 apparaissent dans le manifeste et dans l’historique de la file.
 
+## Trier et filtrer les tableaux
+
+Cliquer sur un en-tête pour trier les lignes par ordre croissant, puis
+décroissant. Un troisième clic rétablit l’ordre initial. Le bouton
+**Réinitialiser** efface aussi le filtre du tableau.
+
+La recherche porte sur la source ou le numéro dans l’historique, sur le titre
+ou la clé du fichier dans les manifestes et sur le jeu de données dans les
+rejets. L’API applique la recherche et le tri avant la pagination. Chaque
+modification ramène à la première page du tableau concerné.
+
+La première page de l’historique sans filtre ni tri personnalisé suit le flux
+en direct. Pour les autres vues de l’historique, l’application interroge
+l’API toutes les dix secondes.
+
 ## Démarrer le service
 
 Appliquer les migrations PostgreSQL dans l’environnement de développement,

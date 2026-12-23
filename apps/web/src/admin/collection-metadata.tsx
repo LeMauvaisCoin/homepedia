@@ -12,6 +12,7 @@ import {
   PageButtons,
   RejectionTable,
 } from "./collection-tables";
+import { useCollectionTable } from "./use-collection-table";
 import type { SessionToken } from "./collection-live";
 
 export function CurrentPublications({ getToken }: { getToken: SessionToken }) {
@@ -82,16 +83,25 @@ export function CollectionMetadata({
   manifestRun: string | null;
   clearManifest: () => void;
 }) {
-  const [offset, setOffset] = useState(0);
+  const files = useCollectionTable(["title", "status", "run_at"]);
+
+  const rejects = useCollectionTable([
+    "dataset",
+    "year",
+    "reason",
+    "mutations",
+    "run",
+  ]);
+
   const [showRejections, setShowRejections] = useState(false);
 
   const manifests = useQuery({
-    queryKey: ["manifests", manifestRun, offset],
+    queryKey: ["manifests", manifestRun, files.params],
     queryFn: async ({ signal }) =>
       (
         await listCollectionManifests({
           auth: (await getToken()) ?? undefined,
-          query: { limit: 20, offset, run: manifestRun ?? undefined },
+          query: { limit: 20, ...files.params, run: manifestRun ?? undefined },
           signal,
           throwOnError: true,
         })
@@ -101,12 +111,12 @@ export function CollectionMetadata({
   });
 
   const rejections = useQuery({
-    queryKey: ["rejections", offset],
+    queryKey: ["rejections", rejects.params],
     queryFn: async ({ signal }) =>
       (
         await listCollectionRejections({
           auth: (await getToken()) ?? undefined,
-          query: { limit: 20, offset },
+          query: { limit: 20, ...rejects.params },
           signal,
           throwOnError: true,
         })
@@ -117,10 +127,8 @@ export function CollectionMetadata({
 
   const query = showRejections ? rejections : manifests;
 
-  function switchView(show: boolean) {
-    setShowRejections(show);
-    setOffset(0);
-  }
+  const { offset, setOffset, controls } = showRejections ? rejects : files;
+  const server = controls(query.isPending, query.isError);
 
   return (
     <section data-collection-section="" aria-labelledby="collection-metadata">
@@ -130,7 +138,7 @@ export function CollectionMetadata({
           type="button"
           aria-pressed={!showRejections}
           variant={showRejections ? "outline" : "default"}
-          onClick={() => switchView(false)}
+          onClick={() => setShowRejections(false)}
         >
           Fichiers collectés
         </Button>
@@ -138,7 +146,7 @@ export function CollectionMetadata({
           type="button"
           aria-pressed={showRejections}
           variant={showRejections ? "default" : "outline"}
-          onClick={() => switchView(true)}
+          onClick={() => setShowRejections(true)}
         >
           Rejets des traitements
         </Button>
@@ -151,15 +159,13 @@ export function CollectionMetadata({
           </Button>
         </p>
       )}
-      {query.isPending && <p role="status">Chargement…</p>}
       {query.isError && (
         <p role="alert">Les données de traçabilité sont indisponibles.</p>
       )}
-      {showRejections && rejections.data && (
-        <RejectionTable items={rejections.data.items} />
-      )}
-      {!showRejections && manifests.data && (
-        <ManifestTable items={manifests.data.items} />
+      {showRejections ? (
+        <RejectionTable server={server} items={rejections.data?.items ?? []} />
+      ) : (
+        <ManifestTable server={server} items={manifests.data?.items ?? []} />
       )}
       {query.data && (offset > 0 || query.data.total > 20) && (
         <PageButtons

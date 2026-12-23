@@ -5,11 +5,14 @@ from datetime import UTC, date, datetime, timedelta
 from procrastinate import App, PsycopgConnector, exceptions
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
+from sqlalchemy import Select, String, column, literal_column, or_, select, text
+from sqlalchemy.dialects import postgresql
 
 from homepedia_api.collection_models import (
     CollectionRun,
     CollectionUpdate,
     CollectionWorkerStatus,
+    RunQuery,
 )
 
 QUEUE = "bronze"
@@ -19,10 +22,11 @@ HEARTBEAT_LIMIT = timedelta(seconds=90)
 # for collection jobs so the lock can be held by the collector's DB session.
 EXECUTION_LOCK_BASE = -(2**62)
 
-RUN_SELECT = """
+RUN_SELECT = (
+    text("""
     select r.*, r.job_id as id,
            case when j.status = 'doing'
-                     and (w.last_heartbeat is null or w.last_heartbeat < %(cutoff)s)
+                     and (w.last_heartbeat is null or w.last_heartbeat < :cutoff)
                 then 'stalled' else j.status::text end as status,
            exists(select from collection_runs retry where retry.retry_of = r.job_id) as retried,
            (select max(e.at) from procrastinate_events e
@@ -33,7 +37,34 @@ RUN_SELECT = """
       from collection_runs r
       join procrastinate_jobs j on j.id = r.job_id
       left join procrastinate_workers w on w.id = j.worker_id
-"""
+""")
+    .columns(
+        column("id"),
+        column("source", String),
+        column("requested_at"),
+        column("status"),
+        column("completed_files"),
+    )
+    .subquery("runs")
+)
+
+# Procrastinate owns the connection and the private queue schema.
+RUNS = select(literal_column("runs.*")).select_from(RUN_SELECT)
+
+
+def run_page(query: RunQuery) -> Select:
+    columns = RUN_SELECT.c
+    statement = RUNS
+    if term := query.q.strip():
+        statement = statement.where(
+            or_(
+                columns.source.icontains(term, autoescape=True),
+                columns.id.cast(String).contains(term.removeprefix("#") or term, autoescape=True),
+            )
+        )
+    key = columns[query.sort]
+    direction = key.asc() if query.order == "asc" else key.desc()
+    return statement.order_by(direction, columns.id.desc()).limit(query.limit).offset(query.offset)
 
 
 class CollectionConflictError(Exception):
@@ -58,9 +89,7 @@ def make_queue(database_url: str) -> tuple[App, PsycopgConnector]:
     return App(connector=connector), connector
 
 
-async def collection_update(
-    connector: PsycopgConnector, limit: int, offset: int
-) -> CollectionUpdate:
+async def collection_update(connector: PsycopgConnector, query: RunQuery) -> CollectionUpdate:
     cutoff = datetime.now(UTC) - HEARTBEAT_LIMIT
     async with (
         connector.pool.connection() as connection,
@@ -69,10 +98,8 @@ async def collection_update(
         await cursor.execute("select max(last_heartbeat) as heartbeat from procrastinate_workers")
         heartbeat = await cursor.fetchone()
         last_heartbeat = heartbeat["heartbeat"] if heartbeat else None
-        await cursor.execute(
-            RUN_SELECT + " order by r.job_id desc limit %(limit)s offset %(offset)s",
-            {"cutoff": cutoff, "limit": limit, "offset": offset},
-        )
+        page = run_page(query).params(cutoff=cutoff).compile(dialect=postgresql.dialect())
+        await cursor.execute(str(page).encode(), page.params)
         return CollectionUpdate(
             worker=CollectionWorkerStatus(
                 available=last_heartbeat is not None and last_heartbeat >= cutoff,
@@ -90,10 +117,12 @@ async def prepare_retry(connection: AsyncConnection, previous_id: int, source: s
         )
         if await cursor.fetchone() is None:
             raise UnknownCollectionRunError
-        await cursor.execute(
-            RUN_SELECT + " where r.job_id = %(id)s",
-            {"cutoff": datetime.now(UTC) - HEARTBEAT_LIMIT, "id": previous_id},
+        statement = (
+            RUNS.where(RUN_SELECT.c.id == previous_id)
+            .params(cutoff=datetime.now(UTC) - HEARTBEAT_LIMIT)
+            .compile(dialect=postgresql.dialect())
         )
+        await cursor.execute(str(statement).encode(), statement.params)
         previous = CollectionRun.model_validate(await cursor.fetchone())
     if previous.source != source:
         raise CollectionConflictError("This run belongs to a different source")

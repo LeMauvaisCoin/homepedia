@@ -1,3 +1,4 @@
+import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
 import { frFR } from "@clerk/localizations";
 import {
   ClerkProvider,
@@ -84,7 +85,8 @@ export function AccountButton() {
   ) : (
     <SignInButton mode="modal">
       <Button type="button" variant="outline">
-        Se connecter
+        <UserCircleIcon className="lg:hidden" />
+        <span className="max-lg:sr-only">Se connecter</span>
       </Button>
     </SignInButton>
   );

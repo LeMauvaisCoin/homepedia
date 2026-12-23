@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CompareCommunesData, CompareCommunesErrors, CompareCommunesResponses, CreateSavedSelectionData, CreateSavedSelectionErrors, CreateSavedSelectionResponses, DeleteSavedSelectionData, DeleteSavedSelectionErrors, DeleteSavedSelectionResponses, ExportComparisonData, ExportComparisonErrors, ExportComparisonResponses, ExportTerritoriesData, ExportTerritoriesErrors, ExportTerritoriesResponses, GetCatalogueData, GetCatalogueErrors, GetCatalogueResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageErrors, GetUrbanPlanningCoverageResponses, ListCollectionManifestsData, ListCollectionManifestsErrors, ListCollectionManifestsResponses, ListCollectionPublicationsData, ListCollectionPublicationsErrors, ListCollectionPublicationsResponses, ListCollectionRejectionsData, ListCollectionRejectionsErrors, ListCollectionRejectionsResponses, ListCollectionRunsData, ListCollectionRunsErrors, ListCollectionRunsResponses, ListCollectionSourcesData, ListCollectionSourcesErrors, ListCollectionSourcesResponses, ListIndicatorsData, ListIndicatorsErrors, ListIndicatorsResponses, ListSavedSelectionsData, ListSavedSelectionsErrors, ListSavedSelectionsResponses, ListTerritoriesData, ListTerritoriesErrors, ListTerritoriesResponses, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesErrors, ListUrbanPlanningPassagesResponses, QueueCollectionRunData, QueueCollectionRunErrors, QueueCollectionRunResponses, StreamCollectionUpdatesData, StreamCollectionUpdatesErrors, StreamCollectionUpdatesResponses } from './types.gen';
+import type { CompareCommunesData, CompareCommunesErrors, CompareCommunesResponses, CompareThemeTerritoriesData, CompareThemeTerritoriesErrors, CompareThemeTerritoriesResponses, CreateSavedSelectionData, CreateSavedSelectionErrors, CreateSavedSelectionResponses, DeleteSavedSelectionData, DeleteSavedSelectionErrors, DeleteSavedSelectionResponses, ExportComparisonData, ExportComparisonErrors, ExportComparisonResponses, ExportTerritoriesData, ExportTerritoriesErrors, ExportTerritoriesResponses, GetCatalogueData, GetCatalogueErrors, GetCatalogueResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetTerritoryProfileData, GetTerritoryProfileErrors, GetTerritoryProfileResponses, GetUrbanPlanningCoverageData, GetUrbanPlanningCoverageErrors, GetUrbanPlanningCoverageResponses, ListCollectionManifestsData, ListCollectionManifestsErrors, ListCollectionManifestsResponses, ListCollectionPublicationsData, ListCollectionPublicationsErrors, ListCollectionPublicationsResponses, ListCollectionRejectionsData, ListCollectionRejectionsErrors, ListCollectionRejectionsResponses, ListCollectionRunsData, ListCollectionRunsErrors, ListCollectionRunsResponses, ListCollectionSourcesData, ListCollectionSourcesErrors, ListCollectionSourcesResponses, ListIndicatorsData, ListIndicatorsErrors, ListIndicatorsResponses, ListSavedSelectionsData, ListSavedSelectionsErrors, ListSavedSelectionsResponses, ListTerritoriesData, ListTerritoriesErrors, ListTerritoriesResponses, ListThemeIndicatorsData, ListThemeIndicatorsErrors, ListThemeIndicatorsResponses, ListThemesData, ListThemesErrors, ListThemesResponses, ListUrbanPlanningPassagesData, ListUrbanPlanningPassagesErrors, ListUrbanPlanningPassagesResponses, ListUrbanPlanningZonesData, ListUrbanPlanningZonesErrors, ListUrbanPlanningZonesResponses, QueueCollectionRunData, QueueCollectionRunErrors, QueueCollectionRunResponses, StreamCollectionUpdatesData, StreamCollectionUpdatesErrors, StreamCollectionUpdatesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -165,6 +165,34 @@ export const deleteSavedSelection = <ThrowOnError extends boolean = false>(optio
 export const listTerritories = <ThrowOnError extends boolean = false>(options?: Options<ListTerritoriesData, ThrowOnError>): RequestResult<ListTerritoriesResponses, ListTerritoriesErrors, ThrowOnError> => (options?.client ?? client).get<ListTerritoriesResponses, ListTerritoriesErrors, ThrowOnError>({ url: '/v1/territories', ...options });
 
 /**
+ * Get the complete multi-theme indicator profile for a territory
+ *
+ * Aggregates the latest published observations (or a requested year) across all 29 indicator themes, or a filtered subset of themes, for one territory in the current geography.
+ */
+export const getTerritoryProfile = <ThrowOnError extends boolean = false>(options: Options<GetTerritoryProfileData, ThrowOnError>): RequestResult<GetTerritoryProfileResponses, GetTerritoryProfileErrors, ThrowOnError> => (options.client ?? client).get<GetTerritoryProfileResponses, GetTerritoryProfileErrors, ThrowOnError>({ url: '/v1/territories/{level}/{code}/profile', ...options });
+
+/**
+ * List all published indicator themes and their active publications
+ *
+ * Returns all 29 indicator themes with their categories, supported geographic levels, dimensions, indicator definitions, sources, methods, limits and active publications.
+ */
+export const listThemes = <ThrowOnError extends boolean = false>(options?: Options<ListThemesData, ThrowOnError>): RequestResult<ListThemesResponses, ListThemesErrors, ThrowOnError> => (options?.client ?? client).get<ListThemesResponses, ListThemesErrors, ThrowOnError>({ url: '/v1/themes', ...options });
+
+/**
+ * Compare two to four territories on any indicator theme
+ *
+ * Compares two to four distinct territories at one level for the same year and dimensions in the requested order, preserving missing and withheld values without substituting zero.
+ */
+export const compareThemeTerritories = <ThrowOnError extends boolean = false>(options: Options<CompareThemeTerritoriesData, ThrowOnError>): RequestResult<CompareThemeTerritoriesResponses, CompareThemeTerritoriesErrors, ThrowOnError> => (options.client ?? client).get<CompareThemeTerritoriesResponses, CompareThemeTerritoriesErrors, ThrowOnError>({ url: '/v1/themes/{theme}/comparison', ...options });
+
+/**
+ * List published indicator observations for any theme
+ *
+ * Returns paginated observations for the requested theme from its active publication, with dynamic sorting restricted to the theme's columns and full provenance.
+ */
+export const listThemeIndicators = <ThrowOnError extends boolean = false>(options: Options<ListThemeIndicatorsData, ThrowOnError>): RequestResult<ListThemeIndicatorsResponses, ListThemeIndicatorsErrors, ThrowOnError> => (options.client ?? client).get<ListThemeIndicatorsResponses, ListThemeIndicatorsErrors, ThrowOnError>({ url: '/v1/themes/{theme}/indicators', ...options });
+
+/**
  * Get the coverage of the published PLU regulations
  */
 export const getUrbanPlanningCoverage = <ThrowOnError extends boolean = false>(options?: Options<GetUrbanPlanningCoverageData, ThrowOnError>): RequestResult<GetUrbanPlanningCoverageResponses, GetUrbanPlanningCoverageErrors, ThrowOnError> => (options?.client ?? client).get<GetUrbanPlanningCoverageResponses, GetUrbanPlanningCoverageErrors, ThrowOnError>({ url: '/v1/urban-planning/coverage', ...options });
@@ -175,3 +203,10 @@ export const getUrbanPlanningCoverage = <ThrowOnError extends boolean = false>(o
  * Passages of the written regulations, split by zone and theme, quoted as written with their page. Themes come from keyword rules and OCR text may hold reading errors: the PDF page stays the reference. A commune without a published regulation returns an empty page.
  */
 export const listUrbanPlanningPassages = <ThrowOnError extends boolean = false>(options: Options<ListUrbanPlanningPassagesData, ThrowOnError>): RequestResult<ListUrbanPlanningPassagesResponses, ListUrbanPlanningPassagesErrors, ThrowOnError> => (options.client ?? client).get<ListUrbanPlanningPassagesResponses, ListUrbanPlanningPassagesErrors, ThrowOnError>({ url: '/v1/urban-planning/passages', ...options });
+
+/**
+ * List published PostGIS urban planning zones for a commune
+ *
+ * Returns paginated PLU/PLUi zoning polygons for a commune, with an optional simplified WGS 84 GeoJSON geometry and a full summary of distinct zone labels and types. Backed by PostgreSQL/PostGIS; does not require MongoDB.
+ */
+export const listUrbanPlanningZones = <ThrowOnError extends boolean = false>(options: Options<ListUrbanPlanningZonesData, ThrowOnError>): RequestResult<ListUrbanPlanningZonesResponses, ListUrbanPlanningZonesErrors, ThrowOnError> => (options.client ?? client).get<ListUrbanPlanningZonesResponses, ListUrbanPlanningZonesErrors, ThrowOnError>({ url: '/v1/urban-planning/zones', ...options });

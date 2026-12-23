@@ -14,6 +14,9 @@ class Pagination:
 PaginationDep = Annotated[Pagination, Depends()]
 
 
+MAX_EXPLORER_PAGE_SIZE = 120
+
+
 class PageParameters(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
@@ -21,3 +24,7 @@ class PageParameters(BaseModel):
     @property
     def pagination(self) -> Pagination:
         return Pagination(limit=self.limit, offset=self.offset)
+
+
+class ExplorerPageParameters(PageParameters):
+    limit: int = Field(default=20, ge=1, le=MAX_EXPLORER_PAGE_SIZE)

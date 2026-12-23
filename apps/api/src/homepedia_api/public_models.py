@@ -3,7 +3,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-TerritoryLevel = Literal["national", "region", "departement", "commune", "arrondissement"]
+from homepedia_api.pagination import MAX_EXPLORER_PAGE_SIZE
+
+ExplorerLevel = Literal["region", "departement", "commune", "arrondissement"]
+TerritoryLevel = Literal["national", ExplorerLevel]
 TerritorySort = Literal["name", "code", "population"]
 IndicatorSort = Literal["year", "code", "sales_count", "median_price_m2"]
 SortOrder = Literal["asc", "desc"]
@@ -14,6 +17,48 @@ TerritoryCode = Annotated[
 ]
 ObservationYear = Annotated[int, Field(ge=1900, le=9999)]
 
+ThemeCode = Literal[
+    "sales",
+    "rents",
+    "income",
+    "population",
+    "employment",
+    "housing",
+    "energy",
+    "vacancy",
+    "condominiums",
+    "construction",
+    "social_housing",
+    "businesses",
+    "business_creations",
+    "facilities",
+    "primary_schools",
+    "middle_schools",
+    "high_schools",
+    "medical_access",
+    "fibre",
+    "crime",
+    "risks",
+    "clay_risk",
+    "seismic_tri",
+    "radon",
+    "water",
+    "coastline",
+    "consumption",
+    "land_cover",
+    "addresses",
+]
+
+ThemeCategory = Literal[
+    "market",
+    "demographics",
+    "housing",
+    "economy",
+    "services",
+    "environment_risks",
+    "territory",
+]
+
 
 class TerritoryFilters(BaseModel):
     level: TerritoryLevel | None = Field(None, description="Territorial level.", frozen=True)
@@ -23,6 +68,11 @@ class TerritoryFilters(BaseModel):
         max_length=80,
         description="Case-insensitive match on the name or prefix of the code.",
         examples=["lyon"],
+    )
+    codes: list[TerritoryCode] = Field(
+        default_factory=list,
+        max_length=MAX_EXPLORER_PAGE_SIZE,
+        description="Repeat to filter by exact territory codes at the requested level.",
     )
     department_code: TerritoryCode | None = None
     region_code: TerritoryCode | None = None
@@ -94,6 +144,28 @@ class DatasetVersion(BaseModel):
     collected_at: datetime
 
 
+class PublicationInfo(BaseModel):
+    """Provenance metadata for an active publication."""
+
+    id: str = Field(description="Published release identifier.", examples=["42"])
+    geography_version: str = Field(
+        description="Official geographic code vintage.", examples=["cog-2025"]
+    )
+    published_at: datetime = Field(description="UTC timestamp when the publication went live.")
+    datasets: list[DatasetVersion] = Field(
+        description="Bronze dataset versions used to compute this publication."
+    )
+
+
+class ThemePublication(PublicationInfo):
+    """Active publication for an indicator theme, including covered years."""
+
+    years: list[int] = Field(
+        description="Years with observations in this publication, newest first.",
+        examples=[[2025, 2024]],
+    )
+
+
 class SalesPublication(BaseModel):
     id: str
     geography_version: str
@@ -111,11 +183,73 @@ class IndicatorDefinition(BaseModel):
     source: Source
 
 
+class ThemeSummary(BaseModel):
+    """Metadata, coverage and active publication for one indicator theme."""
+
+    theme: ThemeCode = Field(description="Stable theme identifier.", examples=["income"])
+    label: str = Field(
+        description="Display label for the theme.", examples=["Revenus et pauvreté (Filosofi)"]
+    )
+    category: ThemeCategory = Field(
+        description="Functional category grouping related themes.", examples=["demographics"]
+    )
+    levels: list[TerritoryLevel] = Field(
+        description="Geographic levels published for this theme.",
+        examples=[["region", "departement", "commune", "arrondissement"]],
+    )
+    dimensions: list[str] = Field(
+        description="Extra breakdown dimensions beyond territory and year.",
+        examples=[["dwelling_type", "sale_type"]],
+    )
+    publication: ThemePublication | None = Field(
+        description="Current active publication in the active geography vintage, or null."
+    )
+    indicators: list[IndicatorDefinition] = Field(
+        description="Indicator definitions, units and sources belonging to this theme."
+    )
+    method: str = Field(description="Methodology note for this theme.")
+    limits: str = Field(description="Known coverage limits and interpretation caveats.")
+
+
+class CatalogueTheme(BaseModel):
+    """Compact theme summary in `/v1/catalogue` referencing definitions in `indicators`."""
+
+    theme: ThemeCode = Field(description="Stable theme identifier.", examples=["income"])
+    label: str = Field(
+        description="Display label for the theme.", examples=["Revenus et pauvreté (Filosofi)"]
+    )
+    category: ThemeCategory = Field(
+        description="Functional category grouping related themes.", examples=["demographics"]
+    )
+    levels: list[TerritoryLevel] = Field(
+        description="Geographic levels published for this theme.",
+        examples=[["region", "departement", "commune", "arrondissement"]],
+    )
+    dimensions: list[str] = Field(
+        description="Extra breakdown dimensions beyond territory and year.",
+        examples=[["dwelling_type", "sale_type"]],
+    )
+    publication: ThemePublication | None = Field(
+        description="Current active publication in the active geography vintage, or null."
+    )
+    indicator_codes: list[str] = Field(
+        description="Codes of the indicators belonging to this theme (detailed in `indicators`).",
+        examples=[["median_living_standard", "poverty_rate"]],
+    )
+    method: str = Field(description="Methodology note for this theme.")
+    limits: str = Field(description="Known coverage limits and interpretation caveats.")
+
+
 class Catalogue(BaseModel):
     indicators: list[IndicatorDefinition]
     sales_publication: SalesPublication | None
     method: str
     limits: str
+    themes: list[CatalogueTheme] = Field(
+        default_factory=list,
+        description="All published indicator themes, their active publications, metadata and "
+        "indicator codes (full definitions are in `indicators`).",
+    )
 
 
 class SalesObservation(BaseModel):

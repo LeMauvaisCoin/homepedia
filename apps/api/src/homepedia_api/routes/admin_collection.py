@@ -20,12 +20,14 @@ from homepedia_api.collection_models import (
     CollectionSource,
     CollectionUpdate,
     ManifestPage,
+    ManifestQuery,
     QueuedCollection,
     RejectionPage,
+    RejectionQuery,
+    RunQuery,
 )
 from homepedia_api.db import ConnectionDep
 from homepedia_api.errors import PROBLEM_RESPONSE
-from homepedia_api.pagination import PaginationDep
 from homepedia_api.repositories.collection_metadata import list_manifests, list_rejections
 from homepedia_api.repositories.collection_publications import current_publications
 from homepedia_api.repositories.collection_queue import (
@@ -76,9 +78,11 @@ async def sources(_admin: AdminDep) -> list[CollectionSource]:
 
 
 @router.get("/runs", operation_id="listCollectionRuns")
-async def runs(_admin: AdminDep, queue: QueueDep, page: PaginationDep) -> CollectionUpdate:
+async def runs(
+    _admin: AdminDep, queue: QueueDep, page: Annotated[RunQuery, Query()]
+) -> CollectionUpdate:
     try:
-        return await collection_update(queue.connector, page.limit, page.offset)
+        return await collection_update(queue.connector, page)
     except (ConnectorException, Error, PoolTimeout) as exc:
         raise HTTPException(503, "Collection queue is unavailable") from exc
 
@@ -105,7 +109,7 @@ async def events(
             if not current_admin.is_admin or current_admin.subject != admin.subject:
                 return
         try:
-            update = await collection_update(queue.connector, limit=21, offset=0)
+            update = await collection_update(queue.connector, RunQuery(limit=21))
         except (ConnectorException, Error, PoolTimeout):
             return
         if update != last:
@@ -139,12 +143,10 @@ async def queue_run(body: CollectionRequest, admin: AdminDep, queue: QueueDep) -
 async def manifests(
     _admin: AdminDep,
     mongo: MongoDep,
-    page: PaginationDep,
-    source: Annotated[str | None, Query(max_length=64)] = None,
-    run: Annotated[str | None, Query(max_length=64)] = None,
+    page: Annotated[ManifestQuery, Query()],
 ) -> ManifestPage:
     try:
-        items, total = await list_manifests(mongo, page, source, run)
+        items, total = await list_manifests(mongo, page)
     except PyMongoError as exc:
         raise HTTPException(503, "Collection manifests are unavailable") from exc
     return ManifestPage(items=items, total=total, limit=page.limit, offset=page.offset)
@@ -154,11 +156,10 @@ async def manifests(
 async def rejections(
     _admin: AdminDep,
     mongo: MongoDep,
-    page: PaginationDep,
-    dataset: Annotated[str | None, Query(max_length=64)] = None,
+    page: Annotated[RejectionQuery, Query()],
 ) -> RejectionPage:
     try:
-        items, total = await list_rejections(mongo, page, dataset)
+        items, total = await list_rejections(mongo, page)
     except PyMongoError as exc:
         raise HTTPException(503, "Collection rejections are unavailable") from exc
     return RejectionPage(items=items, total=total, limit=page.limit, offset=page.offset)

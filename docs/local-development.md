@@ -8,7 +8,7 @@ Mintlify ([LEM-40](https://linear.app/lemauvaiscoin/issue/LEM-40)).
 
 | Outil                                        | Version          | Rôle                                               |
 | -------------------------------------------- | ---------------- | -------------------------------------------------- |
-| [Bun](https://bun.sh)                        | 1.4.0            | Dépendances JavaScript et scripts (`.bun-version`) |
+| [Bun](https://bun.sh)                        | 1.5.0            | Dépendances JavaScript et scripts (`.bun-version`) |
 | [Node.js](https://nodejs.org)                | 24               | Exécution de Vite, Playwright et du générateur     |
 | [uv](https://docs.astral.sh/uv/)             | 0.12 ou plus     | Python 3.13 et dépendances Python (`uv.lock`)      |
 | [Docker](https://docs.docker.com/get-docker) | moteur en marche | Base PostgreSQL/PostGIS locale (`compose.yaml`)    |
@@ -25,8 +25,9 @@ bun run db:start         # PostgreSQL local : migrations + jeu d'exemple
 bun run dev              # API et frontend via Portless, avec rechargement
 ```
 
-**Premier résultat attendu** : l’URL `homepedia` imprimée par Portless affiche un tableau de
-douze communes, d’Annecy à Valence, avec « 12 communes · Page 1 sur 3 ».
+L’URL `homepedia` imprimée par Portless affiche la carte et les douze communes
+sur une seule page, par population décroissante. Le jeu d’exemple ne contient
+aucune publication. La liste indique donc « Non publié » pour les ventes.
 La recherche « lyon » ne garde que Lyon (69123) et s'inscrit dans l'URL
 (`?q=lyon`). Côté API, le chemin `/api/v1/territories?limit=2` sur cette même URL renvoie
 Annecy puis Aurillac avec `"total": 12`, et le chemin `/docs` sur l’URL locale `api.homepedia`
@@ -129,6 +130,22 @@ municipale et centre. Origine : [API Découpage administratif](https://geo.api.g
 Le seed n'est chargé qu'en local et en CI, dans une base qui n'a encore
 aucune migration (`bun run db:start`, `bun run db:reset`). Il n'est jamais
 chargé dans une base hébergée.
+
+## Consulter des publications réelles en local
+
+Si une copie locale des publications est disponible, lancer l’API de la branche
+sur cette base dans un terminal séparé. Depuis `apps/api`, fournir son URL
+PostgreSQL à cette commande uniquement pour conserver le jeu d’exemple pour
+les tests.
+
+```sh
+DATABASE_URL="$LOCAL_PUBLICATIONS_URL" bun run dev:app
+```
+
+Depuis `apps/web`, lancer `bun run dev:app` avec `VITE_API_URL` pointant vers
+cette API. Vérifier que `/v1/themes` renvoie les années des publications.
+Une copie locale reste figée à la date de son import. Si le thème, le territoire
+ou la période ne sont pas couverts, l’interface indique que la donnée manque.
 
 ## Services externes
 

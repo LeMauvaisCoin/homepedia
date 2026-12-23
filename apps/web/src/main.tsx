@@ -10,6 +10,20 @@ import "./styles.css";
 
 client.setConfig({ baseUrl: env.VITE_API_URL });
 
+function markPointerInput() {
+  document.documentElement.toggleAttribute("data-pointer", true);
+}
+
+document.addEventListener("pointerdown", markPointerInput, true);
+
+document.addEventListener("pointerover", markPointerInput, true);
+
+document.addEventListener(
+  "keydown",
+  () => document.documentElement.toggleAttribute("data-pointer", false),
+  true,
+);
+
 const queryClient = new QueryClient();
 
 const router = createRouter({

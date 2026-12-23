@@ -17,6 +17,26 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "list_territories": {"filters": {"q": "lyon"}, "limit": 2},
     "list_indicators": {"filters": {"level": "commune", "code": "69123"}, "limit": 2},
     "compare_communes": {"selection": {"codes": ["01053", "69123"]}},
+    "list_themes": {"category": "environment_risks"},
+    "list_theme_indicators": {
+        "theme": "income",
+        "filters": {"level": "commune", "code": "69123"},
+        "limit": 2,
+    },
+    "compare_theme_territories": {
+        "theme": "rents",
+        "selection": {"codes": ["01053", "69123"], "segment": "flat"},
+    },
+    "get_territory_profile": {
+        "level": "commune",
+        "code": "69123",
+        "themes": ["income", "risks", "clay_risk"],
+    },
+    "list_urban_planning_zones": {
+        "commune": "01053",
+        "include_geometry": False,
+        "limit": 10,
+    },
 }
 
 
